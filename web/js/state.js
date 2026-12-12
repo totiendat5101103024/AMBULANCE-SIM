@@ -6,7 +6,6 @@ import { extractClosedFaces } from './core/planar_faces.js';
 import * as ambulanceCore from './adapters/ambulance_wasm.js';
 import {
   MAX_VEHICLES_PER_STATION,
-  MAX_ACTIVE_PATIENTS_PER_BATCH,
   INCIDENT_STATUS,
   VEHICLE_STAGE,
   createIncident,
@@ -422,14 +421,12 @@ export class AppState {
     if (withPresetDispatchSetup) {
       await this.runAutoStationPlacement(2, 2);
 
-      const accNodeId = !this.isStation(ids[0]) ? ids[0] : ids[6];
-      this.setAccident(accNodeId, 5, false);
     }
 
     this.invalidateAnalysis();
     this.logs = [];
     this.addLog(
-      `Đã nạp mạng lưới mẫu: |V|=${this.graph.nodes.size} đỉnh, |E|=${this.graph.edges.size} đoạn đường, 4 xe cứu thương sẵn sàng cứu hộ 5 nạn nhân.`,
+      `Đã nạp mạng lưới mẫu: |V|=${this.graph.nodes.size} đỉnh, |E|=${this.graph.edges.size} đoạn đường, chưa có hiện trường tai nạn.`,
       'success'
     );
   }
@@ -552,6 +549,12 @@ export class AppState {
 
   deleteNodeById(nodeId, recordUndo = true) {
     if (this.isGraphLocked() || this.readOnlyGraph || !this.graph.hasNode(nodeId)) return;
+    const stationToRemove = this.getStation(nodeId);
+    const nextFleetSize = this.fleet.length - (stationToRemove?.capacity || 0);
+    if (this.getActivePatientsCount() > nextFleetSize) {
+      this.addLog(`Không thể xóa giao lộ này: đội xe còn ${nextFleetSize} xe nhưng còn ${this.getActivePatientsCount()} bệnh nhân đang chờ.`, 'warn');
+      return;
+    }
     if (recordUndo) this.pushUndo();
     this.stopAndResetSimStateOnly(true);
     const lbl = this.graph.node(nodeId)?.label || nodeId;
@@ -573,6 +576,14 @@ export class AppState {
 
   deleteSelectedNodes() {
     if (this.isGraphLocked() || this.readOnlyGraph || this.selectedNodeIds.size === 0) return 0;
+    const removedFleetSize = this.stations
+      .filter((station) => this.selectedNodeIds.has(station.nodeId))
+      .reduce((sum, station) => sum + station.capacity, 0);
+    const nextFleetSize = this.fleet.length - removedFleetSize;
+    if (this.getActivePatientsCount() > nextFleetSize) {
+      this.addLog(`Không thể xóa các giao lộ đã chọn: đội xe còn ${nextFleetSize} xe nhưng còn ${this.getActivePatientsCount()} bệnh nhân đang chờ.`, 'warn');
+      return 0;
+    }
     this.pushUndo();
     this.stopAndResetSimStateOnly(true);
     const ids = Array.from(this.selectedNodeIds);
@@ -618,10 +629,17 @@ export class AppState {
 
   toggleStation(nodeId, defaultVehicles = 2) {
     if (!this.graph.hasNode(nodeId)) return null;
-    this.pushUndo();
-    this.stopAndResetSimStateOnly(true);
     const idx = this.stations.findIndex((s) => s.nodeId === nodeId);
     const lbl = this.graph.node(nodeId).label;
+    if (idx >= 0) {
+      const nextFleetSize = this.fleet.length - this.stations[idx].capacity;
+      if (this.getActivePatientsCount() > nextFleetSize) {
+        this.addLog(`Không thể gỡ trạm S${this.stations[idx].number}: số xe còn lại (${nextFleetSize}) thấp hơn số bệnh nhân đang chờ.`, 'warn');
+        return { added: false, blocked: true };
+      }
+    }
+    this.pushUndo();
+    this.stopAndResetSimStateOnly(true);
     if (idx >= 0) {
       this.stations.splice(idx, 1);
       this.stations.forEach((s, i) => { s.number = i + 1; });
@@ -643,6 +661,11 @@ export class AppState {
     if (!st) return false;
     const clamped = Math.max(1, Math.min(MAX_VEHICLES_PER_STATION, Math.round(capacity)));
     if (st.capacity === clamped) return true;
+    const nextFleetSize = this.fleet.length + clamped - st.capacity;
+    if (this.getActivePatientsCount() > nextFleetSize) {
+      this.addLog(`Không thể giảm biên chế: ${this.getActivePatientsCount()} bệnh nhân cần ít nhất ${this.getActivePatientsCount()} xe.`, 'warn');
+      return false;
+    }
     this.pushUndo();
     this.stopAndResetSimStateOnly(true);
     st.capacity = clamped;
@@ -659,11 +682,15 @@ export class AppState {
     if (!ambulanceCore.isCoreReady()) {
       throw new Error('Lõi WASM chưa sẵn sàng. Không thể đặt trạm.');
     }
+    const cap = Math.max(1, Math.min(MAX_VEHICLES_PER_STATION, Math.round(vehiclesPerStation)));
+    const plannedFleetSize = Math.max(0, Math.round(k)) * cap;
+    if (this.getActivePatientsCount() > plannedFleetSize) {
+      throw new Error(`Không thể giảm đội xe xuống ${plannedFleetSize} xe khi còn ${this.getActivePatientsCount()} bệnh nhân đang chờ.`);
+    }
     this.pushUndo();
     this.stopAndResetSimStateOnly(true);
     const res = await ambulanceCore.placeStationsExact(this.graph, k);
     this.placementResult = res;
-    const cap = Math.max(1, Math.min(MAX_VEHICLES_PER_STATION, Math.round(vehiclesPerStation)));
     this.stations = res.stationNodeIds.map((nid, idx) => ({
       nodeId: nid,
       number: idx + 1,
@@ -694,8 +721,12 @@ export class AppState {
     return sum;
   }
 
+  getPatientLimit() {
+    return this.fleet.length;
+  }
+
   getRemainingSelectionQuota() {
-    return Math.max(0, MAX_ACTIVE_PATIENTS_PER_BATCH - this.getActivePatientsCount());
+    return Math.max(0, this.getPatientLimit() - this.getActivePatientsCount());
   }
 
   getWaitingPatientsCount() {
@@ -733,20 +764,25 @@ export class AppState {
       incident.locationType === 'edge' && incident.edgeId === edgeId &&
       Math.abs(incident.edgeFraction - projection.fraction) * (edge.lengthKm || 0) < 0.03
     );
-    const nextTotal = existing ? existing.totalPatients + Math.max(1, Math.round(patients)) : Math.max(1, Math.round(patients));
-    if (this.getRemainingSelectionQuota() < (existing ? Math.max(1, Math.round(patients)) : nextTotal)) {
-      throw new Error(`Mỗi lượt chỉ cho phép tối đa ${MAX_ACTIVE_PATIENTS_PER_BATCH} người bị nạn.`);
+    const patientLimit = this.getPatientLimit();
+    if (patientLimit < 1) {
+      throw new Error('Cần có ít nhất một xe cứu thương trước khi đặt hiện trường.');
+    }
+    const addedPatients = Math.max(1, Math.round(patients));
+    const nextTotal = existing ? existing.totalPatients + addedPatients : addedPatients;
+    if (this.getRemainingSelectionQuota() < (existing ? addedPatients : nextTotal)) {
+      throw new Error(`Tổng số người bị nạn không được vượt quá ${patientLimit} xe cứu thương hiện có.`);
     }
 
     if (recordUndo) this.pushUndo();
     if (existing) {
-      existing.totalPatients = Math.min(MAX_ACTIVE_PATIENTS_PER_BATCH, nextTotal);
+      existing.totalPatients = Math.min(patientLimit, nextTotal);
       syncIncidentMetrics(existing);
       this.addLog(`Bổ sung nạn nhân tại ${existing.label}.`, 'warn');
       return existing;
     }
 
-    const incident = createIncident(null, Math.min(MAX_ACTIVE_PATIENTS_PER_BATCH, nextTotal));
+    const incident = createIncident(null, Math.min(patientLimit, nextTotal));
     const streetName = String(edge.name || '').trim();
     const roadText = streetName || `${nodeU?.label || edge.u} – ${nodeV?.label || edge.v}`;
     incident.id = `edge-${this.nextIncidentId++}`;
@@ -772,7 +808,7 @@ export class AppState {
       return sum + (item.status === INCIDENT_STATUS.ACTIVE ? item.remainingPatients : 0);
     }, 0);
     const minAllowed = Math.max(1, incident.rescuedCount + incident.assignedCount);
-    const maxAllowed = Math.max(minAllowed, MAX_ACTIVE_PATIENTS_PER_BATCH - otherActive + incident.rescuedCount);
+    const maxAllowed = Math.max(minAllowed, this.getPatientLimit() - otherActive + incident.rescuedCount);
     const nextTotal = Math.max(minAllowed, Math.min(maxAllowed, Math.round(Number(newTotalPatients) || 0)));
     if (nextTotal === incident.totalPatients) return incident;
     if (recordUndo) this.pushUndo();
@@ -879,7 +915,7 @@ export class AppState {
       return null;
     }
 
-    // Tổng số nạn nhân ACTIVE ở các điểm KHÁC (giới hạn tối đa 5 người / mỗi lần chọn điều phối)
+    // Tổng số bệnh nhân ở các điểm khác không được vượt quá số xe hiện có.
     let otherActive = 0;
     for (const a of this.accidents) {
       syncIncidentMetrics(a);
@@ -887,7 +923,7 @@ export class AppState {
         otherActive += a.remainingPatients;
       }
     }
-    const maxActiveForThisNode = Math.max(0, MAX_ACTIVE_PATIENTS_PER_BATCH - otherActive);
+    const maxActiveForThisNode = Math.max(0, this.getPatientLimit() - otherActive);
 
     if (idx >= 0) {
       const ex = this.accidents[idx];
@@ -907,12 +943,12 @@ export class AppState {
         const totalActiveNow = this.getActivePatientsCount();
         if (wasResolved && ex.status === INCIDENT_STATUS.ACTIVE) {
           this.addLog(
-            `🩹 Điểm ${lbl} phát sinh thêm ${ex.remainingPatients} nạn nhân mới (đợt chọn: ${totalActiveNow}/${MAX_ACTIVE_PATIENTS_PER_BATCH}) — kích hoạt lại ACTIVE.`,
+            `🩹 Điểm ${lbl} phát sinh thêm ${ex.remainingPatients} nạn nhân mới (đợt chọn: ${totalActiveNow}/${this.getPatientLimit()}) — kích hoạt lại ACTIVE.`,
             'warn'
           );
         } else {
           this.addLog(
-            `🩹 Cập nhật hiện trường ${lbl}: cần cứu ${ex.remainingPatients} người (tổng đợt chọn: ${totalActiveNow}/${MAX_ACTIVE_PATIENTS_PER_BATCH}).`,
+            `🩹 Cập nhật hiện trường ${lbl}: cần cứu ${ex.remainingPatients} người (tổng đợt chọn: ${totalActiveNow}/${this.getPatientLimit()}).`,
             'warn'
           );
         }
@@ -936,7 +972,7 @@ export class AppState {
     if (recordUndo) {
       const totalActiveNow = this.getActivePatientsCount();
       this.addLog(
-        `🩹 Đánh dấu hiện trường mới tại đỉnh ${lbl}: ${inc.totalPatients} người (tổng đợt chọn: ${totalActiveNow}/${MAX_ACTIVE_PATIENTS_PER_BATCH}).`,
+        `🩹 Đánh dấu hiện trường mới tại đỉnh ${lbl}: ${inc.totalPatients} người (tổng đợt chọn: ${totalActiveNow}/${this.getPatientLimit()}).`,
         'warn'
       );
     }
@@ -956,15 +992,20 @@ export class AppState {
     if (this.stations.length !== requiredStations) {
       throw new Error(`Cần đặt đúng ${requiredStations} trạm trước khi random tai nạn (hiện có ${this.stations.length}).`);
     }
-    if (!Number.isInteger(count) || count < 1 || count > MAX_ACTIVE_PATIENTS_PER_BATCH) {
-      throw new Error(`Số điểm tai nạn phải nằm trong khoảng 1–${MAX_ACTIVE_PATIENTS_PER_BATCH}.`);
+    const patientLimit = this.getPatientLimit();
+    if (patientLimit < 1) {
+      throw new Error('Cần có ít nhất một xe cứu thương trước khi tạo tai nạn.');
     }
-    if (!Number.isInteger(victims) || victims < count || victims > MAX_ACTIVE_PATIENTS_PER_BATCH) {
-      throw new Error(`Tổng số người bị nạn phải từ số điểm tai nạn (${count}) đến ${MAX_ACTIVE_PATIENTS_PER_BATCH}. Mỗi điểm có ít nhất 1 người.`);
+    if (!Number.isInteger(count) || count < 1 || count > patientLimit) {
+      throw new Error(`Số vị trí tai nạn phải nằm trong khoảng 1–${patientLimit}, theo số xe hiện có.`);
+    }
+    if (!Number.isInteger(victims) || victims < count || victims > patientLimit) {
+      throw new Error(`Tổng số người bị nạn phải từ ${count} đến ${patientLimit}, bằng số xe cứu thương hiện có.`);
     }
 
     // Lấy token phiên trước khi await để phát hiện lần gọi mới hơn chồng lên.
     const opToken = ++this._accidentEditOpSeq;
+    const fleetSizeAtStart = this.getPatientLimit();
 
     const reachableNodes = await this.refreshReachability();
 
@@ -975,6 +1016,9 @@ export class AppState {
       throw new Error('Thao tác random tai nạn đã bị thay thế bởi một lần gọi mới hơn.');
     }
     this.assertAccidentEditingAllowed();
+    if (this.getPatientLimit() !== fleetSizeAtStart) {
+      throw new Error('Số xe cứu thương đã thay đổi trong lúc tạo kịch bản. Vui lòng thử lại.');
+    }
 
     const candidates = this.graph.edgeList().filter((edge) =>
       reachableNodes.has(edge.u) && reachableNodes.has(edge.v) &&
@@ -1056,6 +1100,9 @@ export class AppState {
     }
 
     const activePatientsCount = this.getActivePatientsCount();
+    if (activePatientsCount > this.getPatientLimit()) {
+      throw new Error(`Có ${activePatientsCount} bệnh nhân nhưng chỉ có ${this.getPatientLimit()} xe cứu thương. Hãy giảm số bệnh nhân hoặc tăng số xe.`);
+    }
     if (this.accidents.length === 0 || activePatientsCount === 0) {
       return {
         blocked: true,

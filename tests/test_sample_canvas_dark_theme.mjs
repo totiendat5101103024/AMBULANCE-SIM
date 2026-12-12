@@ -17,7 +17,7 @@ assert.match(renderer, /themeAwareLabelColors\(textColor, bgColor, borderColor\)
   'nhãn và tooltip cần dùng màu tương thích với theme');
 assert.match(renderer, /backgroundColor: 'rgba\(23, 35, 56, 0\.97\)'/,
   'nhãn sáng phải chuyển thành bề mặt tối khi dark mode');
-assert.match(main, /renderer\.js\?v=20261212schematic-houses-no-toast/,
+assert.match(main, /renderer\.js\?v=20261212hcmue-connected-network/,
   'renderer cần cache-buster mới để Vercel/browser tải bản đã sửa');
 
 // Exercise the shared canvas-label palette rather than only checking source text.

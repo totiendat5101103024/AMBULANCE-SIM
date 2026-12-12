@@ -17,9 +17,6 @@
 
 namespace amb {
 
-constexpr int MAX_ACCIDENTS = 10;
-constexpr int MAX_ACTIVE_VICTIMS_PER_BATCH = 5;
-constexpr int MAX_VICTIMS_PER_ACCIDENT = MAX_ACTIVE_VICTIMS_PER_BATCH;
 
 enum class IncidentStatus {
     Active = 0,
@@ -73,22 +70,20 @@ struct DispatchPlan {
     std::vector<std::string> warnings;
 };
 
-// Validate accident list trước khi lập kế hoạch.
-bool validateAccidents(const Graph& graph, const std::vector<Accident>& accidents,
-                       std::string& errorMessage);
+// Kiểm tra các tai nạn trước khi lập kế hoạch.
+bool validateAccidents(const Graph& graph, const std::vector<Accident>& accidents);
 
 // Lập kế hoạch phân công, KHÔNG thay đổi stations/accidents.
 bool planDispatch(const Graph& graph, const StationRegistry& stations,
-                  const std::vector<Accident>& accidents, DispatchPlan& result,
-                  std::string& errorMessage);
+                  const std::vector<Accident>& accidents, DispatchPlan& result);
 
-// Ghi kế hoạch vào registry/accident list theo kiểu nguyên tử (rollback nếu lỗi).
+// Cập nhật số xe và số bệnh nhân theo kế hoạch đã lập.
 bool commitDispatch(StationRegistry& stations, std::vector<Accident>& accidents,
-                    const DispatchPlan& plan, std::string& errorMessage);
+                    const DispatchPlan& plan);
 
 // Lập kế hoạch + commit.
 bool dispatch(const Graph& graph, StationRegistry& stations, std::vector<Accident>& accidents,
-              DispatchPlan& result, std::string& errorMessage);
+              DispatchPlan& result);
 
 std::string incidentStatusName(IncidentStatus status);
 

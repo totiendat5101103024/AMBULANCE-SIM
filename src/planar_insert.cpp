@@ -20,43 +20,23 @@ bool compareSplitPointByPosition(const SplitPoint& left, const SplitPoint& right
     return left.lambda < right.lambda;
 }
 
-bool readNode(const Graph& graph, int nodeId, Node& node, std::string& errorMessage) {
-    if (graph.getNode(nodeId, node)) {
-        return true;
-    }
-
-    errorMessage = "Không tồn tại điểm có id " + std::to_string(nodeId);
-    return false;
-}
-
-bool readEdge(const Graph& graph, int edgeId, Edge& edge, std::string& errorMessage) {
-    if (graph.getEdge(edgeId, edge)) {
-        return true;
-    }
-
-    errorMessage = "Không tồn tại cạnh có id " + std::to_string(edgeId);
-    return false;
-}
-
 }  // namespace
 
 bool Graph::splitEdgeAt(int edgeId, int nodeId, std::pair<int, int>& newEdges,
-                        bool recalcFromCoords, std::string& errorMessage) {
-    errorMessage.clear();
+                        bool recalcFromCoords) {
     newEdges = {-1, -1};
 
     Edge oldEdge;
     if (!getEdge(edgeId, oldEdge)) {
-        errorMessage = "Không tồn tại cạnh có id " + std::to_string(edgeId);
         return false;
     }
 
     Node fromNode;
     Node toNode;
     Node splitNode;
-    if (!readNode(*this, oldEdge.u, fromNode, errorMessage) ||
-        !readNode(*this, oldEdge.v, toNode, errorMessage) ||
-        !readNode(*this, nodeId, splitNode, errorMessage)) {
+    if (!getNode(oldEdge.u, fromNode) ||
+        !getNode(oldEdge.v, toNode) ||
+        !getNode(nodeId, splitNode)) {
         return false;
     }
 
@@ -78,21 +58,21 @@ bool Graph::splitEdgeAt(int edgeId, int nodeId, std::pair<int, int>& newEdges,
         secondLengthKm = std::max(1e-6, oldEdge.lengthKm - firstLengthKm);
     }
 
-    if (!removeEdge(edgeId, errorMessage)) {
+    if (!removeEdge(edgeId)) {
         return false;
     }
 
     int firstEdgeId = findEdge(oldEdge.u, nodeId);
     if (firstEdgeId == -1 &&
         !addEdge(oldEdge.u, nodeId, oldEdge.type, firstLengthKm, oldEdge.speedKmh,
-                 firstEdgeId, errorMessage)) {
+                 firstEdgeId)) {
         return false;
     }
 
     int secondEdgeId = findEdge(nodeId, oldEdge.v);
     if (secondEdgeId == -1 &&
         !addEdge(nodeId, oldEdge.v, oldEdge.type, secondLengthKm, oldEdge.speedKmh,
-                 secondEdgeId, errorMessage)) {
+                 secondEdgeId)) {
         return false;
     }
 
@@ -139,8 +119,7 @@ EdgeSnapResult findEdgeSnap(const Graph& graph, Point point, double maxRadius,
 }
 
 bool addNodeWithSnap(Graph& graph, double x, double y, AddNodeSnapResult& result,
-                     std::string& errorMessage, const PlanarInsertOptions& options) {
-    errorMessage.clear();
+                     const PlanarInsertOptions& options) {
     result = AddNodeSnapResult();
 
     Graph workingGraph = graph;
@@ -159,12 +138,12 @@ bool addNodeWithSnap(Graph& graph, double x, double y, AddNodeSnapResult& result
                                                  options.mergeRadius);
         if (snap.hit) {
             int newNodeId = -1;
-            if (!workingGraph.addNode(snap.point.x, snap.point.y, newNodeId, errorMessage)) {
+            if (!workingGraph.addNode(snap.point.x, snap.point.y, newNodeId)) {
                 return false;
             }
 
             std::pair<int, int> pieces;
-            if (!workingGraph.splitEdgeAt(snap.edgeId, newNodeId, pieces, false, errorMessage)) {
+            if (!workingGraph.splitEdgeAt(snap.edgeId, newNodeId, pieces, false)) {
                 return false;
             }
 
@@ -184,7 +163,7 @@ bool addNodeWithSnap(Graph& graph, double x, double y, AddNodeSnapResult& result
         }
     }
 
-    if (!workingGraph.addNode(x, y, result.nodeId, errorMessage)) {
+    if (!workingGraph.addNode(x, y, result.nodeId)) {
         return false;
     }
 
@@ -194,31 +173,28 @@ bool addNodeWithSnap(Graph& graph, double x, double y, AddNodeSnapResult& result
 }
 
 bool Graph::addRoad(int a, int b, RoadType type, double lengthKm, double speedKmh,
-                    double mergeRadius, AddRoadResult& result, std::string& errorMessage) {
+                    double mergeRadius, AddRoadResult& result) {
     PlanarInsertOptions options;
     options.mergeRadius = mergeRadius;
-    return insertRoadPlanar(*this, a, b, type, lengthKm, speedKmh, result, errorMessage, options);
+    return insertRoadPlanar(*this, a, b, type, lengthKm, speedKmh, result, options);
 }
 
 bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm,
-                      double speedKmh, AddRoadResult& result, std::string& errorMessage,
+                      double speedKmh, AddRoadResult& result,
                       const PlanarInsertOptions& options) {
-    errorMessage.clear();
     result = AddRoadResult();
 
     if (!graph.hasNode(a) || !graph.hasNode(b)) {
-        errorMessage = "Điểm đầu/cuối của đường không tồn tại";
         return false;
     }
     if (a == b) {
-        errorMessage = "Không thể nối một điểm với chính nó";
         return false;
     }
 
     Node firstNode;
     Node secondNode;
-    if (!readNode(graph, a, firstNode, errorMessage) ||
-        !readNode(graph, b, secondNode, errorMessage)) {
+    if (!graph.getNode(a, firstNode) ||
+        !graph.getNode(b, secondNode)) {
         return false;
     }
 
@@ -229,11 +205,9 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
         lengthKm = pixelsToKm(lineLengthPx);
     }
     if (!std::isfinite(lengthKm) || lengthKm <= 0.0) {
-        errorMessage = "Quãng đường phải lớn hơn 0 km";
         return false;
     }
     if (graph.findEdge(a, b) != -1) {
-        errorMessage = "Đã có đường nối " + firstNode.label + " - " + secondNode.label;
         return false;
     }
 
@@ -242,7 +216,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
 
     if (!options.autoSplit) {
         int newEdgeId = -1;
-        if (!workingGraph.addEdge(a, b, type, lengthKm, speedKmh, newEdgeId, errorMessage)) {
+        if (!workingGraph.addEdge(a, b, type, lengthKm, speedKmh, newEdgeId)) {
             return false;
         }
         result.createdEdges.push_back(newEdgeId);
@@ -260,7 +234,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
         }
 
         Node currentNode;
-        if (!readNode(workingGraph, nodeId, currentNode, errorMessage)) {
+        if (!workingGraph.getNode(nodeId, currentNode)) {
             return false;
         }
 
@@ -278,9 +252,9 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
         Edge currentEdge;
         Node fromNode;
         Node toNode;
-        if (!readEdge(workingGraph, edgeId, currentEdge, errorMessage) ||
-            !readNode(workingGraph, currentEdge.u, fromNode, errorMessage) ||
-            !readNode(workingGraph, currentEdge.v, toNode, errorMessage)) {
+        if (!workingGraph.getEdge(edgeId, currentEdge) ||
+            !workingGraph.getNode(currentEdge.u, fromNode) ||
+            !workingGraph.getNode(currentEdge.v, toNode)) {
             return false;
         }
 
@@ -290,7 +264,6 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
                                                                    pointC, pointD);
 
         if (intersection.relation == SegmentRelation::CollinearOverlap) {
-            errorMessage = "Đường mới chồng lấn lên đường " + fromNode.label + " - " + toNode.label;
             return false;
         }
 
@@ -314,7 +287,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
             SplitPoint splitPoint;
             if (nearNodeId != -1) {
                 Node nearNode;
-                if (!readNode(workingGraph, nearNodeId, nearNode, errorMessage)) {
+                if (!workingGraph.getNode(nearNodeId, nearNode)) {
                     return false;
                 }
                 splitPoint.nodeId = nearNodeId;
@@ -379,7 +352,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
         const int nearNodeId = workingGraph.findNodeNear(splitPoint.pos, mergeRadius);
         if (nearNodeId != -1 && nearNodeId != a && nearNodeId != b) {
             Node nearNode;
-            if (!readNode(workingGraph, nearNodeId, nearNode, errorMessage)) {
+            if (!workingGraph.getNode(nearNodeId, nearNode)) {
                 return false;
             }
             splitPoint.nodeId = nearNodeId;
@@ -409,11 +382,6 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
 
         const int existingEdgeId = workingGraph.findEdge(previousNode, splitPoint.nodeId);
         if (existingEdgeId != -1 && edgesToRemove.count(existingEdgeId) == 0) {
-            Node overlapNode;
-            if (!readNode(workingGraph, splitPoint.nodeId, overlapNode, errorMessage)) {
-                return false;
-            }
-            errorMessage = "Đường mới chồng lên đường có sẵn tại " + overlapNode.label;
             return false;
         }
         previousNode = splitPoint.nodeId;
@@ -422,7 +390,6 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
     if (previousNode != -1 && previousNode != b) {
         const int existingEdgeId = workingGraph.findEdge(previousNode, b);
         if (existingEdgeId != -1 && edgesToRemove.count(existingEdgeId) == 0) {
-            errorMessage = "Đường mới chồng lên đường có sẵn tại " + secondNode.label;
             return false;
         }
     }
@@ -432,7 +399,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
         if (splitPoint.nodeId == -1) {
             if (!workingGraph.addNode(splitPoint.pos.x, splitPoint.pos.y,
                                       workingGraph.nextIntersectionLabel(), true,
-                                      splitPoint.nodeId, errorMessage)) {
+                                      splitPoint.nodeId)) {
                 return false;
             }
             result.createdNodes.push_back(splitPoint.nodeId);
@@ -448,9 +415,9 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
             Edge crossedEdge;
             Node crossedFrom;
             Node crossedTo;
-            if (!readEdge(workingGraph, crossedEdgeId, crossedEdge, errorMessage) ||
-                !readNode(workingGraph, crossedEdge.u, crossedFrom, errorMessage) ||
-                !readNode(workingGraph, crossedEdge.v, crossedTo, errorMessage)) {
+            if (!workingGraph.getEdge(crossedEdgeId, crossedEdge) ||
+                !workingGraph.getNode(crossedEdge.u, crossedFrom) ||
+                !workingGraph.getNode(crossedEdge.v, crossedTo)) {
                 return false;
             }
 
@@ -462,7 +429,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
                 crossedFrom.pos(), crossedTo.pos(), splitPoint.pos, nullptr, 0.5);
             std::pair<int, int> pieces;
             if (!workingGraph.splitEdgeAt(crossedEdgeId, splitPoint.nodeId,
-                                          pieces, recalcFromCoords, errorMessage)) {
+                                          pieces, recalcFromCoords)) {
                 return false;
             }
 
@@ -481,7 +448,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
         }
 
         Edge crossedEdge;
-        if (!readEdge(workingGraph, crossedEdgeId, crossedEdge, errorMessage)) {
+        if (!workingGraph.getEdge(crossedEdgeId, crossedEdge)) {
             return false;
         }
         if (endpointNodeId == crossedEdge.u || endpointNodeId == crossedEdge.v) {
@@ -490,7 +457,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
 
         std::pair<int, int> pieces;
         if (!workingGraph.splitEdgeAt(crossedEdgeId, endpointNodeId,
-                                      pieces, true, errorMessage)) {
+                                      pieces, true)) {
             return false;
         }
 
@@ -515,7 +482,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
         if (workingGraph.findEdge(previousSegmentNode, splitPoint.nodeId) == -1) {
             int newEdgeId = -1;
             if (!workingGraph.addEdge(previousSegmentNode, splitPoint.nodeId, type,
-                                      portion, speedKmh, newEdgeId, errorMessage)) {
+                                      portion, speedKmh, newEdgeId)) {
                 return false;
             }
             result.createdEdges.push_back(newEdgeId);
@@ -530,7 +497,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
         const double remainingLengthKm = std::max(1e-6, lengthKm - usedLengthKm);
         int newEdgeId = -1;
         if (!workingGraph.addEdge(previousSegmentNode, b, type, remainingLengthKm,
-                                  speedKmh, newEdgeId, errorMessage)) {
+                                  speedKmh, newEdgeId)) {
             return false;
         }
         result.createdEdges.push_back(newEdgeId);

@@ -45,24 +45,24 @@ struct AddRoadResult {
 class Graph {
 public:
     // Cac ham thay doi do thi tra ve true neu thanh cong, false neu that bai.
-    bool addNode(double x, double y, int& newNodeId, std::string& errorMessage);
+    bool addNode(double x, double y, int& newNodeId);
     bool addNode(double x, double y, const std::string& label, bool isIntersection,
-                 int& newNodeId, std::string& errorMessage);
-    bool moveNode(int nodeId, double x, double y, bool recalcEdges, std::string& errorMessage);
-    bool removeNode(int nodeId, std::string& errorMessage);
+                 int& newNodeId);
+    bool moveNode(int nodeId, double x, double y, bool recalcEdges);
+    bool removeNode(int nodeId);
 
     bool addEdge(int u, int v, RoadType type, double lengthKm, double speedKmh,
-                 int& newEdgeId, std::string& errorMessage);
+                 int& newEdgeId);
 
     // Dùng cho dữ liệu đã có timeMin (ví dụ HCMUE). Không kiểm tra dải vận tốc
     // của loại đường; speedKmh được suy ra từ length/timeMin để giữ invariant
     // t = s/v và trọng số thuật toán đúng bằng timeMin được cung cấp.
     bool addEdgeWithTime(int u, int v, RoadType type, double lengthKm, double timeMin,
-                         int& newEdgeId, std::string& errorMessage);
-    bool removeEdge(int edgeId, std::string& errorMessage);
+                         int& newEdgeId);
+    bool removeEdge(int edgeId);
 
     bool addRoad(int a, int b, RoadType type, double lengthKm, double speedKmh,
-                 double mergeRadius, AddRoadResult& result, std::string& errorMessage);
+                 double mergeRadius, AddRoadResult& result);
 
     // Cac ham doc du lieu cung tra ve bool de tranh truy cap phan tu khong ton tai.
     bool getNode(int nodeId, Node& result) const;
@@ -80,10 +80,10 @@ public:
 
     int findNodeNear(Point p, double radius) const;
     bool splitEdgeAt(int edgeId, int nodeId, std::pair<int, int>& newEdges,
-                     bool recalcFromCoords, std::string& errorMessage);
+                     bool recalcFromCoords);
     std::string nextIntersectionLabel();
 
-    bool checkInvariants(std::string* why = nullptr) const;
+    bool checkInvariants() const;
     void clear();
 
 private:

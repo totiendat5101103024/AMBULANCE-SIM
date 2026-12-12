@@ -45,8 +45,8 @@ public:
     static std::string backend();
 
 private:
-    std::string error(const std::string& message) const;
-    bool requireLoaded(std::string& errorMessage) const;
+    std::string errorAt(const std::string& location) const;
+    bool requireLoaded() const;
 
     bool toInternalNode(int payloadId, int& internalId) const;
     int toPayloadNode(int internalId) const;

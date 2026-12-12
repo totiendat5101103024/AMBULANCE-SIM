@@ -28,10 +28,15 @@ assert.doesNotMatch(read('../web/css/styles.css') + darkCss + read('../web/css/l
 assert.match(darkCss, /html\[data-theme="dark"\]/, 'dark theme phải được điều khiển bằng data-theme');
 assert.match(panels, /ambulance-sim-theme/, 'lựa chọn theme phải được lưu trong localStorage');
 assert.match(panels, /notify: false/, 'áp dụng theme ban đầu không được gọi refreshUI khi PanelsUI chưa khởi tạo xong');
-assert.match(main, /new URL\('..\/data\/hcmue_schematic_10nodes\.json', import\.meta\.url\)/, 'URL dữ liệu HCMUE phải được resolve theo module để chạy ổn định trên Vercel');
-const rootHostedDataUrl = new URL('../data/hcmue_schematic_10nodes.json', 'https://example.vercel.app/js/main.js');
-const nestedHostedDataUrl = new URL('../data/hcmue_schematic_10nodes.json', 'https://example.vercel.app/web/js/main.js');
-assert.equal(rootHostedDataUrl.pathname, '/data/hcmue_schematic_10nodes.json', 'URL phải đúng khi Root Directory là web');
-assert.equal(nestedHostedDataUrl.pathname, '/web/data/hcmue_schematic_10nodes.json', 'URL phải đúng khi app được host dưới /web');
+assert.match(main, /new URL\('..\/data\/hcmue_schematic_connected_network\.json', import\.meta\.url\)/, 'URL dữ liệu HCMUE phải được resolve theo module để chạy ổn định trên Vercel');
+const rootHostedDataUrl = new URL('../data/hcmue_schematic_connected_network.json', 'https://example.vercel.app/js/main.js');
+const nestedHostedDataUrl = new URL('../data/hcmue_schematic_connected_network.json', 'https://example.vercel.app/web/js/main.js');
+assert.equal(rootHostedDataUrl.pathname, '/data/hcmue_schematic_connected_network.json', 'URL phải đúng khi Root Directory là web');
+assert.equal(nestedHostedDataUrl.pathname, '/web/data/hcmue_schematic_connected_network.json', 'URL phải đúng khi app được host dưới /web');
 
+assert.match(main, /loadDemoScenario\(false\)/, 'khởi động web không nạp tai nạn mẫu');
+assert.doesNotMatch(main, /setAccident\(candidates\[0\]\.id/, 'nạp HCMUE không tự tạo tai nạn ban đầu');
+assert.match(state, /getPatientLimit\(\)\s*\{\s*return this\.fleet\.length;/, 'giới hạn bệnh nhân phải lấy từ tổng số xe hiện có');
+assert.match(panels, /station-entity-item/, 'dòng danh sách trạm phải dùng bố cục chống tràn');
+assert.match(panels, /st\.getPatientLimit\(\)/, 'UI random phải lấy giới hạn theo số xe');
 console.log('UI FEATURES TESTS: PASS');

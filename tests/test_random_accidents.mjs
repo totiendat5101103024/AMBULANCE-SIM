@@ -33,11 +33,13 @@ assert.equal(state.stations.length, 2, 'phải đặt đúng 2 trạm trước r
 
 const originalNodeCount = state.graph.nodes.size;
 const originalEdgeCount = state.graph.edges.size;
-const scenario = await state.randomizeAccidents(3, 5, 2);
+assert.equal(state.getPatientLimit(), 4, '2 stations × 2 vehicles must produce a limit of 4 patients');
+await assert.rejects(() => state.randomizeAccidents(3, 5, 2), /đến 4, bằng số xe/, 'must reject more patients than current vehicles');
+const scenario = await state.randomizeAccidents(3, 4, 2);
 assert.equal(scenario.incidentCount, 3);
-assert.equal(scenario.totalVictims, 5);
+assert.equal(scenario.totalVictims, 4);
 assert.equal(state.accidents.length, 3, 'phải sinh đúng 3 hiện trường');
-assert.equal(state.getActivePatientsCount(), 5, 'tổng nạn nhân phải đúng 5');
+assert.equal(state.getActivePatientsCount(), 4, 'tổng bệnh nhân không được vượt số xe hiện có');
 assert.equal(new Set(state.accidents.map((accident) => accident.edgeId)).size, 3, 'không được chọn trùng đoạn đường');
 assert.ok(state.accidents.every((accident) => accident.locationType === 'edge'), 'tai nạn ngẫu nhiên phải nằm trên đoạn đường');
 assert.ok(state.accidents.every((accident) => Number.isFinite(accident.position?.x) && Number.isFinite(accident.position?.y)), 'mỗi hiện trường phải có tọa độ');
@@ -62,6 +64,8 @@ for (const station of state.stations) {
 
 const dispatch = await state.startDispatchSimulation();
 assert.ok(dispatch.dispatchedCount > 0, 'phải có xe được điều đi');
+assert.equal(dispatch.waitingCount, 0, 'the patient limit must prevent people waiting for another dispatch round');
+assert.equal(dispatch.shortage, false, 'the current fleet must be sufficient for the demo batch');
 assert.equal(state.sim.running, true, 'mô phỏng phải bắt đầu');
 assert.ok(state.fleet.some((vehicle) => vehicle.stage !== 'IDLE'), 'ít nhất một xe phải rời trạm');
 assert.ok(state.fleet.some((vehicle) => vehicle.activeRoute?.geometryPath?.length > 1), 'xe phải nhận được tuyến đường hình học để animation');
@@ -139,7 +143,7 @@ await assert.rejects(
 
 // Bốn cạnh chỉ đủ bốn vị trí tai nạn ngẫu nhiên khác nhau.
 const fourRoads = makeConnectedState(4);
-await fourRoads.runAutoStationPlacement(3, 1);
+await fourRoads.runAutoStationPlacement(3, 2);
 await assert.rejects(
   () => fourRoads.randomizeAccidents(5, 5, 3),
   /Chỉ còn 4 đoạn đường/,
@@ -147,10 +151,35 @@ await assert.rejects(
 );
 
 await assert.rejects(
-  () => mismatch.randomizeAccidents(3, 2, 2),
-  /Tổng số người bị nạn phải từ số điểm tai nạn/,
+  () => mismatch.randomizeAccidents(2, 1, 2),
+  /Tổng số người bị nạn phải từ 2 đến 2/,
   'tổng nạn nhân không được ít hơn số điểm tai nạn'
 );
+
+// Manual node/road incidents must share the same live-fleet patient limit.
+const manualLimit = makeConnectedState(6);
+await manualLimit.runAutoStationPlacement(1, 2);
+const manualFreeNode = manualLimit.graph.nodeList().find((node) => !manualLimit.isStation(node.id));
+const cappedNodeIncident = manualLimit.setAccident(manualFreeNode.id, 5, false);
+assert.equal(cappedNodeIncident.totalPatients, 2, 'manual node incident must be clamped to the 2 available vehicles');
+assert.equal(manualLimit.getActivePatientsCount(), 2);
+const manualLimitEdge = manualLimit.graph.edgeList()[0];
+const manualLimitPoint = pointAtPolylineFraction([manualLimit.graph.node(manualLimitEdge.u), manualLimit.graph.node(manualLimitEdge.v)], 0.5);
+assert.throws(
+  () => manualLimit.addAccidentOnEdge(manualLimitEdge.id, manualLimitPoint, 1, false),
+  /2 xe cứu thương hiện có/,
+  'manual roadside incidents must not exceed the total fleet size'
+);
+assert.equal(manualLimit.getActivePatientsCount(), 2);
+
+// Do not allow removing a vehicle if that would leave fewer vehicles than active patients.
+const fleetGuard = makeConnectedState(6);
+await fleetGuard.runAutoStationPlacement(2, 2);
+const guardNodes = fleetGuard.graph.nodeList().filter((node) => !fleetGuard.isStation(node.id));
+fleetGuard.setAccident(guardNodes[0].id, 4, false);
+const removedStation = fleetGuard.toggleStation(fleetGuard.stations[0].nodeId);
+assert.equal(removedStation.blocked, true, 'station removal must be blocked if the fleet would be smaller than the patient batch');
+assert.equal(fleetGuard.getPatientLimit(), 4);
 
 const unresolved = makeConnectedState(6);
 await unresolved.runAutoStationPlacement(2, 1);
@@ -167,7 +196,7 @@ console.log(`Generated ${scenario.incidentCount} road incidents / ${scenario.tot
 
 // Smoke test với sơ đồ HCMUE giản lược theo bố cục đường thực tế.
 const fs = await import('node:fs');
-const samplePath = new URL('../web/data/hcmue_schematic_10nodes.json', import.meta.url);
+const samplePath = new URL('../web/data/hcmue_schematic_connected_network.json', import.meta.url);
 const sampleData = JSON.parse(fs.readFileSync(samplePath, 'utf8'));
 const hcmue = new AppState();
 hcmue.loadRoadNetworkScenario(sampleData);
@@ -191,21 +220,32 @@ assert.ok(Math.hypot(splitLeft.geometry.at(-1).x - splitRight.geometry[0].x, spl
 
 const hcmueBaseNodeCount = hcmue.graph.nodes.size;
 const hcmueBaseEdgeCount = hcmue.graph.edges.size;
-const hcmueScenario = await hcmue.randomizeAccidents(3, 5, 2);
+assert.equal(hcmue.graph.nodes.size, 26);
+assert.equal(hcmue.graph.edges.size, 31);
+assert.equal(hcmue.getPatientLimit(), 4);
+// Every undirected road must be traversable in both directions.
+for (const edge of hcmue.graph.edgeList()) {
+  const forward = await shortestPath(hcmue.graph, edge.u, edge.v);
+  const backward = await shortestPath(hcmue.graph, edge.v, edge.u);
+  assert.ok(forward.reachable && backward.reachable, `road ${edge.id} must be two-way`);
+}
+const hcmueScenario = await hcmue.randomizeAccidents(3, 4, 2);
 const hcmueDispatchGraph = hcmue.getDispatchGraph();
-assert.equal(hcmue.graph.nodes.size, 10);
-assert.equal(hcmue.graph.edges.size, 18);
+assert.equal(hcmue.graph.nodes.size, 26);
+assert.equal(hcmue.graph.edges.size, 31);
 assert.equal(hcmueScenario.incidentCount, 3);
-assert.equal(hcmueScenario.totalVictims, 5);
+assert.equal(hcmueScenario.totalVictims, 4);
 assert.ok(hcmueScenario.incidents.every((incident) => Number.isFinite(incident.position.x) && Number.isFinite(incident.position.y)));
 assert.equal(hcmueDispatchGraph.nodes.size, hcmueBaseNodeCount + 3);
 assert.equal(hcmueDispatchGraph.edges.size, hcmueBaseEdgeCount + 3);
 assert.ok(hcmue.accidents.every((incident) => hcmueDispatchGraph.hasNode(incident.routeNodeId)));
-assert.equal(hcmue.graph.nodes.size, hcmueBaseNodeCount, 'đồ thị HCMUE phải giữ nguyên 10 đỉnh');
-assert.equal(hcmue.graph.edges.size, hcmueBaseEdgeCount, 'đồ thị HCMUE phải giữ nguyên 18 cạnh');
+assert.equal(hcmue.graph.nodes.size, hcmueBaseNodeCount, 'đồ thị HCMUE không bị thay đổi khi thêm đỉnh tai nạn tạm');
+assert.equal(hcmue.graph.edges.size, hcmueBaseEdgeCount, 'đồ thị HCMUE không bị chia cạnh gốc khi thêm tai nạn');
 assert.equal(hcmue.readOnlyGraph, true, 'sinh tai nạn không được mở khóa chỉnh sửa đồ thị HCMUE');
 const hcmueDispatch = await hcmue.startDispatchSimulation();
 assert.ok(hcmueDispatch.dispatchedCount > 0);
-assert.equal(hcmueDispatch.shortage, true, '4 xe không đủ chở 5 nạn nhân trong một lượt');
+assert.equal(hcmueDispatch.shortage, false, '4 xe phải đủ phục vụ tối đa 4 bệnh nhân trong một lượt');
+assert.equal(hcmueDispatch.waitingCount, 0, 'không còn bệnh nhân chờ lượt điều phối tiếp theo');
+assert.equal(hcmueDispatch.dispatchedCount, 4, 'mỗi bệnh nhân phải có một xe được phân công');
 assert.equal(hcmue.fleet.filter((vehicle) => vehicle.stage === 'EN_ROUTE').length, hcmueDispatch.dispatchedCount);
-console.log(`HCMUE schematic PASS: ${hcmue.graph.nodes.size} original nodes, ${hcmue.graph.edges.size} original edges, ${hcmuePlacement.k} stations, ${hcmueScenario.incidentCount} roadside incidents, ${hcmueDispatch.dispatchedCount} vehicles dispatched.`);
+console.log(`HCMUE connected network PASS: ${hcmue.graph.nodes.size} nodes, ${hcmue.graph.edges.size} roads, ${hcmuePlacement.k} stations, ${hcmueScenario.incidentCount} roadside incidents, ${hcmueDispatch.dispatchedCount} vehicles dispatched, no waiting patients.`);

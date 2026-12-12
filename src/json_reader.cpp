@@ -3,7 +3,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
-#include <sstream>
 
 namespace amb {
 namespace {
@@ -14,15 +13,13 @@ class Parser {
 public:
     explicit Parser(const std::string& text) : text_(text) {}
 
-    bool parse(JsonValue& result, std::string& errorMessage) {
+    bool parse(JsonValue& result) {
         skipWhitespace();
         if (!parseValue(result, 0)) {
-            errorMessage = error_;
             return false;
         }
         skipWhitespace();
         if (position_ != textLength()) {
-            errorMessage = message("Còn ký tự thừa sau JSON");
             return false;
         }
         return true;
@@ -31,7 +28,6 @@ public:
 private:
     const std::string& text_;
     int position_ = 0;
-    std::string error_;
 
     int textLength() const { return text_.size(); }
 
@@ -49,21 +45,12 @@ private:
         }
     }
 
-    std::string message(const std::string& what) const {
-        std::ostringstream out;
-        out << what << " (offset " << position_ << ")";
-        return out.str();
-    }
-
-    bool fail(const std::string& what) {
-        if (error_.empty()) error_ = message(what);
-        return false;
-    }
+    bool fail() { return false; }
 
     bool parseValue(JsonValue& result, int depth) {
-        if (depth > MAX_DEPTH) return fail("JSON lồng quá sâu");
+        if (depth > MAX_DEPTH) return fail();
         skipWhitespace();
-        if (atEnd()) return fail("JSON kết thúc đột ngột");
+        if (atEnd()) return fail();
 
         const char c = peek();
         switch (c) {
@@ -80,22 +67,22 @@ private:
                     result = JsonValue::makeBool(true);
                     return true;
                 }
-                return fail("Giá trị 'true' không hợp lệ");
+                return fail();
             case 'f':
                 if (matchLiteral("false")) {
                     result = JsonValue::makeBool(false);
                     return true;
                 }
-                return fail("Giá trị 'false' không hợp lệ");
+                return fail();
             case 'n':
                 if (matchLiteral("null")) {
                     result = JsonValue();
                     return true;
                 }
-                return fail("Giá trị 'null' không hợp lệ");
+                return fail();
             default:
                 if (c == '-' || (c >= '0' && c <= '9')) return parseNumber(result);
-                return fail("Ký tự không hợp lệ trong JSON");
+                return fail();
         }
     }
 
@@ -121,16 +108,16 @@ private:
 
         while (true) {
             skipWhitespace();
-            if (peek() != '"') return fail("Tên trường JSON phải là chuỗi");
+            if (peek() != '"') return fail();
             std::string key;
             if (!parseString(key)) return false;
             skipWhitespace();
-            if (peek() != ':') return fail("Thiếu dấu ':' sau tên trường");
+            if (peek() != ':') return fail();
             ++position_;
 
             JsonValue value;
             if (!parseValue(value, depth + 1)) return false;
-            if (object.count(key) != 0) return fail("Trùng tên trường JSON: " + key);
+            if (object.count(key) != 0) return fail();
             object.emplace(key, value);
 
             skipWhitespace();
@@ -142,7 +129,7 @@ private:
                 ++position_;
                 break;
             }
-            return fail("Thiếu dấu ',' hoặc '}' trong object");
+            return fail();
         }
 
         result = JsonValue::makeObject(object);
@@ -172,7 +159,7 @@ private:
                 ++position_;
                 break;
             }
-            return fail("Thiếu dấu ',' hoặc ']' trong array");
+            return fail();
         }
 
         result = JsonValue::makeArray(array);
@@ -198,7 +185,7 @@ private:
     }
 
     bool parseHex4(unsigned int& value) {
-        if (position_ + 4 > textLength()) return fail("Escape \\u thiếu 4 chữ số hex");
+        if (position_ + 4 > textLength()) return fail();
         value = 0;
         for (int i = 0; i < 4; ++i) {
             const char c = text_[position_++];
@@ -210,7 +197,7 @@ private:
             } else if (c >= 'A' && c <= 'F') {
                 value |= static_cast<unsigned int>(c - 'A' + 10);
             } else {
-                return fail("Escape \\u chứa ký tự không phải hex");
+                return fail();
             }
         }
         return true;
@@ -223,13 +210,13 @@ private:
             const char c = text_[position_++];
             if (c == '"') return true;
             if (static_cast<unsigned char>(c) < 0x20) {
-                return fail("Chuỗi JSON chứa ký tự điều khiển");
+                return fail();
             }
             if (c != '\\') {
                 out.push_back(c);
                 continue;
             }
-            if (atEnd()) return fail("Escape ở cuối chuỗi");
+            if (atEnd()) return fail();
             const char esc = text_[position_++];
             switch (esc) {
                 case '"': out.push_back('"'); break;
@@ -246,13 +233,13 @@ private:
                     if (codePoint >= 0xD800 && codePoint <= 0xDBFF) {
                         if (position_ + 6 > textLength() || text_[position_] != '\\' ||
                             text_[position_ + 1] != 'u') {
-                            return fail("Surrogate \\u thiếu cặp thấp");
+                            return fail();
                         }
                         position_ += 2;
                         unsigned int low = 0;
                         if (!parseHex4(low)) return false;
                         if (low < 0xDC00 || low > 0xDFFF) {
-                            return fail("Surrogate \\u không hợp lệ");
+                            return fail();
                         }
                         codePoint = 0x10000 + ((codePoint - 0xD800) << 10) + (low - 0xDC00);
                     }
@@ -260,35 +247,35 @@ private:
                     break;
                 }
                 default:
-                    return fail("Escape không hợp lệ trong chuỗi JSON");
+                    return fail();
             }
         }
-        return fail("Chuỗi JSON chưa đóng");
+        return fail();
     }
 
     bool parseNumber(JsonValue& result) {
         const int start = position_;
         if (peek() == '-') ++position_;
-        if (atEnd()) return fail("Số JSON thiếu chữ số");
+        if (atEnd()) return fail();
 
         if (peek() == '0') {
             ++position_;
         } else if (peek() >= '1' && peek() <= '9') {
             while (!atEnd() && peek() >= '0' && peek() <= '9') ++position_;
         } else {
-            return fail("Số JSON không hợp lệ");
+            return fail();
         }
 
         if (peek() == '.') {
             ++position_;
-            if (atEnd() || peek() < '0' || peek() > '9') return fail("Phần thập phân không hợp lệ");
+            if (atEnd() || peek() < '0' || peek() > '9') return fail();
             while (!atEnd() && peek() >= '0' && peek() <= '9') ++position_;
         }
 
         if (peek() == 'e' || peek() == 'E') {
             ++position_;
             if (peek() == '+' || peek() == '-') ++position_;
-            if (atEnd() || peek() < '0' || peek() > '9') return fail("Phần mũ không hợp lệ");
+            if (atEnd() || peek() < '0' || peek() > '9') return fail();
             while (!atEnd() && peek() >= '0' && peek() <= '9') ++position_;
         }
 
@@ -296,7 +283,7 @@ private:
         char* end = nullptr;
         const double value = std::strtod(token.c_str(), &end);
         if (end == nullptr || *end != '\0' || !std::isfinite(value)) {
-            return fail("Số JSON không hữu hạn hoặc không đọc được");
+            return fail();
         }
         result = JsonValue::makeNumber(value);
         return true;
@@ -366,11 +353,10 @@ JsonValue JsonValue::makeObject(std::map<std::string, JsonValue> value) {
     return result;
 }
 
-bool parseJson(const std::string& text, JsonValue& result, std::string& errorMessage) {
-    errorMessage.clear();
+bool parseJson(const std::string& text, JsonValue& result) {
     result = JsonValue();
     Parser parser(text);
-    return parser.parse(result, errorMessage);
+    return parser.parse(result);
 }
 
 }  // namespace amb

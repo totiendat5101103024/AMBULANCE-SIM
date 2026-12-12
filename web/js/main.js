@@ -8,13 +8,13 @@ import {
   snapPointToGrid,
 } from './core/geometry.js';
 import { initAmbulanceCore } from './adapters/ambulance_wasm.js';
-import { tickSingleShotFrame, MAX_ACTIVE_PATIENTS_PER_BATCH } from './core/dispatch.js';
+import { tickSingleShotFrame } from './core/dispatch.js';
 import { AppState, ACCIDENT_EDIT_LOCK_MESSAGE } from './state.js';
 import { Camera } from './canvas/camera.js';
 import { BackgroundMapManager } from './canvas/bg_image.js';
-import { CanvasRenderer } from './canvas/renderer.js?v=20261212schematic-houses-no-toast';
+import { CanvasRenderer } from './canvas/renderer.js?v=20261212hcmue-connected-network';
 import { ToolbarUI } from './ui/toolbar.js';
-import { PanelsUI } from './ui/panels.js?v=20261208startupfix1';
+import { PanelsUI } from './ui/panels.js?v=20261212fleet-patient-limit';
 
 // Hệ số thời gian mô phỏng: 1 giây thực = 0.55 phút mô phỏng ở tốc độ 1x (trực quan, mượt mà)
 const SIM_MINUTES_PER_REAL_SEC = 0.55;
@@ -72,7 +72,7 @@ class AmbulanceSimApp {
   async _boot() {
     try {
       await initAmbulanceCore();
-      await this.state.loadDemoScenario(true);
+      await this.state.loadDemoScenario(false);
       this.camera.fitToNodes(this.state.graph.nodeList(), 95);
       this._updateZoomHud();
       this.refreshUI();
@@ -125,31 +125,27 @@ class AmbulanceSimApp {
     try {
       // Resolve theo vi tri cua module, khong theo URL cua trang.
       // Cach nay van dung khi Vercel deploy web/ lam Root Directory hoac Output Directory.
-      const dataUrl = new URL('../data/hcmue_schematic_10nodes.json', import.meta.url);
+      const dataUrl = new URL('../data/hcmue_schematic_connected_network.json', import.meta.url);
       const response = await fetch(dataUrl.href, { cache: 'no-store' });
       if (!response.ok) {
         throw new Error(
           `Không tải được sơ đồ HCMUE (HTTP ${response.status}) tại ${dataUrl.pathname}. ` +
-          'Kiểm tra web/data/hcmue_schematic_10nodes.json đã được push lên GitHub và Vercel đang deploy thư mục web.'
+          'Kiểm tra web/data/hcmue_schematic_connected_network.json đã được push lên GitHub và Vercel đang deploy thư mục web.'
         );
       }
       const data = await response.json();
-      if (Number(data.schemaVersion || 0) !== 1 || data.metadata?.mapType !== 'schematic') {
+      if (Number(data.schemaVersion || 0) !== 2 || data.metadata?.mapType !== 'schematic') {
         throw new Error('Sơ đồ HCMUE không đúng phiên bản giản lược.');
       }
       this.state.loadRoadNetworkScenario(data);
       await this.state.runAutoStationPlacement(2, 2);
-      const candidates = this.state.graph.nodeList().filter((node) => !this.state.isStation(node.id));
-      if (candidates.length > 0) {
-        this.state.setAccident(candidates[0].id, 3, false);
-      }
       const routePoints = this.state.graph.edgeList().flatMap((edge) => edge.geometry || []);
       this.camera.fitToNodes(routePoints.length > 0 ? routePoints : this.state.graph.nodeList(), 70);
       this._updateZoomHud();
       this.refreshUI();
       const meta = data.metadata || {};
-      this.showToast(`Đã nạp sơ đồ HCMUE: ${this.state.graph.nodes.size} giao lộ, ${this.state.graph.edges.size} tuyến đường.`, 'success');
-      if (meta.timeModel) this.showToast('Thời gian là ước tính theo vận tốc mặc định của đồ án, không phải traffic trực tiếp.', 'info');
+      this.showToast(`Đã nạp sơ đồ HCMUE: ${this.state.graph.nodes.size} điểm mạng đường, ${this.state.graph.edges.size} tuyến kết nối.`, 'success');
+      if (meta.timeModel) this.showToast('Mạng đường hai chiều, được phép rẽ tại mọi nút giao; thời gian là ước tính của đồ án.', 'info');
     } catch (error) {
       this.showToast(error.message || 'Không thể nạp dữ liệu quanh HCMUE.', 'error');
     }
@@ -161,7 +157,7 @@ class AmbulanceSimApp {
     const isHCMUESchematic = this.state.mapData?.mapType === 'schematic';
     if (badge) {
       badge.classList.toggle('hidden', !isHCMUESchematic);
-      if (isHCMUESchematic) badge.textContent = 'HCMUE · SƠ ĐỒ GIẢN LƯỢC · 10 GIAO LỘ · 18 TUYẾN';
+      if (isHCMUESchematic) badge.textContent = `HCMUE · MẠNG ĐƯỜNG KẾT NỐI · ${this.state.graph.nodes.size} NÚT · ${this.state.graph.edges.size} TUYẾN`;
     }
     if (attribution) {
       attribution.classList.toggle('hidden', !isHCMUESchematic);
@@ -496,7 +492,7 @@ class AmbulanceSimApp {
       }
       if (st.getRemainingSelectionQuota() <= 0) {
         this.showToast(
-          `Giới hạn tối đa ${MAX_ACTIVE_PATIENTS_PER_BATCH} người bị nạn cho mỗi lượt.`,
+          `Giới hạn bằng tổng số xe hiện có: ${st.getPatientLimit()} người mỗi lượt.`,
           'warn'
         );
         return;

@@ -52,7 +52,7 @@ private:
     std::map<std::string, JsonValue> object_;
 };
 
-// Trả false và ghi errorMessage nếu JSON sai cú pháp hoặc vượt giới hạn nesting.
-bool parseJson(const std::string& text, JsonValue& result, std::string& errorMessage);
+// Trả false nếu JSON sai cú pháp hoặc vượt giới hạn nesting.
+bool parseJson(const std::string& text, JsonValue& result);
 
 }  // namespace amb

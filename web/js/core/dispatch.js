@@ -9,7 +9,6 @@
 // Mỗi xe đi từ bệnh viện gốc -> hiện trường -> trở về chính bệnh viện đó.
 
 export const MAX_VEHICLES_PER_STATION = 2;
-export const MAX_ACTIVE_PATIENTS_PER_BATCH = 5;
 
 export const INCIDENT_STATUS = {
   ACTIVE: 'ACTIVE',

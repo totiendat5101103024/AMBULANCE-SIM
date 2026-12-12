@@ -1,92 +1,73 @@
 # AMBULANCE-SIM LITE · WASM — Đồ án cuối kỳ Lý thuyết Đồ thị
 
-Bản chính thức **v2.5 · HCMUE Schematic**. Ứng dụng mô phỏng mạng lưới giao thông, quy hoạch vị trí
-trạm cấp cứu bằng K-Center Exact và điều phối xe cứu thương bằng Greedy Dispatch. Lõi thuật toán
-viết bằng C++17, Web gọi lõi qua WebAssembly; JavaScript phụ trách giao diện, hình học bản đồ,
-đỉnh ảo cho tai nạn giữa đường và hoạt ảnh.
+Bản chính thức **v2.8 · HCMUE Connected Schematic · C++ theo phong cách DFS cơ bản**. Ứng dụng mô phỏng mạng đường quanh HCMUE, quy hoạch vị trí trạm bằng K-Center Exact và điều phối xe bằng Greedy Dispatch. C++17 giữ các thuật toán đồ thị; Web gọi lõi qua WebAssembly; JavaScript phụ trách bản đồ, giao diện và hoạt ảnh.
 
-Sau khi đến hiện trường, mỗi xe tiếp nhận một bệnh nhân rồi quay về đúng bệnh viện/trạm gốc của
-xe đó. Chỉ khi xe về tới nơi, bệnh nhân mới được tính là đã cứu và xe mới trở lại trạng thái
-`IDLE`. Giao diện Web không còn khung “Tùy chọn nâng cao”.
+Mọi tuyến đường là hai chiều, có thể rẽ tại mọi nút giao được biểu diễn trong đồ thị. Xe nhận một bệnh nhân rồi quay về đúng trạm gốc; chỉ khi về tới nơi mới được tính là đã cứu và xe trở lại sẵn sàng. Tổng bệnh nhân ACTIVE trong một lượt không vượt tổng số xe đang có; cả Web và C++ đều áp dụng giới hạn này.
 
-## Tài liệu chính thức
+## Tài liệu
 
-- Hướng dẫn tự code lại (PDF): [docs/HUONG_DAN_AMBULANCE_v2.5.pdf](docs/HUONG_DAN_AMBULANCE_v2.5.pdf)
-- Hướng dẫn tự code lại (Markdown): [docs/HUONG_DAN_AMBULANCE_v2.5.md](docs/HUONG_DAN_AMBULANCE_v2.5.md)
+Hướng dẫn v2.8 phản ánh source hiện tại: thuật toán viết theo từng bước, không truyền chuỗi lỗi qua các hàm lõi; CoreApi chỉ trả mã vị trí khi dữ liệu Web không hợp lệ.
 
-Thư mục `docs/` chỉ giữ hai định dạng của cùng một hướng dẫn hiện hành.
+- PDF: [docs/HUONG_DAN_AMBULANCE_v2.8.pdf](docs/HUONG_DAN_AMBULANCE_v2.8.pdf)
+- Markdown: [docs/HUONG_DAN_AMBULANCE_v2.8.md](docs/HUONG_DAN_AMBULANCE_v2.8.md)
 
 ## Chạy Web
-
-Từ thư mục dự án:
 
 ```bash
 python3 -m http.server 8080 --directory web
 ```
 
-Mở <http://127.0.0.1:8080>. Không mở trực tiếp bằng `file://`. Thư mục `web/wasm/` chứa
-artifact WebAssembly đã đóng gói sẵn.
+Mở <http://127.0.0.1:8080>. Không mở trực tiếp bằng `file://`.
 
 ## Build và kiểm thử C++
 
 ```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j2
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure
 ```
 
-Hoặc dùng Makefile:
+Hoặc:
 
 ```bash
 make test
 ```
 
-Các bài test JavaScript chạy bằng Node.js:
+Chạy test JavaScript:
 
 ```bash
 for file in tests/*.mjs; do node "$file" || exit 1; done
 ```
 
-## Dữ liệu HCMUE
+## Sơ đồ HCMUE
 
-Sơ đồ nằm tại `web/data/hcmue_schematic_10nodes.json`: 10 giao lộ, 18 tuyến và các polyline đã
-giản lược theo bố cục khu vực quanh HCMUE. Bản đồ dùng nền lưới và phong cách hiển thị tối giản;
-renderer tự tạo footprint nhà dọc hai bên đường, không tải mạng đường nền hoặc dữ liệu nhà riêng.
-Sơ đồ HCMUE là lớp tham chiếu chỉ đọc.
+Dữ liệu: `web/data/hcmue_schematic_connected_network.json` — 26 nút (10 mốc HCMUE + 16 giao lộ), 31 tuyến, 278 điểm polyline. Renderer tạo footprint nhà dọc hai bên đường; không tải bản đồ nền OSM hay dữ liệu nhà riêng. Bản đồ HCMUE là lớp tham chiếu chỉ đọc.
 
-Mỗi cạnh chỉ lưu một polyline `geometry` cùng `lengthKm`, `speedKmh` và `timeMin`; không lưu bản
-sao hình học theo từng đoạn. Khi đặt tai nạn giữa đường, polyline được chia tại vị trí tai nạn và
-chiều dài/thời gian được chia theo cùng tỉ lệ, bảo toàn tổng của cạnh gốc.
+Mỗi cạnh chỉ lưu một polyline `geometry`, `lengthKm`, `speedKmh` và `timeMin`. Tai nạn giữa đường tạo đỉnh ảo trong đồ thị phụ; chiều dài và thời gian hai phần được chia theo cùng tỷ lệ.
 
-Các tốc độ mặc định là 30/50/80 km/h cho `local`/`main`/`highway`; C++ chỉ nhận đúng ba chuỗi
-chữ thường này và không kiểm tra dải min/max. Tốc độ không dương dùng mặc định; tốc độ tùy chỉnh
-phải hữu hạn và được giữ nguyên. Dữ liệu HCMUE cung cấp `timeMin` riêng nên thời gian đã lưu
-được bảo toàn khi nạp. Đồ thị giả định mọi tuyến là hai chiều.
+## Hành vi demo
 
-## Nguồn dữ liệu và giấy phép
+- Trang mở đầu không có tai nạn mẫu.
+- Tổng số bệnh nhân đang chọn không vượt tổng số xe hiện có. Ví dụ 4 xe thì tối đa 4 bệnh nhân trong một lượt.
+- Xe quay về đúng trạm gốc; chỉ khi về đến nơi mới tính cứu xong.
+- Không hiển thị popup/toast/banner nổi.
 
-Hình học sơ đồ HCMUE được giản lược và tái trình bày từ dữ liệu OpenStreetMap. Khi công bố hoặc
-phân phối dự án, giữ attribution `© OpenStreetMap contributors` và giấy phép Open Database License
-(ODbL) 1.0:
+## Tốc độ và đơn vị
 
-- <https://www.openstreetmap.org/copyright>
+Tốc độ mặc định: `local` = 30 km/h, `main` = 50 km/h, `highway` = 80 km/h. Dữ liệu HCMUE có `timeMin` riêng nên thời gian đã lưu được bảo toàn. 60 px = 1 km; thuật toán Dijkstra dùng `timeH` ở lõi, CoreApi trả thời gian phút.
+
+## OpenStreetMap attribution
+
+Hình học sơ đồ HCMUE được giản lược từ dữ liệu OpenStreetMap. Giữ attribution `© OpenStreetMap contributors` và giấy phép ODbL 1.0: <https://www.openstreetmap.org/copyright>.
 
 ## Build lại WebAssembly
 
-Môi trường build hiện tại chưa có Emscripten; artifact `web/wasm/ambulance.js` và
-`web/wasm/ambulance.wasm` được giữ nguyên từ bản trước. Khi cài Emscripten, build lại từ source C++
-cuối cùng bằng:
+Môi trường đóng gói hiện không có Emscripten; hai artifact `web/wasm/ambulance.js` và `web/wasm/ambulance.wasm` được giữ từ baseline trước. Khi có Emscripten:
 
 ```bash
 source /path/to/emsdk/emsdk_env.sh
 emcmake cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release
-cmake --build build-wasm -j2
+cmake --build build-wasm --parallel 2
 ```
 
-Sau khi build thành công, kiểm tra cả hai artifact trong `web/wasm/` và chạy lại toàn bộ test.
-
-
-### Giao diện HCMUE hiện tại
-
-- Sơ đồ HCMUE vẽ nhà giản lược dọc hai bên polyline đường; không dùng đường chéo nối thẳng các đỉnh để tô miền phố.
-- Các popup/toast và banner trạng thái nổi đã được gỡ khỏi giao diện. Trạng thái backend vẫn thể hiện bằng huy hiệu nhỏ trên thanh tiêu đề.
+Sau đó kiểm tra hai artifact và chạy lại toàn bộ test.

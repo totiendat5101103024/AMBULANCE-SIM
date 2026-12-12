@@ -152,15 +152,80 @@ TEST_CASE(greedy_dispatch_returns_routes_and_station_updates) {
 TEST_CASE(greedy_dispatch_reports_shortage_without_algorithms_fallback) {
     CoreApi api = makeApi();
     const std::string payload = R"JSON({
-      "stations": [{"nodeId": 0, "capacity": 1, "available": 1}],
-      "accidents": [{"nodeId": 1, "totalPatients": 5}]
+      "stations": [{"nodeId": 0, "capacity": 2, "available": 1},
+                   {"nodeId": 2, "capacity": 2, "available": 0}],
+      "accidents": [{"nodeId": 1, "totalPatients": 4}]
     })JSON";
 
     const std::string result = api.runGreedyDispatch(payload);
     CHECK(isOk(result));
     CHECK(has(result, "\"shortage\":true"));
+    CHECK(has(result, "\"totalVictims\":4"));
     CHECK(has(result, "\"totalDispatched\":1"));
-    CHECK(has(result, "\"unserved\":4"));
+    CHECK(has(result, "\"unserved\":3"));
+}
+
+TEST_CASE(greedy_dispatch_limits_patients_by_total_station_fleet) {
+    CoreApi api = makeApi();
+    const std::string payload = R"JSON({
+      "stations": [
+        {"nodeId": 0, "capacity": 2},
+        {"nodeId": 2, "capacity": 2}
+      ],
+      "accidents": [{"nodeId": 1, "totalPatients": 5}]
+    })JSON";
+
+    CHECK(isErr(api.runGreedyDispatch(payload)));
+}
+
+TEST_CASE(greedy_dispatch_allows_six_patients_with_six_vehicles) {
+    CoreApi api = makeApi();
+    const std::string payload = R"JSON({
+      "stations": [
+        {"nodeId": 0, "capacity": 2},
+        {"nodeId": 2, "capacity": 2},
+        {"nodeId": 3, "capacity": 2}
+      ],
+      "accidents": [{"nodeId": 1, "totalPatients": 6}]
+    })JSON";
+
+    const std::string result = api.runGreedyDispatch(payload);
+    CHECK(isOk(result));
+    CHECK(has(result, "\"totalVictims\":6"));
+    CHECK(has(result, "\"totalDispatched\":6"));
+    CHECK(has(result, "\"unserved\":0"));
+}
+
+TEST_CASE(greedy_dispatch_limits_all_active_incidents_by_total_fleet) {
+    CoreApi api = makeApi();
+    const std::string payload = R"JSON({
+      "stations": [
+        {"nodeId": 0, "capacity": 2},
+        {"nodeId": 2, "capacity": 2}
+      ],
+      "accidents": [
+        {"nodeId": 1, "totalPatients": 3},
+        {"nodeId": 3, "totalPatients": 2}
+      ]
+    })JSON";
+
+    CHECK(isErr(api.runGreedyDispatch(payload)));
+}
+
+TEST_CASE(greedy_dispatch_counts_assigned_patients_toward_batch_limit) {
+    CoreApi api = makeApi();
+    const std::string payload = R"JSON({
+      "stations": [
+        {"nodeId": 0, "capacity": 2},
+        {"nodeId": 2, "capacity": 2}
+      ],
+      "accidents": [
+        {"nodeId": 1, "totalPatients": 2, "assignedCount": 1},
+        {"nodeId": 3, "totalPatients": 3}
+      ]
+    })JSON";
+
+    CHECK(isErr(api.runGreedyDispatch(payload)));
 }
 
 TEST_CASE(greedy_dispatch_validates_payload) {

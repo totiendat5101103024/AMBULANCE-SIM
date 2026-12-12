@@ -4,16 +4,6 @@
 #include <cmath>
 
 namespace amb {
-namespace {
-
-bool failInvariant(std::string* why, const std::string& message) {
-    if (why != nullptr) {
-        *why = message;
-    }
-    return false;
-}
-
-}  // namespace
 
 std::string excelStyleLabel(int index) {
     std::string label;
@@ -55,24 +45,21 @@ std::string Graph::nextIntersectionLabel() {
     return "I" + std::to_string(intersectionCounter_);
 }
 
-bool Graph::addNode(double x, double y, int& newNodeId, std::string& errorMessage) {
-    return addNode(x, y, nextAutoLabel(), false, newNodeId, errorMessage);
+bool Graph::addNode(double x, double y, int& newNodeId) {
+    return addNode(x, y, nextAutoLabel(), false, newNodeId);
 }
 
 bool Graph::addNode(double x, double y, const std::string& label, bool isIntersection,
-                    int& newNodeId, std::string& errorMessage) {
-    errorMessage.clear();
+                    int& newNodeId) {
     newNodeId = -1;
 
     if (!std::isfinite(x) || !std::isfinite(y)) {
-        errorMessage = "Tọa độ không hợp lệ";
         return false;
     }
 
     const Point newPosition{x, y};
     for (const auto& item : nodes_) {
         if (samePoint(item.second.pos(), newPosition)) {
-            errorMessage = "Đã có điểm '" + item.second.label + "' tại vị trí này";
             return false;
         }
     }
@@ -92,46 +79,20 @@ bool Graph::addNode(double x, double y, const std::string& label, bool isInterse
     return true;
 }
 
-bool Graph::moveNode(int nodeId, double x, double y, bool recalcEdges, std::string& errorMessage) {
-    errorMessage.clear();
-
+bool Graph::moveNode(int nodeId, double x, double y, bool recalcEdges) {
     if (!std::isfinite(x) || !std::isfinite(y)) {
-        errorMessage = "Tọa độ không hợp lệ";
         return false;
     }
 
     auto nodeIt = nodes_.find(nodeId);
-    if (nodeIt == nodes_.end()) {
-        errorMessage = "Không tồn tại điểm có id " + std::to_string(nodeId);
+    auto adjacentIt = adj_.find(nodeId);
+    if (nodeIt == nodes_.end() || adjacentIt == adj_.end()) {
         return false;
     }
 
     const Point newPosition{x, y};
     for (const auto& item : nodes_) {
         if (item.first != nodeId && samePoint(item.second.pos(), newPosition)) {
-            errorMessage = "Vị trí mới trùng với điểm '" + item.second.label + "'";
-            return false;
-        }
-    }
-
-    // Kiem tra het canh lien thuoc truoc khi thay doi toa do.
-    // Neu cau truc do thi khong hop le, ham tra false va giu nguyen du lieu.
-    auto adjacentIt = adj_.find(nodeId);
-    if (adjacentIt == adj_.end()) {
-        errorMessage = "Không tìm thấy danh sách kề của điểm";
-        return false;
-    }
-
-    for (int edgeId : adjacentIt->second) {
-        auto edgeIt = edges_.find(edgeId);
-        if (edgeIt == edges_.end()) {
-            errorMessage = "Danh sách kề chứa cạnh không tồn tại";
-            return false;
-        }
-
-        if (nodes_.find(edgeIt->second.u) == nodes_.end() ||
-            nodes_.find(edgeIt->second.v) == nodes_.end()) {
-            errorMessage = "Cạnh đang tham chiếu đến điểm không tồn tại";
             return false;
         }
     }
@@ -141,74 +102,53 @@ bool Graph::moveNode(int nodeId, double x, double y, bool recalcEdges, std::stri
 
     if (recalcEdges) {
         for (int edgeId : adjacentIt->second) {
-            Edge& currentEdge = edges_.find(edgeId)->second;
-            const Node& fromNode = nodes_.find(currentEdge.u)->second;
-            const Node& toNode = nodes_.find(currentEdge.v)->second;
+            Edge& edge = edges_.find(edgeId)->second;
+            const Node& fromNode = nodes_.find(edge.u)->second;
+            const Node& toNode = nodes_.find(edge.v)->second;
             const double distancePx = distance(fromNode.pos(), toNode.pos());
 
-            currentEdge.lengthKm = std::max(1e-4, pixelsToKm(distancePx));
-            currentEdge.timeH = travelTimeHours(currentEdge.lengthKm, currentEdge.speedKmh);
-            currentEdge.timeMin = travelTimeMinutes(currentEdge.lengthKm, currentEdge.speedKmh);
+            edge.lengthKm = std::max(1e-4, pixelsToKm(distancePx));
+            edge.timeH = travelTimeHours(edge.lengthKm, edge.speedKmh);
+            edge.timeMin = travelTimeMinutes(edge.lengthKm, edge.speedKmh);
         }
     }
 
     return true;
 }
 
-bool Graph::removeNode(int nodeId, std::string& errorMessage) {
-    errorMessage.clear();
-
-    Graph updatedGraph = *this;
-    auto nodeIt = updatedGraph.nodes_.find(nodeId);
-    if (nodeIt == updatedGraph.nodes_.end()) {
-        errorMessage = "Không tồn tại điểm có id " + std::to_string(nodeId);
+bool Graph::removeNode(int nodeId) {
+    auto adjacentIt = adj_.find(nodeId);
+    if (adjacentIt == adj_.end()) {
         return false;
     }
 
-    auto adjacentIt = updatedGraph.adj_.find(nodeId);
-    if (adjacentIt == updatedGraph.adj_.end()) {
-        errorMessage = "Không tìm thấy danh sách kề của điểm";
-        return false;
-    }
-
-    const std::set<int> connectedEdges = adjacentIt->second;
+    // Copy danh sach canh truoc vi removeEdge se thay doi adj_.
+    const std::vector<int> connectedEdges(adjacentIt->second.begin(), adjacentIt->second.end());
     for (int edgeId : connectedEdges) {
-        if (!updatedGraph.removeEdge(edgeId, errorMessage)) {
-            return false;
-        }
+        removeEdge(edgeId);
     }
 
-    updatedGraph.adj_.erase(nodeId);
-    updatedGraph.nodes_.erase(nodeId);
-
-    // Chi thay do thi goc sau khi tat ca thao tac xoa deu thanh cong.
-    *this = updatedGraph;
+    adj_.erase(nodeId);
+    nodes_.erase(nodeId);
     return true;
 }
 
 bool Graph::addEdge(int u, int v, RoadType type, double lengthKm, double speedKmh,
-                    int& newEdgeId, std::string& errorMessage) {
-    errorMessage.clear();
+                    int& newEdgeId) {
     newEdgeId = -1;
 
-    if (!hasNode(u) || !hasNode(v)) {
-        errorMessage = "Điểm đầu/cuối của cạnh không tồn tại";
-        return false;
-    }
-
-    if (u == v) {
-        errorMessage = "Không thể nối một điểm với chính nó";
+    auto fromIt = nodes_.find(u);
+    auto toIt = nodes_.find(v);
+    if (fromIt == nodes_.end() || toIt == nodes_.end() || u == v) {
         return false;
     }
 
     const double defaultSpeed = defaultSpeedKmh(type);
     if (defaultSpeed <= 0.0) {
-        errorMessage = "Loại đường không hợp lệ";
         return false;
     }
 
     if (!std::isfinite(speedKmh)) {
-        errorMessage = "Vận tốc phải là số hữu hạn";
         return false;
     }
 
@@ -216,25 +156,16 @@ bool Graph::addEdge(int u, int v, RoadType type, double lengthKm, double speedKm
         speedKmh = defaultSpeed;
     }
 
-    Node fromNode;
-    Node toNode;
-    if (!getNode(u, fromNode) || !getNode(v, toNode)) {
-        errorMessage = "Không thể đọc thông tin điểm đầu/cuối";
-        return false;
-    }
-
     if (lengthKm <= 0.0) {
-        const double distancePx = distance(fromNode.pos(), toNode.pos());
+        const double distancePx = distance(fromIt->second.pos(), toIt->second.pos());
         lengthKm = pixelsToKm(distancePx);
     }
 
     if (!std::isfinite(lengthKm) || lengthKm <= 0.0) {
-        errorMessage = "Quãng đường phải là số dương (km)";
         return false;
     }
 
     if (findEdge(u, v) != -1) {
-        errorMessage = "Đã có đường nối " + fromNode.label + " - " + toNode.label;
         return false;
     }
 
@@ -258,42 +189,28 @@ bool Graph::addEdge(int u, int v, RoadType type, double lengthKm, double speedKm
 }
 
 bool Graph::addEdgeWithTime(int u, int v, RoadType type, double lengthKm, double timeMin,
-                            int& newEdgeId, std::string& errorMessage) {
-    errorMessage.clear();
+                            int& newEdgeId) {
     newEdgeId = -1;
 
-    if (!hasNode(u) || !hasNode(v)) {
-        errorMessage = "Điểm đầu/cuối của cạnh không tồn tại";
-        return false;
-    }
-    if (u == v) {
-        errorMessage = "Không thể nối một điểm với chính nó";
+    auto fromIt = nodes_.find(u);
+    auto toIt = nodes_.find(v);
+    if (fromIt == nodes_.end() || toIt == nodes_.end() || u == v) {
         return false;
     }
     if (!std::isfinite(lengthKm) || lengthKm <= 0.0) {
-        errorMessage = "Quãng đường phải là số dương (km)";
         return false;
     }
     if (!std::isfinite(timeMin) || timeMin <= 0.0) {
-        errorMessage = "Thời gian di chuyển phải là số dương (phút)";
         return false;
     }
 
-    Node fromNode;
-    Node toNode;
-    if (!getNode(u, fromNode) || !getNode(v, toNode)) {
-        errorMessage = "Không thể đọc thông tin điểm đầu/cuối";
-        return false;
-    }
     if (findEdge(u, v) != -1) {
-        errorMessage = "Đã có đường nối " + fromNode.label + " - " + toNode.label;
         return false;
     }
 
     const double timeH = timeMin / MINUTES_PER_HOUR;
     const double speedKmh = lengthKm / timeH;
     if (!std::isfinite(speedKmh) || speedKmh <= 0.0) {
-        errorMessage = "Thời gian di chuyển không hợp lệ";
         return false;
     }
 
@@ -316,19 +233,16 @@ bool Graph::addEdgeWithTime(int u, int v, RoadType type, double lengthKm, double
     return true;
 }
 
-bool Graph::removeEdge(int edgeId, std::string& errorMessage) {
-    errorMessage.clear();
+bool Graph::removeEdge(int edgeId) {
 
     auto edgeIt = edges_.find(edgeId);
     if (edgeIt == edges_.end()) {
-        errorMessage = "Không tồn tại cạnh có id " + std::to_string(edgeId);
         return false;
     }
 
     auto fromIt = adj_.find(edgeIt->second.u);
     auto toIt = adj_.find(edgeIt->second.v);
     if (fromIt == adj_.end() || toIt == adj_.end()) {
-        errorMessage = "Không tìm thấy danh sách kề của cạnh";
         return false;
     }
 
@@ -428,55 +342,55 @@ int Graph::findNodeNear(Point point, double radius) const {
     return bestId;
 }
 
-bool Graph::checkInvariants(std::string* why) const {
+bool Graph::checkInvariants() const {
     if (adj_.size() != nodes_.size()) {
-        return failInvariant(why, "adj_ và nodes_ lệch kích thước");
+        return false;
     }
 
     std::set<std::pair<int, int>> seenPairs;
     for (const auto& item : edges_) {
         const Edge& currentEdge = item.second;
         if (currentEdge.id != item.first) {
-            return failInvariant(why, "id cạnh không khớp khóa");
+            return false;
         }
         if (!hasNode(currentEdge.u) || !hasNode(currentEdge.v)) {
-            return failInvariant(why, "cạnh mồ côi " + std::to_string(currentEdge.id));
+            return false;
         }
         if (currentEdge.u == currentEdge.v) {
-            return failInvariant(why, "khuyên tại cạnh " + std::to_string(currentEdge.id));
+            return false;
         }
 
         auto fromIt = adj_.find(currentEdge.u);
         auto toIt = adj_.find(currentEdge.v);
         if (fromIt == adj_.end() || toIt == adj_.end() ||
             !fromIt->second.count(currentEdge.id) || !toIt->second.count(currentEdge.id)) {
-            return failInvariant(why, "cạnh " + std::to_string(currentEdge.id) + " thiếu trong danh sách kề");
+            return false;
         }
 
         const auto key = std::make_pair(std::min(currentEdge.u, currentEdge.v),
                                         std::max(currentEdge.u, currentEdge.v));
         if (!seenPairs.insert(key).second) {
-            return failInvariant(why, "cạnh song song " + std::to_string(currentEdge.id));
+            return false;
         }
         if (!(currentEdge.lengthKm > 0.0) || !(currentEdge.timeH > 0.0)) {
-            return failInvariant(why, "trọng số không dương");
+            return false;
         }
         if (std::fabs(currentEdge.timeH - currentEdge.lengthKm / currentEdge.speedKmh) > 1e-12) {
-            return failInvariant(why, "t != s/v");
+            return false;
         }
     }
 
     for (const auto& item : adj_) {
         if (!hasNode(item.first)) {
-            return failInvariant(why, "adj_ chứa đỉnh không tồn tại");
+            return false;
         }
         for (int edgeId : item.second) {
             auto edgeIt = edges_.find(edgeId);
             if (edgeIt == edges_.end()) {
-                return failInvariant(why, "adj_ trỏ tới cạnh đã xóa");
+                return false;
             }
             if (edgeIt->second.u != item.first && edgeIt->second.v != item.first) {
-                return failInvariant(why, "adj_ chứa cạnh không kề");
+                return false;
             }
         }
     }

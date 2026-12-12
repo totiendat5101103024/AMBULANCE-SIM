@@ -1,7 +1,6 @@
 // planar_insert.hpp - Chen canh phang va tu dong tach giao diem.
 #pragma once
 
-#include <string>
 #include <vector>
 
 #include "ambulance/geometry.hpp"
@@ -34,9 +33,8 @@ struct AddNodeSnapResult {
 EdgeSnapResult findEdgeSnap(const Graph& graph, Point point, double maxRadius = TJUNC_RADIUS,
                             double endpointExcludeRadius = MERGE_RADIUS);
 bool addNodeWithSnap(Graph& graph, double x, double y, AddNodeSnapResult& result,
-                     std::string& errorMessage, const PlanarInsertOptions& options = {});
+                     const PlanarInsertOptions& options = {});
 bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm, double speedKmh,
-                      AddRoadResult& result, std::string& errorMessage,
-                      const PlanarInsertOptions& options = {});
+                      AddRoadResult& result, const PlanarInsertOptions& options = {});
 
 }  // namespace amb

@@ -9,9 +9,8 @@
 
 inline int addTestNode(amb::Graph& graph, double x, double y) {
     int nodeId = -1;
-    std::string errorMessage;
-    if (!graph.addNode(x, y, nodeId, errorMessage)) {
-        std::cerr << "Test setup failed while adding node: " << errorMessage << std::endl;
+    if (!graph.addNode(x, y, nodeId)) {
+        std::cerr << "Test setup failed: addNode" << std::endl;
         std::abort();
     }
     return nodeId;
@@ -20,9 +19,8 @@ inline int addTestNode(amb::Graph& graph, double x, double y) {
 inline int addTestEdge(amb::Graph& graph, int from, int to, amb::RoadType type,
                        double lengthKm = 0.0, double speedKmh = 0.0) {
     int edgeId = -1;
-    std::string errorMessage;
-    if (!graph.addEdge(from, to, type, lengthKm, speedKmh, edgeId, errorMessage)) {
-        std::cerr << "Test setup failed while adding edge: " << errorMessage << std::endl;
+    if (!graph.addEdge(from, to, type, lengthKm, speedKmh, edgeId)) {
+        std::cerr << "Test setup failed: addEdge" << std::endl;
         std::abort();
     }
     return edgeId;
@@ -33,10 +31,8 @@ inline amb::AddRoadResult addTestRoad(amb::Graph& graph, int from, int to,
                                       double speedKmh = 0.0,
                                       double mergeRadius = amb::MERGE_RADIUS) {
     amb::AddRoadResult result;
-    std::string errorMessage;
-    if (!graph.addRoad(from, to, type, lengthKm, speedKmh, mergeRadius,
-                       result, errorMessage)) {
-        std::cerr << "Test setup failed while adding road: " << errorMessage << std::endl;
+    if (!graph.addRoad(from, to, type, lengthKm, speedKmh, mergeRadius, result)) {
+        std::cerr << "Test setup failed: addRoad" << std::endl;
         std::abort();
     }
     return result;
@@ -61,26 +57,23 @@ inline amb::Edge testEdge(const amb::Graph& graph, int edgeId) {
 }
 
 inline void removeTestNode(amb::Graph& graph, int nodeId) {
-    std::string errorMessage;
-    if (!graph.removeNode(nodeId, errorMessage)) {
-        std::cerr << "Test setup failed while removing node: " << errorMessage << std::endl;
+    if (!graph.removeNode(nodeId)) {
+        std::cerr << "Test setup failed: removeNode" << std::endl;
         std::abort();
     }
 }
 
 inline void removeTestEdge(amb::Graph& graph, int edgeId) {
-    std::string errorMessage;
-    if (!graph.removeEdge(edgeId, errorMessage)) {
-        std::cerr << "Test setup failed while removing edge: " << errorMessage << std::endl;
+    if (!graph.removeEdge(edgeId)) {
+        std::cerr << "Test setup failed: removeEdge" << std::endl;
         std::abort();
     }
 }
 
 inline void addTestStation(amb::StationRegistry& stations, const amb::Graph& graph,
                            int nodeId, int vehicles) {
-    std::string errorMessage;
-    if (!stations.addStation(graph, nodeId, vehicles, errorMessage)) {
-        std::cerr << "Test setup failed while adding station: " << errorMessage << std::endl;
+    if (!stations.addStation(graph, nodeId, vehicles)) {
+        std::cerr << "Test setup failed: addStation" << std::endl;
         std::abort();
     }
 }

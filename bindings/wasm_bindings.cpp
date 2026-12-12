@@ -1,7 +1,7 @@
 // wasm_bindings.cpp — Cổng WebAssembly cho AMBULANCE-SIM-LITE-WASM.
 //
 // Chỉ bind facade CoreApi (JSON string in/out). Không expose Engine cũ,
-// không expose planar editing / Euler / multi-wave / Min-Cost Max-Flow.
+// không expose planar editing hoặc điều phối nhiều đợt.
 #include <emscripten/bind.h>
 
 #include "ambulance/core_api.hpp"

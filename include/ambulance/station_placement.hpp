@@ -6,7 +6,6 @@
 // Bản rút gọn chỉ giữ vét cạn exact. Không heuristic, không K-Median.
 #pragma once
 
-#include <string>
 #include <vector>
 
 #include "ambulance/graph.hpp"
@@ -26,12 +25,8 @@ struct ExactPlacementResult {
     std::vector<StationAssignment> assignments;  // mỗi node đúng một assignment
 };
 
-// Trả false + errorMessage nếu: k ngoài [1, |V|], đồ thị rỗng, hoặc không tồn
-// tại nghiệm hữu hạn (đồ thị không liên thông và k không đủ phủ mọi component).
-bool placeStationsExact(const Graph& graph, int k, ExactPlacementResult& result,
-                        std::string& errorMessage);
+// Trả false nếu k không hợp lệ hoặc không có nghiệm hữu hạn.
+bool placeStationsExact(const Graph& graph, int k, ExactPlacementResult& result);
 
-// Số tổ hợp C(n,k) dạng double để tài liệu/kiểm thử mô tả độ phức tạp.
-double exactCombinationCount(int n, int k);
 
 }  // namespace amb

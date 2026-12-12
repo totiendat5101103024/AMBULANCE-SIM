@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <set>
 
 namespace amb {
@@ -33,21 +32,13 @@ bool compareDispatchPair(const DispatchPair& left, const DispatchPair& right) {
 }
 
 std::string formatVehicleCode(int globalSequence) {
-    char buffer[16];
-    std::snprintf(buffer, sizeof(buffer), "AMB-%02d", globalSequence);
-    return std::string(buffer);
+    std::string number = std::to_string(globalSequence);
+    if (globalSequence < 10) {
+        number = "0" + number;
+    }
+    return "AMB-" + number;
 }
 
-bool getNodeLabel(const Graph& graph, int nodeId, std::string& label,
-                  std::string& errorMessage) {
-    Node node;
-    if (!graph.getNode(nodeId, node)) {
-        errorMessage = "Không tìm thấy điểm " + std::to_string(nodeId);
-        return false;
-    }
-    label = node.label;
-    return true;
-}
 
 // Greedy toàn cục: sắp mọi cặp (trạm, tai nạn) theo thời gian tăng dần, sau đó
 // lấy tối đa số xe còn lại của trạm cho nhu cầu còn lại của tai nạn.
@@ -86,70 +77,49 @@ Allocation allocateGreedy(const Matrix& time, std::vector<int> available,
 
 }  // namespace
 
-bool validateAccidents(const Graph& graph, const std::vector<Accident>& accidents,
-                       std::string& errorMessage) {
-    errorMessage.clear();
-
+bool validateAccidents(const Graph& graph, const std::vector<Accident>& accidents) {
     if (accidents.empty()) {
-        errorMessage = "Chưa có điểm bị thương nào để điều phối";
-        return false;
-    }
-
-    const int accidentCount = accidents.size();
-    if (accidentCount > MAX_ACCIDENTS) {
-        errorMessage = "Chỉ hỗ trợ tối đa " + std::to_string(MAX_ACCIDENTS) + " điểm sự cố";
         return false;
     }
 
     std::set<int> seenNodes;
-    int activeWaitingCount = 0;
+    int waitingCount = 0;
 
     for (const Accident& accident : accidents) {
-        Node accidentNode;
-        if (!graph.getNode(accident.nodeId, accidentNode)) {
-            errorMessage = "Điểm bị thương không tồn tại: " + std::to_string(accident.nodeId);
+        if (!graph.hasNode(accident.nodeId)) {
             return false;
         }
 
-        if (!seenNodes.insert(accident.nodeId).second) {
-            errorMessage = "Trùng điểm bị thương " + accidentNode.label;
+        if (seenNodes.count(accident.nodeId) > 0) {
             return false;
         }
+        seenNodes.insert(accident.nodeId);
 
-        if (accident.totalPatients < 1 || accident.totalPatients > MAX_VICTIMS_PER_ACCIDENT) {
-            errorMessage = "Số người bị thương mỗi điểm phải từ 1 đến " +
-                           std::to_string(MAX_VICTIMS_PER_ACCIDENT);
-            return false;
-        }
-
-        if (accident.rescuedCount < 0 || accident.rescuedCount > accident.totalPatients ||
-            accident.assignedCount < 0 ||
+        if (accident.totalPatients < 1 || accident.rescuedCount < 0 ||
+            accident.rescuedCount > accident.totalPatients || accident.assignedCount < 0 ||
             accident.assignedCount > accident.totalPatients - accident.rescuedCount) {
-            errorMessage = "Số nạn nhân đã cứu/đang được phân công không hợp lệ tại điểm " +
-                           accidentNode.label;
             return false;
         }
 
-        if (accident.status() == IncidentStatus::Active) {
-            activeWaitingCount += accident.waitingPatients();
-        }
+        waitingCount += accident.waitingPatients();
     }
 
-    if (activeWaitingCount <= 0) {
-        errorMessage = "Không còn nạn nhân đang chờ xe cứu thương";
-        return false;
-    }
-
-    return true;
+    return waitingCount > 0;
 }
 
 bool planDispatch(const Graph& graph, const StationRegistry& stations,
-                  const std::vector<Accident>& accidents, DispatchPlan& result,
-                  std::string& errorMessage) {
-    errorMessage.clear();
+                  const std::vector<Accident>& accidents, DispatchPlan& result) {
     result = DispatchPlan();
 
-    if (!validateAccidents(graph, accidents, errorMessage)) {
+    if (!validateAccidents(graph, accidents)) {
+        return false;
+    }
+
+    int totalPatients = 0;
+    for (const Accident& accident : accidents) {
+        totalPatients += accident.remainingPatients();
+    }
+    if (totalPatients > stations.totalCapacity()) {
         return false;
     }
 
@@ -165,6 +135,7 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
     const std::vector<Station> stationList = stations.list();
     const int stationCount = stationList.size();
     const int activeAccidentCount = activeIndices.size();
+
     if (stationCount == 0) {
         result.warnings.push_back("Chưa có trạm cứu thương nào trên bản đồ");
     }
@@ -173,7 +144,7 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
     trees.reserve(activeIndices.size());
     for (int index : activeIndices) {
         ShortestPathTree tree;
-        if (!dijkstra(graph, accidents[index].nodeId, tree, errorMessage)) {
+        if (!dijkstra(graph, accidents[index].nodeId, tree)) {
             result = DispatchPlan();
             return false;
         }
@@ -194,12 +165,9 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
         }
 
         if (!canReachAnyAccident && stationList[station].available > 0) {
-            std::string stationLabel;
-            if (!getNodeLabel(graph, stationList[station].nodeId, stationLabel, errorMessage)) {
-                result = DispatchPlan();
-                return false;
-            }
-            result.warnings.push_back(stationList[station].name() + " (" + stationLabel +
+            Node stationNode;
+            graph.getNode(stationList[station].nodeId, stationNode);
+            result.warnings.push_back(stationList[station].name() + " (" + stationNode.label +
                                       ") không có đường tới điểm tai nạn đang hoạt động nào");
         }
     }
@@ -246,12 +214,7 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
 
         PathResult pathFromAccident;
         if (!pathFromTree(graph, trees[accidentIndex], stationList[stationIndex].nodeId,
-                          pathFromAccident, errorMessage)) {
-            result = DispatchPlan();
-            return false;
-        }
-        if (!pathFromAccident.reachable) {
-            errorMessage = "Không tìm thấy đường đi tới điểm được phân công";
+                          pathFromAccident)) {
             result = DispatchPlan();
             return false;
         }
@@ -287,13 +250,10 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
 
         if (outcome.unserved > 0) {
             result.shortage = true;
-            std::string accidentLabel;
-            if (!getNodeLabel(graph, outcome.nodeId, accidentLabel, errorMessage)) {
-                result = DispatchPlan();
-                return false;
-            }
+            Node accidentNode;
+            graph.getNode(outcome.nodeId, accidentNode);
             result.warnings.push_back("Còn " + std::to_string(outcome.unserved) +
-                                      " nạn nhân chưa có xe tại điểm " + accidentLabel);
+                                      " nạn nhân chưa có xe tại điểm " + accidentNode.label);
         }
     }
 
@@ -301,41 +261,30 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
 }
 
 bool commitDispatch(StationRegistry& stations, std::vector<Accident>& accidents,
-                    const DispatchPlan& plan, std::string& errorMessage) {
-    errorMessage.clear();
+                    const DispatchPlan& plan) {
+    const int accidentCount = accidents.size();
 
-    if (plan.routes.empty() && plan.totalDispatched == 0) {
-        // Không có gì để commit không phải lỗi; giữ nguyên trạng thái.
-        return true;
-    }
-
-    // Thao tác trên bản sao trước để tránh trạng thái dở dang.
-    StationRegistry updatedStations = stations;
-    std::vector<Accident> updatedAccidents = accidents;
-
-    const int updatedAccidentCount = updatedAccidents.size();
     for (const VehicleRoute& route : plan.routes) {
-        if (route.accidentIndex < 0 || route.accidentIndex >= updatedAccidentCount) {
-            errorMessage = "Kế hoạch có accidentIndex không hợp lệ";
+        if (route.accidentIndex < 0 || route.accidentIndex >= accidentCount) {
             return false;
         }
-        if (!updatedStations.consume(route.stationNode, 1, errorMessage)) {
+
+        if (!stations.consume(route.stationNode, 1)) {
             return false;
         }
-        updatedAccidents[route.accidentIndex].assignedCount += 1;
+
+        accidents[route.accidentIndex].assignedCount++;
     }
 
-    stations = updatedStations;
-    accidents = updatedAccidents;
     return true;
 }
 
 bool dispatch(const Graph& graph, StationRegistry& stations, std::vector<Accident>& accidents,
-              DispatchPlan& result, std::string& errorMessage) {
-    if (!planDispatch(graph, stations, accidents, result, errorMessage)) {
+              DispatchPlan& result) {
+    if (!planDispatch(graph, stations, accidents, result)) {
         return false;
     }
-    return commitDispatch(stations, accidents, result, errorMessage);
+    return commitDispatch(stations, accidents, result);
 }
 
 }  // namespace amb

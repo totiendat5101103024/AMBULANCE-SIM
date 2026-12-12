@@ -1,7 +1,7 @@
 // toolbar.js — Thanh công cụ nổi chọn điểm/vẽ đường, thanh phụ ngữ cảnh & Thẻ sửa tọa độ / tác vụ nhanh
 
 import { ROAD_TYPES } from '../core/geometry.js';
-import { MAX_VEHICLES_PER_STATION, MAX_ACTIVE_PATIENTS_PER_BATCH } from '../core/dispatch.js';
+import { MAX_VEHICLES_PER_STATION } from '../core/dispatch.js';
 import { ACCIDENT_EDIT_LOCK_MESSAGE } from '../state.js';
 
 export class ToolbarUI {
@@ -467,14 +467,14 @@ export class ToolbarUI {
       accident.totalPatients <= accident.rescuedCount + accident.assignedCount
     );
     const vicPlusDisabled = accidentLocked || Boolean(
-      accident && accident.totalPatients >= MAX_ACTIVE_PATIENTS_PER_BATCH
+      accident && accident.totalPatients >= st.getPatientLimit()
     );
     const vicMinusAttrs = accidentLocked
       ? `disabled title="${ACCIDENT_EDIT_LOCK_MESSAGE}"`
       : vicMinusDisabled ? 'disabled' : '';
     const vicPlusAttrs = accidentLocked
       ? `disabled title="${ACCIDENT_EDIT_LOCK_MESSAGE}"`
-      : vicPlusDisabled ? 'disabled title="Tối đa 5 người/điểm"' : '';
+      : vicPlusDisabled ? 'disabled title="Đã đạt giới hạn theo số xe hiện có"' : '';
 
     const sig = JSON.stringify({
       id: node.id,
@@ -648,7 +648,7 @@ export class ToolbarUI {
         return;
       }
       const cur = accident ? accident.totalPatients : 0;
-      if (cur < MAX_ACTIVE_PATIENTS_PER_BATCH) {
+      if (st.getRemainingSelectionQuota() > 0) {
         st.setAccident(nodeId, cur + 1, true);
         this._lastInspectorSignature = '';
         this.cb.onStateChanged();

@@ -2,7 +2,6 @@
 
 import {
   MAX_VEHICLES_PER_STATION,
-  MAX_ACTIVE_PATIENTS_PER_BATCH,
   INCIDENT_STATUS,
 } from '../core/dispatch.js';
 import { ACCIDENT_EDIT_LOCK_MESSAGE } from '../state.js';
@@ -360,7 +359,7 @@ export class PanelsUI {
       } else {
         runBtn.classList.remove('action-waiting');
         runBtn.classList.add('action-primary');
-        runBtn.textContent = `▶ Xuất kích (${activePatients}/${MAX_ACTIVE_PATIENTS_PER_BATCH} người)`;
+        runBtn.textContent = `▶ Xuất kích (${activePatients}/${this.state.getPatientLimit()} xe)`;
       }
     }
 
@@ -418,9 +417,9 @@ export class PanelsUI {
       .map((s) => {
         const lbl = this.state.graph.node(s.nodeId)?.label || s.nodeId;
         return `
-        <div class="entity-item">
-          <span style="white-space:nowrap"><strong>S${s.number}</strong> · ${lbl} <small style="color:var(--emerald)">(${s.available}/${s.capacity})</small></span>
-          <div class="stepper-group">
+        <div class="entity-item station-entity-item">
+          <span class="station-entity-label"><strong>S${s.number}</strong> · ${lbl} <small style="color:var(--emerald)">(${s.available}/${s.capacity})</small></span>
+          <div class="stepper-group station-stepper">
             <button class="step-mini-btn" data-st-dec="${s.nodeId}" ${locked || s.capacity <= 1 ? 'disabled' : ''}>−</button>
             <span class="step-val">${s.capacity} xe</span>
             <button class="step-mini-btn" data-st-inc="${s.nodeId}" ${locked || s.capacity >= MAX_VEHICLES_PER_STATION ? 'disabled title="Tối đa 2 xe/trạm"' : ''}>+</button>
@@ -488,17 +487,30 @@ export class PanelsUI {
     const candidates = st.graph.edgeList().filter((edge) =>
       reachableNodeIds.has(edge.u) && reachableNodeIds.has(edge.v) && Number(edge.lengthKm || 0) > 0.02
     ).length;
-    const maxPoints = Math.min(MAX_ACTIVE_PATIENTS_PER_BATCH, candidates);
-    const pointCount = Number.parseInt(pointInput.value, 10);
-    const victimCount = Number.parseInt(victimInput.value, 10);
+    const patientLimit = st.getPatientLimit();
+    const maxPoints = Math.min(patientLimit, candidates);
+    let pointCount = Number.parseInt(pointInput.value, 10);
+    let victimCount = Number.parseInt(victimInput.value, 10);
     const locked = st.isAccidentEditingLocked();
     const unresolved = st.accidents.some((accident) =>
       accident.status === INCIDENT_STATUS.ACTIVE && accident.remainingPatients > 0
     );
 
     pointInput.max = String(Math.max(1, maxPoints));
+    if (maxPoints > 0 && Number.isInteger(pointCount) && pointCount > maxPoints) {
+      pointInput.value = String(maxPoints);
+      pointCount = maxPoints;
+    }
     victimInput.min = String(Math.max(1, Number.isFinite(pointCount) ? pointCount : 1));
-    victimInput.max = String(MAX_ACTIVE_PATIENTS_PER_BATCH);
+    victimInput.max = String(Math.max(1, patientLimit));
+    if (patientLimit > 0 && Number.isInteger(victimCount) && victimCount > patientLimit) {
+      victimInput.value = String(patientLimit);
+      victimCount = patientLimit;
+    }
+    if (Number.isInteger(pointCount) && Number.isInteger(victimCount) && victimCount < pointCount) {
+      victimInput.value = String(pointCount);
+      victimCount = pointCount;
+    }
 
     let message = '';
     let ready = true;
@@ -507,6 +519,9 @@ export class PanelsUI {
       ready = false;
     } else if (stationCount !== requestedStations) {
       message = `Cần đặt đúng K=${requestedStations} trạm; hiện tại có ${stationCount}/${requestedStations}.`;
+      ready = false;
+    } else if (patientLimit < 1) {
+      message = 'Cần có ít nhất một xe cứu thương để tạo kịch bản tai nạn.';
       ready = false;
     } else if (!matrixReady) {
       message = 'Đang kiểm tra vùng tiếp cận bằng WASM…';
@@ -523,8 +538,8 @@ export class PanelsUI {
     } else if (!Number.isInteger(pointCount) || pointCount < 1 || pointCount > maxPoints) {
       message = `Số vị trí tai nạn phải từ 1 đến ${maxPoints} (các đoạn đường có thể tiếp cận).`;
       ready = false;
-    } else if (!Number.isInteger(victimCount) || victimCount < pointCount || victimCount > MAX_ACTIVE_PATIENTS_PER_BATCH) {
-      message = `Tổng người bị nạn phải từ ${pointCount} đến ${MAX_ACTIVE_PATIENTS_PER_BATCH}; mỗi điểm có ít nhất 1 người.`;
+    } else if (!Number.isInteger(victimCount) || victimCount < pointCount || victimCount > patientLimit) {
+      message = `Tổng người bị nạn phải từ ${pointCount} đến ${patientLimit}, theo số xe hiện có.`;
       ready = false;
     } else {
       message = `Sẵn sàng: ${pointCount} vị trí trên ${candidates} đoạn đường, tổng ${victimCount} người; hệ thống sẽ tự xuất kích.`;
@@ -542,12 +557,13 @@ export class PanelsUI {
     const container = document.getElementById('accidentListMini');
     if (!container) return;
     const activeTotal = this.state.getActivePatientsCount();
-    const quotaFull = activeTotal >= MAX_ACTIVE_PATIENTS_PER_BATCH;
+    const patientLimit = this.state.getPatientLimit();
+    const quotaFull = activeTotal >= patientLimit;
     const accidentLocked = this.state.isAccidentEditingLocked();
 
     const quotaBadge = document.getElementById('accidentQuotaBadge');
     if (quotaBadge) {
-      quotaBadge.textContent = `${activeTotal}/${MAX_ACTIVE_PATIENTS_PER_BATCH} người`;
+      quotaBadge.textContent = `${activeTotal}/${patientLimit} người`;
       quotaBadge.classList.toggle('quota-full', quotaFull);
     }
 
@@ -577,7 +593,7 @@ export class PanelsUI {
         const incAttrs = accidentLocked
           ? lockAttrs
           : quotaFull
-            ? `disabled title="Đã đủ tối đa ${MAX_ACTIVE_PATIENTS_PER_BATCH} người cho lần chọn này"`
+            ? `disabled title="Đã đủ số xe cứu thương hiện có"`
             : 'title="Thêm 1 nạn nhân mới cho lần chọn này"';
         const delAttrs = accidentLocked ? lockAttrs : 'title="Xóa điểm sự cố này"';
         const waitBadge =
@@ -628,7 +644,7 @@ export class PanelsUI {
         const acc = this.state.getAccidentById(id);
         if (!acc) return;
         if (this.state.getRemainingSelectionQuota() <= 0) {
-          this.cb.showToast(`Giới hạn tối đa ${MAX_ACTIVE_PATIENTS_PER_BATCH} người cho mỗi lượt.`, 'warn');
+          this.cb.showToast(`Giới hạn bằng tổng số xe hiện có: ${this.state.getPatientLimit()} người.`, 'warn');
           return;
         }
         if (acc.locationType === 'edge') this.state.setEdgeAccidentTotal(id, acc.totalPatients + 1, true);

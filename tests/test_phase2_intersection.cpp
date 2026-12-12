@@ -69,9 +69,8 @@ TEST_CASE(x_crossing_creates_one_intersection_and_four_edges) {
     addTestRoad(graph, a, b, RoadType::Main, 10.0);
 
     AddRoadResult result;
-    std::string errorMessage;
     const bool added = graph.addRoad(c, d, RoadType::Highway, 4.0, 0.0,
-                                     MERGE_RADIUS, result, errorMessage);
+                                     MERGE_RADIUS, result);
 
     CHECK(added);
     CHECK(graph.nodeCount() == 5);
@@ -103,9 +102,8 @@ TEST_CASE(merge_radius_12px_clusters_nearby_intersections) {
     const int f = addTestNode(graph, 300.0, 182.0);
 
     AddRoadResult result;
-    std::string errorMessage;
     const bool added = graph.addRoad(e, f, RoadType::Highway, 0.0, 0.0,
-                                     MERGE_RADIUS, result, errorMessage);
+                                     MERGE_RADIUS, result);
 
     CHECK(added);
     CHECK(result.createdNodes.empty());
@@ -121,8 +119,7 @@ TEST_CASE(t_junction_snap_within_10px_splits_edge) {
     const int edgeId = addTestEdge(graph, a, b, RoadType::Main);
 
     AddNodeSnapResult result;
-    std::string errorMessage;
-    const bool added = addNodeWithSnap(graph, 120.0, 106.0, result, errorMessage);
+    const bool added = addNodeWithSnap(graph, 120.0, 106.0, result);
 
     CHECK(added);
     CHECK(result.created);
@@ -136,13 +133,11 @@ TEST_CASE(t_junction_snap_within_10px_splits_edge) {
 TEST_CASE(stress_random_roads_keep_planarity) {
     std::mt19937 random(12345);
     Graph graph;
-    std::string errorMessage;
-
     for (int i = 0; i < 20; ++i) {
         const double x = (random() % 20) * 40.0;
         const double y = (random() % 15) * 40.0;
         int newNodeId = -1;
-        graph.addNode(x, y, newNodeId, errorMessage);
+        graph.addNode(x, y, newNodeId);
     }
 
     int acceptedRoads = 0;
@@ -157,12 +152,12 @@ TEST_CASE(stress_random_roads_keep_planarity) {
         if (roadCode == 1) roadType = RoadType::Main;
         if (roadCode == 2) roadType = RoadType::Highway;
         if (graph.addRoad(from, to, roadType, 0.0, 0.0, MERGE_RADIUS,
-                          result, errorMessage)) {
+                          result)) {
             ++acceptedRoads;
         }
 
         std::string reason;
-        if (!graph.checkInvariants(&reason)) {
+        if (!graph.checkInvariants()) {
             CHECK(false);
             return;
         }

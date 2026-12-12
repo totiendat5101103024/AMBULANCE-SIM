@@ -1708,3 +1708,37 @@ select:focus-visible {
 }
 
 .core-note strong { color: var(--text-strong, #0f172a); }
+
+
+/* Keep station labels and stepper controls inside the station panel. */
+.station-entity-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.station-entity-label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.station-entity-item .station-stepper {
+  min-width: 0;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.station-entity-item .step-mini-btn {
+  flex: 0 0 22px;
+  width: 22px;
+}
+
+.station-entity-item .step-val {
+  min-width: 34px;
+}

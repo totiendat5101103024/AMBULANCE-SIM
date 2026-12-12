@@ -53,15 +53,13 @@ TEST_CASE(add_edge_uses_default_speed_or_keeps_positive_speed) {
 
     int defaultEdgeId = -1;
     int customEdgeId = -1;
-    std::string errorMessage;
-
     CHECK(graph.addEdge(a, b, RoadType::Main, 1.0, 0.0,
-                        defaultEdgeId, errorMessage));
+                        defaultEdgeId));
     CHECK_NEAR(testEdge(graph, defaultEdgeId).speedKmh, 50.0, 0);
     CHECK_NEAR(testEdge(graph, defaultEdgeId).timeMin, 1.2, 1e-12);
 
     CHECK(graph.addEdge(b, c, RoadType::Main, 1.0, 90.0,
-                        customEdgeId, errorMessage));
+                        customEdgeId));
     CHECK_NEAR(testEdge(graph, customEdgeId).speedKmh, 90.0, 0);
     CHECK_NEAR(testEdge(graph, customEdgeId).timeMin, 2.0 / 3.0, 1e-12);
 }
@@ -70,7 +68,6 @@ TEST_CASE(add_edge_rejects_non_finite_speed) {
     Graph graph;
     const int a = addTestNode(graph, 0.0, 0.0);
     const int b = addTestNode(graph, 60.0, 0.0);
-    std::string errorMessage;
     const double invalidSpeeds[] = {
         std::numeric_limits<double>::quiet_NaN(),
         std::numeric_limits<double>::infinity(),
@@ -80,8 +77,7 @@ TEST_CASE(add_edge_rejects_non_finite_speed) {
     for (double invalidSpeed : invalidSpeeds) {
         int edgeId = -1;
         CHECK(!graph.addEdge(a, b, RoadType::Main, 1.0, invalidSpeed,
-                             edgeId, errorMessage));
-        CHECK(!errorMessage.empty());
+                             edgeId));
         CHECK(graph.edgeCount() == 0);
     }
 }
@@ -105,17 +101,15 @@ TEST_CASE(time_formula_three_road_types) {
 
 TEST_CASE(invalid_graph_inputs_return_false) {
     Graph graph;
-    std::string errorMessage;
     int nodeId = -1;
     int edgeId = -1;
 
-    CHECK(graph.addNode(0.0, 0.0, nodeId, errorMessage));
-    CHECK(!graph.addNode(0.0, 0.0, nodeId, errorMessage));
+    CHECK(graph.addNode(0.0, 0.0, nodeId));
+    CHECK(!graph.addNode(0.0, 0.0, nodeId));
     CHECK(!graph.addEdge(nodeId, nodeId, RoadType::Main, 1.0, 0.0,
-                         edgeId, errorMessage));
-    CHECK(!errorMessage.empty());
-    CHECK(!graph.removeNode(999, errorMessage));
-    CHECK(!graph.removeEdge(999, errorMessage));
+                         edgeId));
+    CHECK(!graph.removeNode(999));
+    CHECK(!graph.removeEdge(999));
 }
 
 TEST_CASE(move_node_returns_false_and_keeps_old_position_when_invalid) {
@@ -123,12 +117,9 @@ TEST_CASE(move_node_returns_false_and_keeps_old_position_when_invalid) {
     const int firstNode = addTestNode(graph, 0.0, 0.0);
     const int secondNode = addTestNode(graph, 60.0, 0.0);
     addTestEdge(graph, firstNode, secondNode, RoadType::Main, 1.0);
-
-    std::string errorMessage;
-    const bool moved = graph.moveNode(firstNode, 60.0, 0.0, true, errorMessage);
+    const bool moved = graph.moveNode(firstNode, 60.0, 0.0, true);
 
     CHECK(!moved);
-    CHECK(!errorMessage.empty());
     CHECK_NEAR(testNode(graph, firstNode).x, 0.0, 1e-12);
     CHECK_NEAR(testNode(graph, firstNode).y, 0.0, 1e-12);
     CHECK(graph.checkInvariants());
@@ -162,14 +153,13 @@ TEST_CASE(stress_random_add_remove_keeps_invariants) {
         const int operation = rng() % 10;
         const std::vector<int> nodeIds = graph.nodeIds();
         const int nodeCount = nodeIds.size();
-        std::string errorMessage;
         bool succeeded = false;
 
         if (operation < 4 || nodeCount < 2) {
             int newNodeId = -1;
             succeeded = graph.addNode(rng() % 1000,
                                       rng() % 1000,
-                                      newNodeId, errorMessage);
+                                      newNodeId);
         } else if (operation < 8) {
             const int fromIndex = rng() % nodeCount;
             const int toIndex = rng() % nodeCount;
@@ -182,15 +172,15 @@ TEST_CASE(stress_random_add_remove_keeps_invariants) {
             if (roadCode == 2) roadType = RoadType::Highway;
             succeeded = graph.addEdge(from, to, roadType,
                                       0.1 + (rng() % 100) / 10.0, 0.0,
-                                      newEdgeId, errorMessage);
+                                      newEdgeId);
         } else if (operation == 8) {
-            succeeded = graph.removeNode(nodeIds[rng() % nodeCount], errorMessage);
+            succeeded = graph.removeNode(nodeIds[rng() % nodeCount]);
         } else {
             const std::vector<int> edgeIds = graph.edgeIds();
             const int edgeCount = edgeIds.size();
             if (edgeCount > 0) {
                 const int edgeIndex = rng() % edgeCount;
-                succeeded = graph.removeEdge(edgeIds[edgeIndex], errorMessage);
+                succeeded = graph.removeEdge(edgeIds[edgeIndex]);
             }
         }
 
@@ -198,8 +188,7 @@ TEST_CASE(stress_random_add_remove_keeps_invariants) {
             ++successfulOperations;
         }
 
-        std::string reason;
-        if (!graph.checkInvariants(&reason)) {
+        if (!graph.checkInvariants()) {
             CHECK(false);
             return;
         }

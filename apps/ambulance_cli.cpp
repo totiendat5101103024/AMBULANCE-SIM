@@ -6,6 +6,7 @@
 //   ./ambulance_cli --graph ... --path 0 9
 //   ./ambulance_cli --json-dir out
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -64,8 +65,7 @@ bool readWholeFile(const std::string& path, std::string& content) {
 std::string buildDispatchPayload(const std::string& placementJson, int accidentNode,
                                  int patients) {
     JsonValue placement;
-    std::string parseError;
-    if (!parseJson(placementJson, placement, parseError)) {
+    if (!parseJson(placementJson, placement)) {
         return "{\"stations\":[],\"accidents\":[]}";
     }
 
@@ -150,9 +150,8 @@ int main(int argc, char** argv) {
     if (placement.find("\"ok\":true") != std::string::npos) {
         // Chọn node không phải trạm để đặt tai nạn mẫu.
         JsonValue parsed;
-        std::string parseError;
         int accidentNode = 2;
-        if (parseJson(placement, parsed, parseError)) {
+        if (parseJson(placement, parsed)) {
             std::vector<int> stations;
             const JsonValue* parsedStationNodeIds = parsed.find("stationNodeIds");
             if (parsedStationNodeIds != nullptr && parsedStationNodeIds->isArray()) {

@@ -58,21 +58,17 @@ std::string CoreApi::backend() {
     return "{\"ok\":true,\"backend\":\"wasm-cpp\"}";
 }
 
-std::string CoreApi::error(const std::string& message) const {
+std::string CoreApi::errorAt(const std::string& location) const {
     JsonWriter writer;
     writer.beginObject();
     writer.field("ok", false);
-    writer.field("error", message);
+    writer.field("error", location);
     writer.endObject();
     return writer.str();
 }
 
-bool CoreApi::requireLoaded(std::string& errorMessage) const {
-    if (!loaded_) {
-        errorMessage = "Graph chưa được nạp. Hãy gọi loadGraph trước.";
-        return false;
-    }
-    return true;
+bool CoreApi::requireLoaded() const {
+    return loaded_;
 }
 
 bool CoreApi::toInternalNode(int payloadId, int& internalId) const {
@@ -94,24 +90,23 @@ int CoreApi::toPayloadEdge(int internalId) const {
 
 std::string CoreApi::loadGraph(const std::string& payloadJson) {
     JsonValue root;
-    std::string parseError;
-    if (!parseJson(payloadJson, root, parseError)) {
-        return error("JSON không hợp lệ: " + parseError);
+    if (!parseJson(payloadJson, root)) {
+        return errorAt("loadGraph/json");
     }
     if (!root.isObject()) {
-        return error("Payload graph phải là object");
+        return errorAt("loadGraph/root");
     }
 
     const JsonValue* nodes = root.find("nodes");
     const JsonValue* edges = root.find("edges");
     if (nodes == nullptr || !nodes->isArray()) {
-        return error("Payload thiếu mảng 'nodes'");
+        return errorAt("loadGraph/nodes");
     }
     if (edges == nullptr || !edges->isArray()) {
-        return error("Payload thiếu mảng 'edges'");
+        return errorAt("loadGraph/edges");
     }
     if (nodes->empty()) {
-        return error("Graph phải có ít nhất một node");
+        return errorAt("loadGraph/empty");
     }
 
     // Bắt đầu trạng thái mới; nếu lỗi giữa chừng thì reset sạch.
@@ -122,25 +117,22 @@ std::string CoreApi::loadGraph(const std::string& payloadJson) {
     edgeInternalToPayload_.clear();
     nodeIdsPayloadOrder_.clear();
     edgeIdsPayloadOrder_.clear();
-
-    std::string errorMessage;
-
     for (int i = 0; i < nodes->size(); ++i) {
         const JsonValue* node = nodes->at(i);
         if (node == nullptr || !node->isObject()) {
             graph_.clear();
-            return error(describeIndex("node", i) + " phải là object");
+            return errorAt(describeIndex("loadGraph/nodes", i));
         }
 
         const JsonValue* idValue = node->find("id");
         int payloadId = 0;
         if (idValue == nullptr || !readInt(*idValue, payloadId)) {
             graph_.clear();
-            return error(describeIndex("node", i) + " có 'id' không phải số nguyên");
+            return errorAt(describeIndex("loadGraph/nodes", i) + "/id");
         }
         if (nodePayloadToInternal_.count(payloadId) != 0) {
             graph_.clear();
-            return error("Trùng node id " + std::to_string(payloadId));
+            return errorAt("loadGraph/duplicate-node-id");
         }
 
         const JsonValue* xValue = node->find("x");
@@ -150,7 +142,7 @@ std::string CoreApi::loadGraph(const std::string& payloadJson) {
         if (xValue == nullptr || !readNumber(*xValue, x) ||
             yValue == nullptr || !readNumber(*yValue, y)) {
             graph_.clear();
-            return error(describeIndex("node", i) + " thiếu tọa độ x/y hữu hạn");
+            return errorAt(describeIndex("loadGraph/nodes", i) + "/position");
         }
 
         std::string label = "N" + std::to_string(payloadId);
@@ -165,9 +157,9 @@ std::string CoreApi::loadGraph(const std::string& payloadJson) {
         }
 
         int internalId = -1;
-        if (!graph_.addNode(x, y, label, isIntersection, internalId, errorMessage)) {
+        if (!graph_.addNode(x, y, label, isIntersection, internalId)) {
             graph_.clear();
-            return error("Không thêm được node " + std::to_string(payloadId) + ": " + errorMessage);
+            return errorAt(describeIndex("loadGraph/nodes", i) + "/addNode");
         }
         nodePayloadToInternal_[payloadId] = internalId;
         nodeInternalToPayload_[internalId] = payloadId;
@@ -179,18 +171,18 @@ std::string CoreApi::loadGraph(const std::string& payloadJson) {
         const JsonValue* edge = edges->at(i);
         if (edge == nullptr || !edge->isObject()) {
             graph_.clear();
-            return error(describeIndex("edge", i) + " phải là object");
+            return errorAt(describeIndex("loadGraph/edges", i));
         }
 
         const JsonValue* idValue = edge->find("id");
         int payloadId = 0;
         if (idValue == nullptr || !readInt(*idValue, payloadId)) {
             graph_.clear();
-            return error(describeIndex("edge", i) + " có 'id' không phải số nguyên");
+            return errorAt(describeIndex("loadGraph/edges", i) + "/id");
         }
         if (!seenEdgeIds.insert(payloadId).second) {
             graph_.clear();
-            return error("Trùng edge id " + std::to_string(payloadId));
+            return errorAt("loadGraph/duplicate-edge-id");
         }
 
         const JsonValue* uValue = edge->find("u");
@@ -200,22 +192,21 @@ std::string CoreApi::loadGraph(const std::string& payloadJson) {
         if (uValue == nullptr || !readInt(*uValue, payloadU) ||
             vValue == nullptr || !readInt(*vValue, payloadV)) {
             graph_.clear();
-            return error(describeIndex("edge", i) + " thiếu endpoint u/v");
+            return errorAt(describeIndex("loadGraph/edges", i) + "/endpoints");
         }
 
         int internalU = -1;
         int internalV = -1;
         if (!toInternalNode(payloadU, internalU) || !toInternalNode(payloadV, internalV)) {
             graph_.clear();
-            return error(describeIndex("edge", i) + " tham chiếu node không tồn tại (" +
-                         std::to_string(payloadU) + ", " + std::to_string(payloadV) + ")");
+            return errorAt(describeIndex("loadGraph/edges", i) + "/node-reference");
         }
 
         const JsonValue* lengthValue = edge->find("lengthKm");
         double lengthKm = 0.0;
         if (lengthValue == nullptr || !readNumber(*lengthValue, lengthKm) || lengthKm <= 0.0) {
             graph_.clear();
-            return error(describeIndex("edge", i) + " có lengthKm không dương/hữu hạn");
+            return errorAt(describeIndex("loadGraph/edges", i) + "/lengthKm");
         }
 
         RoadType type = RoadType::Local;
@@ -224,7 +215,7 @@ std::string CoreApi::loadGraph(const std::string& payloadJson) {
             RoadType parsed = RoadType::Local;
             if (!roadTypeFromString(typeValue->asString(), parsed)) {
                 graph_.clear();
-                return error(describeIndex("edge", i) + " có roadType không hợp lệ");
+                return errorAt(describeIndex("loadGraph/edges", i) + "/roadType");
             }
             type = parsed;
         }
@@ -236,36 +227,29 @@ std::string CoreApi::loadGraph(const std::string& payloadJson) {
             double timeMin = 0.0;
             if (!readNumber(*timeValue, timeMin) || timeMin <= 0.0) {
                 graph_.clear();
-                return error(describeIndex("edge", i) + " có timeMin không dương/hữu hạn");
+                return errorAt(describeIndex("loadGraph/edges", i) + "/timeMin");
             }
             added = graph_.addEdgeWithTime(internalU, internalV, type, lengthKm, timeMin,
-                                           internalEdge, errorMessage);
+                                           internalEdge);
         } else {
             double speedKmh = 0.0;
             const JsonValue* speedValue = edge->find("speedKmh");
             if (speedValue != nullptr) {
                 if (!readNumber(*speedValue, speedKmh) || speedKmh <= 0.0) {
                     graph_.clear();
-                    return error(describeIndex("edge", i) + " có speedKmh không dương/hữu hạn");
+                    return errorAt(describeIndex("loadGraph/edges", i) + "/speedKmh");
                 }
             }
             added = graph_.addEdge(internalU, internalV, type, lengthKm, speedKmh,
-                                   internalEdge, errorMessage);
+                                   internalEdge);
         }
 
         if (!added) {
             graph_.clear();
-            return error("Không thêm được edge " + std::to_string(payloadId) + ": " +
-                         errorMessage);
+            return errorAt(describeIndex("loadGraph/edges", i) + "/addEdge");
         }
         edgeInternalToPayload_[internalEdge] = payloadId;
         edgeIdsPayloadOrder_.push_back(payloadId);
-    }
-
-    std::string invariantError;
-    if (!graph_.checkInvariants(&invariantError)) {
-        graph_.clear();
-        return error("Graph không hợp lệ sau khi nạp: " + invariantError);
     }
 
     loaded_ = true;
@@ -304,21 +288,20 @@ std::string CoreApi::graphInfo() const {
 }
 
 std::string CoreApi::shortestPath(int sourceId, int targetId) const {
-    std::string errorMessage;
-    if (!requireLoaded(errorMessage)) return error(errorMessage);
+    if (!requireLoaded()) return errorAt("graph/not-loaded");
 
     int source = -1;
     int target = -1;
     if (!toInternalNode(sourceId, source)) {
-        return error("Không tồn tại node nguồn " + std::to_string(sourceId));
+        return errorAt("shortestPath/source");
     }
     if (!toInternalNode(targetId, target)) {
-        return error("Không tồn tại node đích " + std::to_string(targetId));
+        return errorAt("shortestPath/target");
     }
 
     PathResult path;
-    if (!amb::shortestPath(graph_, source, target, path, errorMessage)) {
-        return error(errorMessage);
+    if (!amb::shortestPath(graph_, source, target, path)) {
+        return errorAt("shortestPath/dijkstra");
     }
 
     JsonWriter writer;
@@ -344,12 +327,11 @@ std::string CoreApi::shortestPath(int sourceId, int targetId) const {
 }
 
 std::string CoreApi::distanceMatrix() const {
-    std::string errorMessage;
-    if (!requireLoaded(errorMessage)) return error(errorMessage);
+    if (!requireLoaded()) return errorAt("graph/not-loaded");
 
     DistanceMatrix matrix;
-    if (!allPairsDijkstra(graph_, matrix, errorMessage)) {
-        return error(errorMessage);
+    if (!allPairsDijkstra(graph_, matrix)) {
+        return errorAt("distanceMatrix/dijkstra");
     }
 
     JsonWriter writer;
@@ -375,12 +357,11 @@ std::string CoreApi::distanceMatrix() const {
 }
 
 std::string CoreApi::placeStationsExact(int k) const {
-    std::string errorMessage;
-    if (!requireLoaded(errorMessage)) return error(errorMessage);
+    if (!requireLoaded()) return errorAt("graph/not-loaded");
 
     ExactPlacementResult placement;
-    if (!amb::placeStationsExact(graph_, k, placement, errorMessage)) {
-        return error(errorMessage);
+    if (!amb::placeStationsExact(graph_, k, placement)) {
+        return errorAt("placeStationsExact/search");
     }
 
     JsonWriter writer;
@@ -406,48 +387,43 @@ std::string CoreApi::placeStationsExact(int k) const {
 }
 
 std::string CoreApi::runGreedyDispatch(const std::string& payloadJson) const {
-    std::string errorMessage;
-    if (!requireLoaded(errorMessage)) return error(errorMessage);
+    if (!requireLoaded()) return errorAt("graph/not-loaded");
 
     JsonValue root;
-    std::string parseError;
-    if (!parseJson(payloadJson, root, parseError)) {
-        return error("JSON không hợp lệ: " + parseError);
+    if (!parseJson(payloadJson, root)) {
+        return errorAt("runGreedyDispatch/json");
     }
     if (!root.isObject()) {
-        return error("Payload dispatch phải là object");
+        return errorAt("runGreedyDispatch/root");
     }
 
     std::vector<StationInput> stationInputs;
 
     const JsonValue* stationsArray = root.find("stations");
     if (stationsArray != nullptr) {
-        if (!stationsArray->isArray()) return error("'stations' phải là array");
-        static const int MAX_VEHICLES = StationRegistry::MAX_VEHICLES;
+        if (!stationsArray->isArray()) return errorAt("runGreedyDispatch/stations");
         for (int i = 0; i < stationsArray->size(); ++i) {
             const JsonValue* item = stationsArray->at(i);
             if (item == nullptr || !item->isObject()) {
-                return error(describeIndex("stations", i) + " phải là object");
+                return errorAt(describeIndex("runGreedyDispatch/stations", i));
             }
             int payloadNodeId = 0;
             const JsonValue* nodeValue = item->find("nodeId");
             if (nodeValue == nullptr || !readInt(*nodeValue, payloadNodeId)) {
-                return error(describeIndex("stations", i) + " thiếu nodeId");
+                return errorAt(describeIndex("runGreedyDispatch/stations", i) + "/nodeId");
             }
             int capacity = 2;
             const JsonValue* capacityValue = item->find("capacity");
             if (capacityValue != nullptr) {
-                if (!readInt(*capacityValue, capacity) || capacity < 1 || capacity > MAX_VEHICLES) {
-                    return error(describeIndex("stations", i) + " có capacity ngoài [1," +
-                                 std::to_string(MAX_VEHICLES) + "]");
+                if (!readInt(*capacityValue, capacity) || capacity < 1 || capacity > StationRegistry::MAX_VEHICLES) {
+                    return errorAt(describeIndex("runGreedyDispatch/stations", i) + "/capacity");
                 }
             }
             int available = capacity;
             const JsonValue* availableValue = item->find("available");
             if (availableValue != nullptr) {
                 if (!readInt(*availableValue, available) || available < 0 || available > capacity) {
-                    return error(describeIndex("stations", i) +
-                                 " có available ngoài [0, capacity]");
+                    return errorAt(describeIndex("runGreedyDispatch/stations", i) + "/available");
                 }
             }
             stationInputs.push_back({payloadNodeId, capacity, available});
@@ -463,43 +439,41 @@ std::string CoreApi::runGreedyDispatch(const std::string& payloadJson) const {
 
     const JsonValue* accidentArray = root.find("accidents");
     if (accidentArray == nullptr || !accidentArray->isArray()) {
-        return error("Payload dispatch thiếu mảng 'accidents'");
+        return errorAt("runGreedyDispatch/accidents");
     }
     for (int i = 0; i < accidentArray->size(); ++i) {
         const JsonValue* item = accidentArray->at(i);
         if (item == nullptr || !item->isObject()) {
-            return error(describeIndex("accidents", i) + " phải là object");
+            return errorAt(describeIndex("runGreedyDispatch/accidents", i));
         }
         int payloadNodeId = 0;
         const JsonValue* nodeValue = item->find("nodeId");
         if (nodeValue == nullptr || !readInt(*nodeValue, payloadNodeId)) {
-            return error(describeIndex("accidents", i) + " thiếu nodeId");
+            return errorAt(describeIndex("runGreedyDispatch/accidents", i) + "/nodeId");
         }
         int internalNode = -1;
         if (!toInternalNode(payloadNodeId, internalNode)) {
-            return error(describeIndex("accidents", i) + " tham chiếu node không tồn tại " +
-                         std::to_string(payloadNodeId));
+            return errorAt(describeIndex("runGreedyDispatch/accidents", i) + "/node-reference");
         }
 
         int totalPatients = 0;
         const JsonValue* totalValue = item->find("totalPatients");
         if (totalValue == nullptr || !readInt(*totalValue, totalPatients) ||
-            totalPatients < 1 || totalPatients > MAX_VICTIMS_PER_ACCIDENT) {
-            return error(describeIndex("accidents", i) + " có totalPatients ngoài [1," +
-                         std::to_string(MAX_VICTIMS_PER_ACCIDENT) + "]");
+            totalPatients < 1) {
+            return errorAt(describeIndex("runGreedyDispatch/accidents", i) + "/totalPatients");
         }
         int rescuedCount = 0;
         const JsonValue* rescuedValue = item->find("rescuedCount");
         if (rescuedValue != nullptr) {
             if (!readInt(*rescuedValue, rescuedCount) || rescuedCount < 0) {
-                return error(describeIndex("accidents", i) + " có rescuedCount không hợp lệ");
+                return errorAt(describeIndex("runGreedyDispatch/accidents", i) + "/rescuedCount");
             }
         }
         int assignedCount = 0;
         const JsonValue* assignedValue = item->find("assignedCount");
         if (assignedValue != nullptr) {
             if (!readInt(*assignedValue, assignedCount) || assignedCount < 0) {
-                return error(describeIndex("accidents", i) + " có assignedCount không hợp lệ");
+                return errorAt(describeIndex("runGreedyDispatch/accidents", i) + "/assignedCount");
             }
         }
 
@@ -516,20 +490,20 @@ std::string CoreApi::runGreedyDispatch(const std::string& payloadJson) const {
     for (const StationInput& input : stationInputs) {
         int internalNode = -1;
         if (!toInternalNode(input.payloadNodeId, internalNode)) {
-            return error("Trạm tham chiếu node không tồn tại " + std::to_string(input.payloadNodeId));
+            return errorAt("runGreedyDispatch/stations/node-reference");
         }
-        if (!stations.addStation(graph_, internalNode, input.capacity, errorMessage)) {
-            return error(errorMessage);
+        if (!stations.addStation(graph_, internalNode, input.capacity)) {
+            return errorAt("runGreedyDispatch/addStation");
         }
         const int used = input.capacity - input.available;
-        if (used > 0 && !stations.consume(internalNode, used, errorMessage)) {
-            return error(errorMessage);
+        if (used > 0 && !stations.consume(internalNode, used)) {
+            return errorAt("runGreedyDispatch/consume");
         }
     }
 
     DispatchPlan plan;
-    if (!planDispatch(graph_, stations, accidents, plan, errorMessage)) {
-        return error(errorMessage);
+    if (!planDispatch(graph_, stations, accidents, plan)) {
+        return errorAt("runGreedyDispatch/plan");
     }
 
     // Thống kê số xe dùng theo từng trạm để trả về availability sau lượt.

@@ -25,10 +25,9 @@ public:
     static constexpr int MAX_VEHICLES = 2;
     static constexpr int DEFAULT_VEHICLES = 2;
 
-    bool addStation(const Graph& graph, int nodeId, int vehicles, std::string& errorMessage);
-    bool removeStation(int nodeId, std::string& errorMessage);
-    bool setVehicles(int nodeId, int vehicles, std::string& errorMessage);
-    bool getStation(int nodeId, Station& result) const;
+    bool addStation(const Graph& graph, int nodeId, int vehicles);
+    bool removeStation(int nodeId);
+    bool setVehicles(int nodeId, int vehicles);
 
     bool has(int nodeId) const { return stations_.count(nodeId) > 0; }
     std::vector<Station> list() const;
@@ -36,14 +35,13 @@ public:
 
     int totalCapacity() const;
     int totalAvailable() const;
-    bool consume(int nodeId, int count, std::string& errorMessage);
-    bool release(int nodeId, int count, std::string& errorMessage);
+    bool consume(int nodeId, int count);
     void resetAvailability();
     void syncWithGraph(const Graph& graph);
     void clear();
 
 private:
-    bool validateVehicles(int vehicles, std::string& errorMessage) const;
+    bool validateVehicles(int vehicles) const;
 
     std::map<int, Station> stations_;
     int nextNumber_ = 1;
