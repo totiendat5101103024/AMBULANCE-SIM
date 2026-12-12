@@ -14,8 +14,9 @@
 #include "ambulance/station_placement.hpp"
 #include "ambulance/stations.hpp"
 
-namespace amb {
-namespace {
+using namespace std;
+
+
 
 struct StationInput {
     int payloadNodeId = -1;
@@ -31,9 +32,9 @@ bool compareStationInputByPayloadNodeId(const StationInput& left,
 bool readInt(const JsonValue& value, int& result) {
     if (!value.isNumber()) return false;
     const double number = value.asNumber();
-    if (!std::isfinite(number) || std::floor(number) != number) return false;
-    if (number < std::numeric_limits<int>::min() ||
-        number > std::numeric_limits<int>::max()) {
+    if (!isfinite(number) || floor(number) != number) return false;
+    if (number < numeric_limits<int>::min() ||
+        number > numeric_limits<int>::max()) {
         return false;
     }
     result = number;
@@ -43,22 +44,21 @@ bool readInt(const JsonValue& value, int& result) {
 bool readNumber(const JsonValue& value, double& result) {
     if (!value.isNumber()) return false;
     const double number = value.asNumber();
-    if (!std::isfinite(number)) return false;
+    if (!isfinite(number)) return false;
     result = number;
     return true;
 }
 
-std::string describeIndex(const char* what, int index) {
-    return std::string(what) + "[" + std::to_string(index) + "]";
+string describeIndex(const char* what, int index) {
+    return string(what) + "[" + to_string(index) + "]";
 }
 
-}  // namespace
 
-std::string CoreApi::backend() {
+string CoreApi::backend() {
     return "{\"ok\":true,\"backend\":\"wasm-cpp\"}";
 }
 
-std::string CoreApi::errorAt(const std::string& location) const {
+string CoreApi::errorAt(const string& location) const {
     JsonWriter writer;
     writer.beginObject();
     writer.field("ok", false);
@@ -88,7 +88,7 @@ int CoreApi::toPayloadEdge(int internalId) const {
     return it == edgeInternalToPayload_.end() ? internalId : it->second;
 }
 
-std::string CoreApi::loadGraph(const std::string& payloadJson) {
+string CoreApi::loadGraph(const string& payloadJson) {
     JsonValue root;
     if (!parseJson(payloadJson, root)) {
         return errorAt("loadGraph/json");
@@ -145,7 +145,7 @@ std::string CoreApi::loadGraph(const std::string& payloadJson) {
             return errorAt(describeIndex("loadGraph/nodes", i) + "/position");
         }
 
-        std::string label = "N" + std::to_string(payloadId);
+        string label = "N" + to_string(payloadId);
         const JsonValue* labelValue = node->find("label");
         if (labelValue != nullptr && labelValue->isString()) {
             label = labelValue->asString();
@@ -166,7 +166,7 @@ std::string CoreApi::loadGraph(const std::string& payloadJson) {
         nodeIdsPayloadOrder_.push_back(payloadId);
     }
 
-    std::set<int> seenEdgeIds;
+    set<int> seenEdgeIds;
     for (int i = 0; i < edges->size(); ++i) {
         const JsonValue* edge = edges->at(i);
         if (edge == nullptr || !edge->isObject()) {
@@ -269,7 +269,7 @@ std::string CoreApi::loadGraph(const std::string& payloadJson) {
     return writer.str();
 }
 
-std::string CoreApi::graphInfo() const {
+string CoreApi::graphInfo() const {
     JsonWriter writer;
     writer.beginObject();
     writer.field("ok", true);
@@ -287,7 +287,7 @@ std::string CoreApi::graphInfo() const {
     return writer.str();
 }
 
-std::string CoreApi::shortestPath(int sourceId, int targetId) const {
+string CoreApi::shortestPath(int sourceId, int targetId) const {
     if (!requireLoaded()) return errorAt("graph/not-loaded");
 
     int source = -1;
@@ -300,7 +300,7 @@ std::string CoreApi::shortestPath(int sourceId, int targetId) const {
     }
 
     PathResult path;
-    if (!amb::shortestPath(graph_, source, target, path)) {
+    if (!findShortestPath(graph_, source, target, path)) {
         return errorAt("shortestPath/dijkstra");
     }
 
@@ -326,7 +326,7 @@ std::string CoreApi::shortestPath(int sourceId, int targetId) const {
     return writer.str();
 }
 
-std::string CoreApi::distanceMatrix() const {
+string CoreApi::distanceMatrix() const {
     if (!requireLoaded()) return errorAt("graph/not-loaded");
 
     DistanceMatrix matrix;
@@ -346,8 +346,11 @@ std::string CoreApi::distanceMatrix() const {
     for (const auto& row : matrix.time) {
         writer.beginArray();
         for (double hours : row) {
-            // JsonWriter ghi null cho giá trị không hữu hạn (unreachable).
-            writer.value(hours * MINUTES_PER_HOUR);
+            if (hours >= 1e15) {
+                writer.null();
+            } else {
+                writer.value(hours * MINUTES_PER_HOUR);
+            }
         }
         writer.endArray();
     }
@@ -356,11 +359,11 @@ std::string CoreApi::distanceMatrix() const {
     return writer.str();
 }
 
-std::string CoreApi::placeStationsExact(int k) const {
+string CoreApi::placeStationsExact(int k) const {
     if (!requireLoaded()) return errorAt("graph/not-loaded");
 
     ExactPlacementResult placement;
-    if (!amb::placeStationsExact(graph_, k, placement)) {
+    if (!calculateStationPlacement(graph_, k, placement)) {
         return errorAt("placeStationsExact/search");
     }
 
@@ -386,7 +389,7 @@ std::string CoreApi::placeStationsExact(int k) const {
     return writer.str();
 }
 
-std::string CoreApi::runGreedyDispatch(const std::string& payloadJson) const {
+string CoreApi::runGreedyDispatch(const string& payloadJson) const {
     if (!requireLoaded()) return errorAt("graph/not-loaded");
 
     JsonValue root;
@@ -397,7 +400,7 @@ std::string CoreApi::runGreedyDispatch(const std::string& payloadJson) const {
         return errorAt("runGreedyDispatch/root");
     }
 
-    std::vector<StationInput> stationInputs;
+    vector<StationInput> stationInputs;
 
     const JsonValue* stationsArray = root.find("stations");
     if (stationsArray != nullptr) {
@@ -434,8 +437,8 @@ std::string CoreApi::runGreedyDispatch(const std::string& payloadJson) const {
         int payloadNodeId = -1;
         Accident accident;
     };
-    std::vector<AccidentInput> accidentInputs;
-    std::vector<Accident> accidents;
+    vector<AccidentInput> accidentInputs;
+    vector<Accident> accidents;
 
     const JsonValue* accidentArray = root.find("accidents");
     if (accidentArray == nullptr || !accidentArray->isArray()) {
@@ -485,7 +488,7 @@ std::string CoreApi::runGreedyDispatch(const std::string& payloadJson) const {
 
     StationRegistry stations;
     // Sắp xếp theo node ID để việc cấp số trạm/vehicle ID deterministic.
-    std::sort(stationInputs.begin(), stationInputs.end(), compareStationInputByPayloadNodeId);
+    sort(stationInputs.begin(), stationInputs.end(), compareStationInputByPayloadNodeId);
 
     for (const StationInput& input : stationInputs) {
         int internalNode = -1;
@@ -507,7 +510,7 @@ std::string CoreApi::runGreedyDispatch(const std::string& payloadJson) const {
     }
 
     // Thống kê số xe dùng theo từng trạm để trả về availability sau lượt.
-    std::map<int, int> usedByStation;
+    map<int, int> usedByStation;
     for (const VehicleRoute& route : plan.routes) {
         usedByStation[route.stationNode] += 1;
     }
@@ -563,19 +566,19 @@ std::string CoreApi::runGreedyDispatch(const std::string& payloadJson) const {
         const int used = usedIt == usedByStation.end() ? 0 : usedIt->second;
         writer.beginObject();
         writer.field("nodeId", input.payloadNodeId);
-        writer.field("available", std::max(0, input.available - used));
+        writer.field("available", max(0, input.available - used));
         writer.endObject();
     }
     writer.endArray();
 
     writer.key("warnings").beginArray();
-    for (const std::string& warning : plan.warnings) writer.value(warning);
+    for (const string& warning : plan.warnings) writer.value(warning);
     writer.endArray();
     writer.endObject();
     return writer.str();
 }
 
-std::string CoreApi::reset() {
+string CoreApi::reset() {
     graph_.clear();
     loaded_ = false;
     nodePayloadToInternal_.clear();
@@ -591,5 +594,3 @@ std::string CoreApi::reset() {
     writer.endObject();
     return writer.str();
 }
-
-}  // namespace amb

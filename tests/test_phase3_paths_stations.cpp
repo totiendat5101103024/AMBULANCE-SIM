@@ -9,18 +9,18 @@
 #include "graph_test_helpers.hpp"
 #include "test_framework.hpp"
 
-using namespace amb;
+using namespace std;
 
-namespace {
 
-RoadType randomRoadType(std::mt19937& random) {
+
+RoadType randomRoadType(mt19937& random) {
     const int roadCode = random() % 3;
     if (roadCode == 1) return RoadType::Main;
     if (roadCode == 2) return RoadType::Highway;
     return RoadType::Local;
 }
 
-Graph lineGraph(int nodeCount, std::vector<int>& nodeIds) {
+Graph lineGraph(int nodeCount, vector<int>& nodeIds) {
     Graph graph;
     nodeIds.clear();
 
@@ -36,7 +36,6 @@ Graph lineGraph(int nodeCount, std::vector<int>& nodeIds) {
     return graph;
 }
 
-}  // namespace
 
 TEST_CASE(dijkstra_prefers_highway_over_local) {
     Graph graph;
@@ -49,12 +48,12 @@ TEST_CASE(dijkstra_prefers_highway_over_local) {
     addTestEdge(graph, c, b, RoadType::Highway, 3.2);
 
     PathResult path;
-    const bool calculated = shortestPath(graph, a, b, path);
+    const bool calculated = findShortestPath(graph, a, b, path);
 
     CHECK(calculated);
     CHECK(path.reachable);
     CHECK_NEAR(path.timeMin, 4.8, 1e-9);
-    CHECK(path.nodes == std::vector<int>({a, c, b}));
+    CHECK(path.nodes == vector<int>({a, c, b}));
 }
 
 TEST_CASE(dijkstra_returns_false_for_missing_source) {
@@ -69,15 +68,15 @@ TEST_CASE(dijkstra_returns_false_for_missing_source) {
 
 
 TEST_CASE(k_center_exact_minimax_line_graph) {
-    std::vector<int> nodeIds;
+    vector<int> nodeIds;
     const Graph graph = lineGraph(7, nodeIds);
 
     ExactPlacementResult result;
-    const bool placed = placeStationsExact(graph, 1, result);
+    const bool placed = calculateStationPlacement(graph, 1, result);
 
     CHECK(placed);
     CHECK(result.exact);
-    CHECK(result.stationNodeIds == std::vector<int>({nodeIds[3]}));
+    CHECK(result.stationNodeIds == vector<int>({nodeIds[3]}));
     CHECK_NEAR(result.maxTimeMin, 18.0, 1e-9);
     CHECK(result.assignments.size() == 7);
 }
@@ -85,50 +84,50 @@ TEST_CASE(k_center_exact_minimax_line_graph) {
 TEST_CASE(k_center_exact_tie_break_prefers_smallest_node_ids) {
     // 4 đỉnh, mỗi cạnh 6 phút: k=1 có hai nghiệm cùng objective 12 phút
     // (đỉnh 1 và đỉnh 2). Vét cạn theo thứ tự tăng dần phải chọn đỉnh 1.
-    std::vector<int> nodeIds;
+    vector<int> nodeIds;
     const Graph graph = lineGraph(4, nodeIds);
 
     ExactPlacementResult result;
-    const bool placed = placeStationsExact(graph, 1, result);
+    const bool placed = calculateStationPlacement(graph, 1, result);
 
     CHECK(placed);
     CHECK_NEAR(result.maxTimeMin, 12.0, 1e-9);
-    CHECK(result.stationNodeIds == std::vector<int>({nodeIds[1]}));
+    CHECK(result.stationNodeIds == vector<int>({nodeIds[1]}));
 }
 
 TEST_CASE(k_center_exact_matches_bruteforce_objective) {
     // Đối chiếu objective vét cạn với một phép duyệt độc lập trên đồ thị nhỏ.
-    std::vector<int> nodeIds;
+    vector<int> nodeIds;
     const Graph graph = lineGraph(5, nodeIds);
     DistanceMatrix matrix;
     CHECK(allPairsDijkstra(graph, matrix));
 
     ExactPlacementResult result;
-    CHECK(placeStationsExact(graph, 2, result));
+    CHECK(calculateStationPlacement(graph, 2, result));
 
-    double best = INF;
+    double best = 1e15;
     const int n = matrix.size();
     for (int i = 0; i < n; ++i) {
         for (int j = i + 1; j < n; ++j) {
             double worst = 0.0;
             for (int v = 0; v < n; ++v) {
-                worst = std::max(worst, std::min(matrix.time[i][v],
+                worst = max(worst, min(matrix.time[i][v],
                                                  matrix.time[j][v]));
             }
-            best = std::min(best, worst);
+            best = min(best, worst);
         }
     }
     CHECK_NEAR(result.maxTimeMin, best * MINUTES_PER_HOUR, 1e-9);
 }
 
 TEST_CASE(place_stations_exact_returns_false_for_invalid_k) {
-    std::vector<int> nodeIds;
+    vector<int> nodeIds;
     const Graph graph = lineGraph(3, nodeIds);
 
     ExactPlacementResult result;
-    CHECK(!placeStationsExact(graph, 0, result));
+    CHECK(!calculateStationPlacement(graph, 0, result));
 
-    CHECK(!placeStationsExact(graph, 99, result));
+    CHECK(!calculateStationPlacement(graph, 99, result));
 }
 
 TEST_CASE(place_stations_exact_rejects_disconnected_graph) {
@@ -139,17 +138,17 @@ TEST_CASE(place_stations_exact_rejects_disconnected_graph) {
     addTestEdge(graph, a, b, RoadType::Main);
 
     ExactPlacementResult result;
-    CHECK(!placeStationsExact(graph, 1, result));
+    CHECK(!calculateStationPlacement(graph, 1, result));
 }
 
 
 TEST_CASE(stress_all_pairs_dijkstra_matrix_is_symmetric) {
-    std::mt19937 random(424242);
+    mt19937 random(424242);
 
     for (int iteration = 0; iteration < 100; ++iteration) {
         const int nodeCount = 3 + random() % 18;
         Graph graph;
-        std::vector<int> nodeIds;
+        vector<int> nodeIds;
 
         for (int i = 0; i < nodeCount; ++i) {
             const double x = i * 30.0;

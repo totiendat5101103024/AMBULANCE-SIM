@@ -6,7 +6,8 @@
 #include "ambulance/geometry.hpp"
 #include "ambulance/graph.hpp"
 
-namespace amb {
+using namespace std;
+
 
 struct PlanarInsertOptions {
     double mergeRadius = MERGE_RADIUS;
@@ -27,7 +28,7 @@ struct AddNodeSnapResult {
     bool created = false;
     bool snappedToEdge = false;
     int splitEdgeId = -1;
-    std::vector<int> createdEdges;
+    vector<int> createdEdges;
 };
 
 EdgeSnapResult findEdgeSnap(const Graph& graph, Point point, double maxRadius = TJUNC_RADIUS,
@@ -36,5 +37,3 @@ bool addNodeWithSnap(Graph& graph, double x, double y, AddNodeSnapResult& result
                      const PlanarInsertOptions& options = {});
 bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm, double speedKmh,
                       AddRoadResult& result, const PlanarInsertOptions& options = {});
-
-}  // namespace amb

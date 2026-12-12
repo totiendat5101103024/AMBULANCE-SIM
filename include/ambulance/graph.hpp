@@ -10,11 +10,12 @@
 #include "ambulance/geometry.hpp"
 #include "ambulance/road_type.hpp"
 
-namespace amb {
+using namespace std;
+
 
 struct Node {
     int id = -1;
-    std::string label;
+    string label;
     double x = 0.0;
     double y = 0.0;
     bool isIntersection = false;
@@ -36,17 +37,17 @@ struct Edge {
 };
 
 struct AddRoadResult {
-    std::vector<int> createdEdges;
-    std::vector<int> createdNodes;
-    std::vector<int> mergedNodes;
-    std::vector<int> removedEdges;
+    vector<int> createdEdges;
+    vector<int> createdNodes;
+    vector<int> mergedNodes;
+    vector<int> removedEdges;
 };
 
 class Graph {
 public:
     // Cac ham thay doi do thi tra ve true neu thanh cong, false neu that bai.
     bool addNode(double x, double y, int& newNodeId);
-    bool addNode(double x, double y, const std::string& label, bool isIntersection,
+    bool addNode(double x, double y, const string& label, bool isIntersection,
                  int& newNodeId);
     bool moveNode(int nodeId, double x, double y, bool recalcEdges);
     bool removeNode(int nodeId);
@@ -67,37 +68,36 @@ public:
     // Cac ham doc du lieu cung tra ve bool de tranh truy cap phan tu khong ton tai.
     bool getNode(int nodeId, Node& result) const;
     bool getEdge(int edgeId, Edge& result) const;
-    bool getIncidentEdges(int nodeId, std::vector<int>& result) const;
+    // Lay danh sach cac canh noi truc tiep voi mot node (dung trong Dijkstra).
+    vector<Edge> getIncidentEdges(int nodeId) const;
 
     bool hasNode(int nodeId) const;
     bool hasEdge(int edgeId) const;
     int findEdge(int u, int v) const;
 
-    std::vector<int> nodeIds() const;
-    std::vector<int> edgeIds() const;
+    vector<int> nodeIds() const;
+    vector<int> edgeIds() const;
     int nodeCount() const { return nodes_.size(); }
     int edgeCount() const { return edges_.size(); }
 
     int findNodeNear(Point p, double radius) const;
-    bool splitEdgeAt(int edgeId, int nodeId, std::pair<int, int>& newEdges,
+    bool splitEdgeAt(int edgeId, int nodeId, pair<int, int>& newEdges,
                      bool recalcFromCoords);
-    std::string nextIntersectionLabel();
+    string nextIntersectionLabel();
 
     bool checkInvariants() const;
     void clear();
 
 private:
-    std::string nextAutoLabel();
+    string nextAutoLabel();
 
-    std::map<int, Node> nodes_;
-    std::map<int, Edge> edges_;
-    std::map<int, std::set<int>> adj_;
+    map<int, Node> nodes_;
+    map<int, Edge> edges_;
+    map<int, set<int>> adj_;
     int nextNodeId_ = 0;
     int nextEdgeId_ = 0;
     int autoLabelCounter_ = 0;
     int intersectionCounter_ = 0;
 };
 
-std::string excelStyleLabel(int index);
-
-}  // namespace amb
+string excelStyleLabel(int index);

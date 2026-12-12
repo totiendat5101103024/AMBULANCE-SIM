@@ -15,7 +15,7 @@
 #include "ambulance/shortest_path.hpp"
 #include "ambulance/stations.hpp"
 
-namespace amb {
+using namespace std;
 
 
 enum class IncidentStatus {
@@ -33,15 +33,15 @@ struct Accident {
     Accident(int node, int total, int rescued = 0, int assigned = 0)
         : nodeId(node), totalPatients(total), rescuedCount(rescued), assignedCount(assigned) {}
 
-    int remainingPatients() const { return std::max(0, totalPatients - rescuedCount); }
-    int waitingPatients() const { return std::max(0, totalPatients - rescuedCount - assignedCount); }
+    int remainingPatients() const { return max(0, totalPatients - rescuedCount); }
+    int waitingPatients() const { return max(0, totalPatients - rescuedCount - assignedCount); }
     IncidentStatus status() const {
         return remainingPatients() == 0 ? IncidentStatus::Resolved : IncidentStatus::Active;
     }
 };
 
 struct VehicleRoute {
-    std::string vehicleId;
+    string vehicleId;
     int stationNode = -1;
     int stationNumber = 0;
     int vehicleIndex = 0;  // 1-based trong biên chế trạm
@@ -60,31 +60,29 @@ struct AccidentOutcome {
 };
 
 struct DispatchPlan {
-    std::vector<VehicleRoute> routes;
-    std::vector<AccidentOutcome> accidents;
+    vector<VehicleRoute> routes;
+    vector<AccidentOutcome> accidents;
     bool shortage = false;
     int totalVictims = 0;
     int totalDispatched = 0;
     double totalTimeMin = 0.0;
     double maxTimeMin = 0.0;
-    std::vector<std::string> warnings;
+    vector<string> warnings;
 };
 
 // Kiểm tra các tai nạn trước khi lập kế hoạch.
-bool validateAccidents(const Graph& graph, const std::vector<Accident>& accidents);
+bool validateAccidents(const Graph& graph, const vector<Accident>& accidents);
 
 // Lập kế hoạch phân công, KHÔNG thay đổi stations/accidents.
 bool planDispatch(const Graph& graph, const StationRegistry& stations,
-                  const std::vector<Accident>& accidents, DispatchPlan& result);
+                  const vector<Accident>& accidents, DispatchPlan& result);
 
 // Cập nhật số xe và số bệnh nhân theo kế hoạch đã lập.
-bool commitDispatch(StationRegistry& stations, std::vector<Accident>& accidents,
+bool commitDispatch(StationRegistry& stations, vector<Accident>& accidents,
                     const DispatchPlan& plan);
 
 // Lập kế hoạch + commit.
-bool dispatch(const Graph& graph, StationRegistry& stations, std::vector<Accident>& accidents,
+bool dispatch(const Graph& graph, StationRegistry& stations, vector<Accident>& accidents,
               DispatchPlan& result);
 
-std::string incidentStatusName(IncidentStatus status);
-
-}  // namespace amb
+string incidentStatusName(IncidentStatus status);

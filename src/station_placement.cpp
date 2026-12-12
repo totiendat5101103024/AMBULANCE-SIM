@@ -1,22 +1,21 @@
 #include "ambulance/station_placement.hpp"
 
 #include <algorithm>
-#include <cmath>
-#include <limits>
 
 #include "ambulance/road_type.hpp"
 #include "ambulance/shortest_path.hpp"
 
-namespace amb {
-namespace {
+using namespace std;
 
-constexpr double TIE = 1e-12;
+
+
+const double TIE = 1e-12;
 
 // Thu cac to hop k dinh lam tram bang de quy.
 void searchStations(const DistanceMatrix& matrix, int k, int start,
-                    std::vector<int>& current,
-                    std::vector<std::vector<double>>& nearest,
-                    std::vector<int>& best, double& bestMax) {
+                    vector<int>& current,
+                    vector<vector<double>>& nearest,
+                    vector<int>& best, double& bestMax) {
     const int count = matrix.size();
     const int depth = current.size();
 
@@ -24,7 +23,7 @@ void searchStations(const DistanceMatrix& matrix, int k, int start,
     if (depth == k) {
         double currentMax = 0.0;
         for (int i = 0; i < count; i++) {
-            currentMax = std::max(currentMax, nearest[depth][i]);
+            currentMax = max(currentMax, nearest[depth][i]);
         }
 
         if (best.empty() || currentMax < bestMax - TIE) {
@@ -38,7 +37,7 @@ void searchStations(const DistanceMatrix& matrix, int k, int start,
     for (int center = start; center <= count - (k - depth); center++) {
         for (int i = 0; i < count; i++) {
             nearest[depth + 1][i] =
-                std::min(nearest[depth][i], matrix.time[center][i]);
+                min(nearest[depth][i], matrix.time[center][i]);
         }
 
         current.push_back(center);
@@ -47,10 +46,9 @@ void searchStations(const DistanceMatrix& matrix, int k, int start,
     }
 }
 
-}  // namespace
 
 
-bool placeStationsExact(const Graph& graph, int k, ExactPlacementResult& result) {
+bool calculateStationPlacement(const Graph& graph, int k, ExactPlacementResult& result) {
     result = ExactPlacementResult();
 
     const int nodeCount = graph.nodeCount();
@@ -66,17 +64,17 @@ bool placeStationsExact(const Graph& graph, int k, ExactPlacementResult& result)
         return false;
     }
 
-    std::vector<int> current;
-    std::vector<int> best;
-    std::vector<std::vector<double>> nearest(
-        k + 1, std::vector<double>(matrix.size(), INF));
-    double bestMax = INF;
+    vector<int> current;
+    vector<int> best;
+    vector<vector<double>> nearest(
+        k + 1, vector<double>(matrix.size(), 1e15));
+    double bestMax = 1e15;
 
     searchStations(matrix, k, 0, current, nearest, best, bestMax);
 
-    if (best.empty() || !std::isfinite(bestMax)) {
+    if (best.empty() || bestMax >= 1e15) {
         // Chính sách đã chốt: từ chối nếu không tồn tại nghiệm hữu hạn phủ mọi
-        // node. Không bỏ qua node bị cô lập và không coi INF là nghiệm hợp lệ.
+        // node. Không bỏ qua node bị cô lập và không coi 1e15 là nghiệm hợp lệ.
         return false;
     }
 
@@ -90,7 +88,7 @@ bool placeStationsExact(const Graph& graph, int k, ExactPlacementResult& result)
 
     for (int i = 0; i < matrix.size(); ++i) {
         int bestStationNodeId = -1;
-        double bestHours = INF;
+        double bestHours = 1e15;
         // centers đã theo thứ tự tăng dần; dùng '<' để tie-break node ID nhỏ hơn.
         for (int centerIndex : best) {
             const double hours = matrix.time[centerIndex][i];
@@ -109,5 +107,3 @@ bool placeStationsExact(const Graph& graph, int k, ExactPlacementResult& result)
 
     return true;
 }
-
-}  // namespace amb

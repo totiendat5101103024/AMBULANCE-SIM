@@ -3,10 +3,11 @@
 #include <algorithm>
 #include <cmath>
 
-namespace amb {
+using namespace std;
 
-std::string excelStyleLabel(int index) {
-    std::string label;
+
+string excelStyleLabel(int index) {
+    string label;
     int number = index + 1;
 
     while (number > 0) {
@@ -15,13 +16,13 @@ std::string excelStyleLabel(int index) {
         number = (number - 1) / 26;
     }
 
-    std::reverse(label.begin(), label.end());
+    reverse(label.begin(), label.end());
     return label;
 }
 
-std::string Graph::nextAutoLabel() {
+string Graph::nextAutoLabel() {
     while (true) {
-        const std::string label = excelStyleLabel(autoLabelCounter_++);
+        const string label = excelStyleLabel(autoLabelCounter_++);
         if (label == "I") {
             continue;
         }
@@ -40,20 +41,20 @@ std::string Graph::nextAutoLabel() {
     }
 }
 
-std::string Graph::nextIntersectionLabel() {
+string Graph::nextIntersectionLabel() {
     ++intersectionCounter_;
-    return "I" + std::to_string(intersectionCounter_);
+    return "I" + to_string(intersectionCounter_);
 }
 
 bool Graph::addNode(double x, double y, int& newNodeId) {
     return addNode(x, y, nextAutoLabel(), false, newNodeId);
 }
 
-bool Graph::addNode(double x, double y, const std::string& label, bool isIntersection,
+bool Graph::addNode(double x, double y, const string& label, bool isIntersection,
                     int& newNodeId) {
     newNodeId = -1;
 
-    if (!std::isfinite(x) || !std::isfinite(y)) {
+    if (!isfinite(x) || !isfinite(y)) {
         return false;
     }
 
@@ -72,7 +73,7 @@ bool Graph::addNode(double x, double y, const std::string& label, bool isInterse
     newNode.isIntersection = isIntersection;
 
     nodes_[newNode.id] = newNode;
-    adj_[newNode.id] = std::set<int>();
+    adj_[newNode.id] = set<int>();
 
     newNodeId = nextNodeId_;
     ++nextNodeId_;
@@ -80,7 +81,7 @@ bool Graph::addNode(double x, double y, const std::string& label, bool isInterse
 }
 
 bool Graph::moveNode(int nodeId, double x, double y, bool recalcEdges) {
-    if (!std::isfinite(x) || !std::isfinite(y)) {
+    if (!isfinite(x) || !isfinite(y)) {
         return false;
     }
 
@@ -107,7 +108,7 @@ bool Graph::moveNode(int nodeId, double x, double y, bool recalcEdges) {
             const Node& toNode = nodes_.find(edge.v)->second;
             const double distancePx = distance(fromNode.pos(), toNode.pos());
 
-            edge.lengthKm = std::max(1e-4, pixelsToKm(distancePx));
+            edge.lengthKm = max(1e-4, pixelsToKm(distancePx));
             edge.timeH = travelTimeHours(edge.lengthKm, edge.speedKmh);
             edge.timeMin = travelTimeMinutes(edge.lengthKm, edge.speedKmh);
         }
@@ -123,7 +124,7 @@ bool Graph::removeNode(int nodeId) {
     }
 
     // Copy danh sach canh truoc vi removeEdge se thay doi adj_.
-    const std::vector<int> connectedEdges(adjacentIt->second.begin(), adjacentIt->second.end());
+    const vector<int> connectedEdges(adjacentIt->second.begin(), adjacentIt->second.end());
     for (int edgeId : connectedEdges) {
         removeEdge(edgeId);
     }
@@ -148,7 +149,7 @@ bool Graph::addEdge(int u, int v, RoadType type, double lengthKm, double speedKm
         return false;
     }
 
-    if (!std::isfinite(speedKmh)) {
+    if (!isfinite(speedKmh)) {
         return false;
     }
 
@@ -161,7 +162,7 @@ bool Graph::addEdge(int u, int v, RoadType type, double lengthKm, double speedKm
         lengthKm = pixelsToKm(distancePx);
     }
 
-    if (!std::isfinite(lengthKm) || lengthKm <= 0.0) {
+    if (!isfinite(lengthKm) || lengthKm <= 0.0) {
         return false;
     }
 
@@ -197,10 +198,10 @@ bool Graph::addEdgeWithTime(int u, int v, RoadType type, double lengthKm, double
     if (fromIt == nodes_.end() || toIt == nodes_.end() || u == v) {
         return false;
     }
-    if (!std::isfinite(lengthKm) || lengthKm <= 0.0) {
+    if (!isfinite(lengthKm) || lengthKm <= 0.0) {
         return false;
     }
-    if (!std::isfinite(timeMin) || timeMin <= 0.0) {
+    if (!isfinite(timeMin) || timeMin <= 0.0) {
         return false;
     }
 
@@ -210,7 +211,7 @@ bool Graph::addEdgeWithTime(int u, int v, RoadType type, double lengthKm, double
 
     const double timeH = timeMin / MINUTES_PER_HOUR;
     const double speedKmh = lengthKm / timeH;
-    if (!std::isfinite(speedKmh) || speedKmh <= 0.0) {
+    if (!isfinite(speedKmh) || speedKmh <= 0.0) {
         return false;
     }
 
@@ -274,15 +275,22 @@ bool Graph::getEdge(int edgeId, Edge& result) const {
     return true;
 }
 
-bool Graph::getIncidentEdges(int nodeId, std::vector<int>& result) const {
+vector<Edge> Graph::getIncidentEdges(int nodeId) const {
+    vector<Edge> result;
+
     auto it = adj_.find(nodeId);
     if (it == adj_.end()) {
-        result.clear();
-        return false;
+        return result;
     }
 
-    result.assign(it->second.begin(), it->second.end());
-    return true;
+    for (int edgeId : it->second) {
+        auto edgeIt = edges_.find(edgeId);
+        if (edgeIt != edges_.end()) {
+            result.push_back(edgeIt->second);
+        }
+    }
+
+    return result;
 }
 
 bool Graph::hasNode(int nodeId) const {
@@ -309,8 +317,8 @@ int Graph::findEdge(int u, int v) const {
     return -1;
 }
 
-std::vector<int> Graph::nodeIds() const {
-    std::vector<int> ids;
+vector<int> Graph::nodeIds() const {
+    vector<int> ids;
     ids.reserve(nodes_.size());
     for (const auto& item : nodes_) {
         ids.push_back(item.first);
@@ -318,8 +326,8 @@ std::vector<int> Graph::nodeIds() const {
     return ids;
 }
 
-std::vector<int> Graph::edgeIds() const {
-    std::vector<int> ids;
+vector<int> Graph::edgeIds() const {
+    vector<int> ids;
     ids.reserve(edges_.size());
     for (const auto& item : edges_) {
         ids.push_back(item.first);
@@ -347,7 +355,7 @@ bool Graph::checkInvariants() const {
         return false;
     }
 
-    std::set<std::pair<int, int>> seenPairs;
+    set<pair<int, int>> seenPairs;
     for (const auto& item : edges_) {
         const Edge& currentEdge = item.second;
         if (currentEdge.id != item.first) {
@@ -367,15 +375,15 @@ bool Graph::checkInvariants() const {
             return false;
         }
 
-        const auto key = std::make_pair(std::min(currentEdge.u, currentEdge.v),
-                                        std::max(currentEdge.u, currentEdge.v));
+        const auto key = make_pair(min(currentEdge.u, currentEdge.v),
+                                        max(currentEdge.u, currentEdge.v));
         if (!seenPairs.insert(key).second) {
             return false;
         }
         if (!(currentEdge.lengthKm > 0.0) || !(currentEdge.timeH > 0.0)) {
             return false;
         }
-        if (std::fabs(currentEdge.timeH - currentEdge.lengthKm / currentEdge.speedKmh) > 1e-12) {
+        if (fabs(currentEdge.timeH - currentEdge.lengthKm / currentEdge.speedKmh) > 1e-12) {
             return false;
         }
     }
@@ -407,5 +415,3 @@ void Graph::clear() {
     autoLabelCounter_ = 0;
     intersectionCounter_ = 0;
 }
-
-}  // namespace amb

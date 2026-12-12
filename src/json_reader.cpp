@@ -4,14 +4,15 @@
 #include <cstdlib>
 #include <limits>
 
-namespace amb {
-namespace {
+using namespace std;
 
-constexpr int MAX_DEPTH = 128;
+
+
+const int MAX_DEPTH = 128;
 
 class Parser {
 public:
-    explicit Parser(const std::string& text) : text_(text) {}
+    explicit Parser(const string& text) : text_(text) {}
 
     bool parse(JsonValue& result) {
         skipWhitespace();
@@ -26,7 +27,7 @@ public:
     }
 
 private:
-    const std::string& text_;
+    const string& text_;
     int position_ = 0;
 
     int textLength() const { return text_.size(); }
@@ -57,7 +58,7 @@ private:
             case '{': return parseObject(result, depth);
             case '[': return parseArray(result, depth);
             case '"': {
-                std::string value;
+                string value;
                 if (!parseString(value)) return false;
                 result = JsonValue::makeString(value);
                 return true;
@@ -98,7 +99,7 @@ private:
 
     bool parseObject(JsonValue& result, int depth) {
         ++position_;  // '{'
-        std::map<std::string, JsonValue> object;
+        map<string, JsonValue> object;
         skipWhitespace();
         if (peek() == '}') {
             ++position_;
@@ -109,7 +110,7 @@ private:
         while (true) {
             skipWhitespace();
             if (peek() != '"') return fail();
-            std::string key;
+            string key;
             if (!parseString(key)) return false;
             skipWhitespace();
             if (peek() != ':') return fail();
@@ -138,7 +139,7 @@ private:
 
     bool parseArray(JsonValue& result, int depth) {
         ++position_;  // '['
-        std::vector<JsonValue> array;
+        vector<JsonValue> array;
         skipWhitespace();
         if (peek() == ']') {
             ++position_;
@@ -166,7 +167,7 @@ private:
         return true;
     }
 
-    static void appendUtf8(std::string& out, unsigned int codePoint) {
+    static void appendUtf8(string& out, unsigned int codePoint) {
         if (codePoint <= 0x7F) {
             out.push_back(static_cast<char>(codePoint));
         } else if (codePoint <= 0x7FF) {
@@ -203,7 +204,7 @@ private:
         return true;
     }
 
-    bool parseString(std::string& out) {
+    bool parseString(string& out) {
         ++position_;  // '"'
         out.clear();
         while (!atEnd()) {
@@ -279,10 +280,10 @@ private:
             while (!atEnd() && peek() >= '0' && peek() <= '9') ++position_;
         }
 
-        const std::string token = text_.substr(start, position_ - start);
+        const string token = text_.substr(start, position_ - start);
         char* end = nullptr;
-        const double value = std::strtod(token.c_str(), &end);
-        if (end == nullptr || *end != '\0' || !std::isfinite(value)) {
+        const double value = strtod(token.c_str(), &end);
+        if (end == nullptr || *end != '\0' || !isfinite(value)) {
             return fail();
         }
         result = JsonValue::makeNumber(value);
@@ -290,7 +291,6 @@ private:
     }
 };
 
-}  // namespace
 
 int JsonValue::size() const {
     switch (type_) {
@@ -301,11 +301,11 @@ int JsonValue::size() const {
     }
 }
 
-bool JsonValue::has(const std::string& key) const {
+bool JsonValue::has(const string& key) const {
     return type_ == Type::Object && object_.count(key) != 0;
 }
 
-const JsonValue* JsonValue::find(const std::string& key) const {
+const JsonValue* JsonValue::find(const string& key) const {
     if (type_ != Type::Object) return nullptr;
     const auto it = object_.find(key);
     return it == object_.end() ? nullptr : &it->second;
@@ -332,31 +332,29 @@ JsonValue JsonValue::makeNumber(double value) {
     return result;
 }
 
-JsonValue JsonValue::makeString(std::string value) {
+JsonValue JsonValue::makeString(string value) {
     JsonValue result;
     result.type_ = Type::String;
     result.string_ = value;
     return result;
 }
 
-JsonValue JsonValue::makeArray(std::vector<JsonValue> value) {
+JsonValue JsonValue::makeArray(vector<JsonValue> value) {
     JsonValue result;
     result.type_ = Type::Array;
     result.array_ = value;
     return result;
 }
 
-JsonValue JsonValue::makeObject(std::map<std::string, JsonValue> value) {
+JsonValue JsonValue::makeObject(map<string, JsonValue> value) {
     JsonValue result;
     result.type_ = Type::Object;
     result.object_ = value;
     return result;
 }
 
-bool parseJson(const std::string& text, JsonValue& result) {
+bool parseJson(const string& text, JsonValue& result) {
     result = JsonValue();
     Parser parser(text);
     return parser.parse(result);
 }
-
-}  // namespace amb

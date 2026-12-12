@@ -8,15 +8,17 @@
 #include <string>
 #include <vector>
 
+using namespace std;
+
 namespace testfw {
 
 struct TestCase {
-    std::string name;
-    std::function<void()> fn;
+    string name;
+    function<void()> fn;
 };
 
-inline std::vector<TestCase>& registry() {
-    static std::vector<TestCase> tests;
+inline vector<TestCase>& registry() {
+    static vector<TestCase> tests;
     return tests;
 }
 
@@ -31,29 +33,29 @@ inline long long& totalChecks() {
 }
 
 struct Registrar {
-    Registrar(const char* name, std::function<void()> fn) { registry().push_back({name, fn}); }
+    Registrar(const char* name, function<void()> fn) { registry().push_back({name, fn}); }
 };
 
-inline void reportFailure(const char* file, int line, const std::string& what) {
+inline void reportFailure(const char* file, int line, const string& what) {
     ++currentFailures();
-    std::printf("    [FAIL] %s:%d  %s\n", file, line, what.c_str());
+    printf("    [FAIL] %s:%d  %s\n", file, line, what.c_str());
 }
 
 inline int runAll(const char* suiteName) {
-    std::printf("=== %s ===\n", suiteName);
+    printf("=== %s ===\n", suiteName);
     int failedCases = 0;
     for (const auto& tc : registry()) {
         currentFailures() = 0;
         tc.fn();
         if (currentFailures() == 0) {
-            std::printf("  [PASS] %s\n", tc.name.c_str());
+            printf("  [PASS] %s\n", tc.name.c_str());
         } else {
-            std::printf("  [FAIL] %s (%d lỗi)\n", tc.name.c_str(), currentFailures());
+            printf("  [FAIL] %s (%d lỗi)\n", tc.name.c_str(), currentFailures());
             ++failedCases;
         }
     }
     const int total = registry().size();
-    std::printf("--- %s: %d/%d test case PASS, %lld phép kiểm tra ---\n", suiteName,
+    printf("--- %s: %d/%d test case PASS, %lld phép kiểm tra ---\n", suiteName,
                 total - failedCases, total, totalChecks());
     return failedCases == 0 ? 0 : 1;
 }
@@ -79,10 +81,10 @@ inline int runAll(const char* suiteName) {
         ++testfw::totalChecks();                                              \
         const double tf_a = actual;                      \
         const double tf_e = expected;                    \
-        if (!(std::fabs(tf_a - tf_e) <= (eps))) {                             \
+        if (!(fabs(tf_a - tf_e) <= (eps))) {                             \
             testfw::reportFailure(__FILE__, __LINE__,                         \
-                std::string("CHECK_NEAR(" #actual ", " #expected "): ") +     \
-                std::to_string(tf_a) + " != " + std::to_string(tf_e));        \
+                string("CHECK_NEAR(" #actual ", " #expected "): ") +     \
+                to_string(tf_a) + " != " + to_string(tf_e));        \
         }                                                                     \
     } while (0)
 

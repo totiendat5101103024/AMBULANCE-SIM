@@ -1,15 +1,15 @@
 # AMBULANCE-SIM LITE · WASM — Đồ án cuối kỳ Lý thuyết Đồ thị
 
-Bản chính thức **v2.8 · HCMUE Connected Schematic · C++ theo phong cách DFS cơ bản**. Ứng dụng mô phỏng mạng đường quanh HCMUE, quy hoạch vị trí trạm bằng K-Center Exact và điều phối xe bằng Greedy Dispatch. C++17 giữ các thuật toán đồ thị; Web gọi lõi qua WebAssembly; JavaScript phụ trách bản đồ, giao diện và hoạt ảnh.
+Bản chính thức **v2.9 · HCMUE Connected Schematic · C++ theo phong cách bài thực hành Dijkstra/DFS**. Ứng dụng mô phỏng mạng đường quanh HCMUE, quy hoạch vị trí trạm bằng K-Center Exact và điều phối xe bằng Greedy Dispatch. C++17 giữ các thuật toán đồ thị; Web gọi lõi qua WebAssembly; JavaScript phụ trách bản đồ, giao diện và hoạt ảnh.
 
 Mọi tuyến đường là hai chiều, có thể rẽ tại mọi nút giao được biểu diễn trong đồ thị. Xe nhận một bệnh nhân rồi quay về đúng trạm gốc; chỉ khi về tới nơi mới được tính là đã cứu và xe trở lại sẵn sàng. Tổng bệnh nhân ACTIVE trong một lượt không vượt tổng số xe đang có; cả Web và C++ đều áp dụng giới hạn này.
 
 ## Tài liệu
 
-Hướng dẫn v2.8 phản ánh source hiện tại: thuật toán viết theo từng bước, không truyền chuỗi lỗi qua các hàm lõi; CoreApi chỉ trả mã vị trí khi dữ liệu Web không hợp lệ.
+Hướng dẫn v2.9 phản ánh source hiện tại: thuật toán viết theo từng bước, dùng `using namespace std;`, không dùng `namespace amb`, ưu tiên `int` và trình bày thuật toán theo từng bước. CoreApi chỉ trả mã vị trí khi dữ liệu Web không hợp lệ.
 
-- PDF: [docs/HUONG_DAN_AMBULANCE_v2.8.pdf](docs/HUONG_DAN_AMBULANCE_v2.8.pdf)
-- Markdown: [docs/HUONG_DAN_AMBULANCE_v2.8.md](docs/HUONG_DAN_AMBULANCE_v2.8.md)
+- PDF: [docs/HUONG_DAN_AMBULANCE_v2.9.pdf](docs/HUONG_DAN_AMBULANCE_v2.9.pdf)
+- Markdown: [docs/HUONG_DAN_AMBULANCE_v2.9.md](docs/HUONG_DAN_AMBULANCE_v2.9.md)
 
 ## Chạy Web
 
@@ -71,3 +71,12 @@ cmake --build build-wasm --parallel 2
 ```
 
 Sau đó kiểm tra hai artifact và chạy lại toàn bộ test.
+
+## Quy ước code C++ của v2.9
+
+- Dùng `using namespace std;` và không dùng `namespace amb`.
+- Dùng `int` cho ID, chỉ số và biến đếm; dùng `double` cho thời gian/khoảng cách có phần thập phân.
+- Dijkstra viết trực tiếp `priority_queue<pair<double, int>, vector<pair<double, int>>, greater<pair<double, int>>>`.
+- Dùng `1e15` để biểu diễn chưa tìm thấy đường đi; CoreApi chuyển giá trị này thành `null` trong JSON.
+- Phép toán điểm dùng các hàm `addPoints()`, `subtractPoints()`, `multiplyPoint()` thay vì nạp chồng toán tử.
+- Giữ kiểm tra dữ liệu ở ranh giới JSON/CoreApi và giữ điều kiện cần thiết để bảo vệ Graph; không lặp lại cùng kiểm tra bên trong thuật toán.

@@ -3,10 +3,11 @@
 #include <cmath>
 #include <cstdio>
 
-namespace amb {
+using namespace std;
 
-std::string JsonWriter::escape(const std::string& s) {
-    std::string out = "\"";
+
+string JsonWriter::escape(const string& s) {
+    string out = "\"";
     for (const char ch : s) {
         const auto c = static_cast<unsigned char>(ch);
         switch (c) {
@@ -18,7 +19,7 @@ std::string JsonWriter::escape(const std::string& s) {
             default:
                 if (c < 0x20) {
                     char buf[8];
-                    std::snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned>(c));
+                    snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned>(c));
                     out += buf;
                 } else {
                     out += ch;
@@ -66,7 +67,7 @@ JsonWriter& JsonWriter::endArray() {
     return *this;
 }
 
-JsonWriter& JsonWriter::key(const std::string& k) {
+JsonWriter& JsonWriter::key(const string& k) {
     beforeValue();
     out_ += escape(k);
     out_ += ":";
@@ -74,21 +75,21 @@ JsonWriter& JsonWriter::key(const std::string& k) {
     return *this;
 }
 
-JsonWriter& JsonWriter::value(const std::string& v) {
+JsonWriter& JsonWriter::value(const string& v) {
     beforeValue();
     out_ += escape(v);
     return *this;
 }
 
-JsonWriter& JsonWriter::value(const char* v) { return value(std::string(v)); }
+JsonWriter& JsonWriter::value(const char* v) { return value(string(v)); }
 
 JsonWriter& JsonWriter::value(double v) {
     beforeValue();
-    if (!std::isfinite(v)) {
+    if (!isfinite(v)) {
         out_ += "null";
     } else {
         char buf[32];
-        std::snprintf(buf, sizeof(buf), "%.12g", v);
+        snprintf(buf, sizeof(buf), "%.12g", v);
         out_ += buf;
     }
     return *this;
@@ -96,7 +97,7 @@ JsonWriter& JsonWriter::value(double v) {
 
 JsonWriter& JsonWriter::value(int v) {
     beforeValue();
-    out_ += std::to_string(v);
+    out_ += to_string(v);
     return *this;
 }
 
@@ -111,5 +112,3 @@ JsonWriter& JsonWriter::null() {
     out_ += "null";
     return *this;
 }
-
-}  // namespace amb

@@ -1,19 +1,14 @@
 #include "ambulance/dispatch.hpp"
 
 #include <algorithm>
-#include <cmath>
-#include <set>
 
-namespace amb {
+using namespace std;
 
-std::string incidentStatusName(IncidentStatus status) {
+
+string incidentStatusName(IncidentStatus status) {
     return status == IncidentStatus::Resolved ? "RESOLVED" : "ACTIVE";
 }
 
-namespace {
-
-using Matrix = std::vector<std::vector<double>>;
-using Allocation = std::vector<std::vector<int>>;
 
 struct DispatchPair {
     double arrivalTimeMin;
@@ -31,8 +26,8 @@ bool compareDispatchPair(const DispatchPair& left, const DispatchPair& right) {
     return left.accidentIndex < right.accidentIndex;
 }
 
-std::string formatVehicleCode(int globalSequence) {
-    std::string number = std::to_string(globalSequence);
+string formatVehicleCode(int globalSequence) {
+    string number = to_string(globalSequence);
     if (globalSequence < 10) {
         number = "0" + number;
     }
@@ -44,27 +39,27 @@ std::string formatVehicleCode(int globalSequence) {
 // lấy tối đa số xe còn lại của trạm cho nhu cầu còn lại của tai nạn.
 // Giữ đúng ngữ nghĩa allocateGreedy() của bản gốc.
 // Độ phức tạp: O(S*A log(S*A)).
-Allocation allocateGreedy(const Matrix& time, std::vector<int> available,
-                          std::vector<int> needed) {
+vector<vector<int>> allocateGreedy(const vector<vector<double>>& time,
+                                   vector<int> available, vector<int> needed) {
     const int stationCount = time.size();
     const int accidentCount = needed.size();
-    Allocation allocation(stationCount, std::vector<int>(accidentCount, 0));
-    std::vector<DispatchPair> pairs;
+    vector<vector<int>> allocation(stationCount, vector<int>(accidentCount, 0));
+    vector<DispatchPair> pairs;
 
     for (int station = 0; station < stationCount; ++station) {
         for (int accident = 0; accident < accidentCount; ++accident) {
-            if (needed[accident] > 0 && time[station][accident] < INF) {
+            if (needed[accident] > 0 && time[station][accident] < 1e15) {
                 pairs.push_back({time[station][accident], station, accident});
             }
         }
     }
 
-    std::sort(pairs.begin(), pairs.end(), compareDispatchPair);
+    sort(pairs.begin(), pairs.end(), compareDispatchPair);
 
     for (const auto& item : pairs) {
         const int station = item.stationIndex;
         const int accident = item.accidentIndex;
-        const int assignedCount = std::min(needed[accident], available[station]);
+        const int assignedCount = min(needed[accident], available[station]);
         if (assignedCount <= 0) continue;
 
         allocation[station][accident] += assignedCount;
@@ -75,29 +70,36 @@ Allocation allocateGreedy(const Matrix& time, std::vector<int> available,
     return allocation;
 }
 
-}  // namespace
 
-bool validateAccidents(const Graph& graph, const std::vector<Accident>& accidents) {
+bool validateAccidents(const Graph& graph, const vector<Accident>& accidents) {
     if (accidents.empty()) {
         return false;
     }
 
-    std::set<int> seenNodes;
     int waitingCount = 0;
+    const int accidentCount = accidents.size();
 
-    for (const Accident& accident : accidents) {
+    for (int i = 0; i < accidentCount; i++) {
+        const Accident& accident = accidents[i];
+
         if (!graph.hasNode(accident.nodeId)) {
             return false;
         }
 
-        if (seenNodes.count(accident.nodeId) > 0) {
+        // Khong de hai tai nan cung nam tren mot node.
+        for (int j = 0; j < i; j++) {
+            if (accidents[j].nodeId == accident.nodeId) {
+                return false;
+            }
+        }
+
+        if (accident.totalPatients < 1) {
             return false;
         }
-        seenNodes.insert(accident.nodeId);
-
-        if (accident.totalPatients < 1 || accident.rescuedCount < 0 ||
-            accident.rescuedCount > accident.totalPatients || accident.assignedCount < 0 ||
-            accident.assignedCount > accident.totalPatients - accident.rescuedCount) {
+        if (accident.rescuedCount < 0 || accident.assignedCount < 0) {
+            return false;
+        }
+        if (accident.rescuedCount + accident.assignedCount > accident.totalPatients) {
             return false;
         }
 
@@ -108,7 +110,7 @@ bool validateAccidents(const Graph& graph, const std::vector<Accident>& accident
 }
 
 bool planDispatch(const Graph& graph, const StationRegistry& stations,
-                  const std::vector<Accident>& accidents, DispatchPlan& result) {
+                  const vector<Accident>& accidents, DispatchPlan& result) {
     result = DispatchPlan();
 
     if (!validateAccidents(graph, accidents)) {
@@ -123,7 +125,7 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
         return false;
     }
 
-    std::vector<int> activeIndices;
+    vector<int> activeIndices;
     const int accidentCount = accidents.size();
     for (int i = 0; i < accidentCount; ++i) {
         if (accidents[i].status() == IncidentStatus::Active &&
@@ -132,7 +134,7 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
         }
     }
 
-    const std::vector<Station> stationList = stations.list();
+    const vector<Station> stationList = stations.list();
     const int stationCount = stationList.size();
     const int activeAccidentCount = activeIndices.size();
 
@@ -140,7 +142,7 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
         result.warnings.push_back("Chưa có trạm cứu thương nào trên bản đồ");
     }
 
-    std::vector<ShortestPathTree> trees;
+    vector<ShortestPathTree> trees;
     trees.reserve(activeIndices.size());
     for (int index : activeIndices) {
         ShortestPathTree tree;
@@ -151,17 +153,17 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
         trees.push_back(tree);
     }
 
-    Matrix time(stationCount, std::vector<double>(activeAccidentCount, INF));
-    std::vector<int> available(stationCount, 0);
-    std::vector<int> needed(activeAccidentCount, 0);
+    vector<vector<double>> time(stationCount, vector<double>(activeAccidentCount, 1e15));
+    vector<int> available(stationCount, 0);
+    vector<int> needed(activeAccidentCount, 0);
 
     for (int station = 0; station < stationCount; ++station) {
         available[station] = stationList[station].available;
         bool canReachAnyAccident = false;
         for (int accident = 0; accident < activeAccidentCount; ++accident) {
-            const double hours = trees[accident].distanceTo(stationList[station].nodeId);
+            const double hours = trees[accident].dist.at(stationList[station].nodeId);
             time[station][accident] = hours * MINUTES_PER_HOUR;
-            if (std::isfinite(time[station][accident])) canReachAnyAccident = true;
+            if (time[station][accident] < 1e15) canReachAnyAccident = true;
         }
 
         if (!canReachAnyAccident && stationList[station].available > 0) {
@@ -177,7 +179,7 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
         result.totalVictims += needed[accident];
     }
 
-    const Allocation allocation = allocateGreedy(time, available, needed);
+    vector<vector<int>> allocation = allocateGreedy(time, available, needed);
 
     for (const Accident& accident : accidents) {
         AccidentOutcome outcome;
@@ -188,15 +190,15 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
         result.accidents.push_back(outcome);
     }
 
-    std::vector<int> stationBaseSequence(stationCount, 1);
+    vector<int> stationBaseSequence(stationCount, 1);
     int nextVehicleSequence = 1;
     for (int station = 0; station < stationCount; ++station) {
         stationBaseSequence[station] = nextVehicleSequence;
         nextVehicleSequence += stationList[station].capacity;
     }
 
-    std::vector<int> usedAtStation(stationCount, 0);
-    std::vector<DispatchPair> assignmentOrder;
+    vector<int> usedAtStation(stationCount, 0);
+    vector<DispatchPair> assignmentOrder;
     for (int station = 0; station < stationCount; ++station) {
         for (int accident = 0; accident < activeAccidentCount; ++accident) {
             if (allocation[station][accident] > 0) {
@@ -204,7 +206,7 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
             }
         }
     }
-    std::sort(assignmentOrder.begin(), assignmentOrder.end(), compareDispatchPair);
+    sort(assignmentOrder.begin(), assignmentOrder.end(), compareDispatchPair);
 
     for (const auto& item : assignmentOrder) {
         const double arrivalTimeMin = item.arrivalTimeMin;
@@ -239,7 +241,7 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
             result.accidents[originalAccidentIndex].assigned += 1;
             result.totalDispatched += 1;
             result.totalTimeMin += arrivalTimeMin;
-            result.maxTimeMin = std::max(result.maxTimeMin, arrivalTimeMin);
+            result.maxTimeMin = max(result.maxTimeMin, arrivalTimeMin);
         }
     }
 
@@ -252,7 +254,7 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
             result.shortage = true;
             Node accidentNode;
             graph.getNode(outcome.nodeId, accidentNode);
-            result.warnings.push_back("Còn " + std::to_string(outcome.unserved) +
+            result.warnings.push_back("Còn " + to_string(outcome.unserved) +
                                       " nạn nhân chưa có xe tại điểm " + accidentNode.label);
         }
     }
@@ -260,7 +262,7 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
     return true;
 }
 
-bool commitDispatch(StationRegistry& stations, std::vector<Accident>& accidents,
+bool commitDispatch(StationRegistry& stations, vector<Accident>& accidents,
                     const DispatchPlan& plan) {
     const int accidentCount = accidents.size();
 
@@ -279,12 +281,10 @@ bool commitDispatch(StationRegistry& stations, std::vector<Accident>& accidents,
     return true;
 }
 
-bool dispatch(const Graph& graph, StationRegistry& stations, std::vector<Accident>& accidents,
+bool dispatch(const Graph& graph, StationRegistry& stations, vector<Accident>& accidents,
               DispatchPlan& result) {
     if (!planDispatch(graph, stations, accidents, result)) {
         return false;
     }
     return commitDispatch(stations, accidents, result);
 }
-
-}  // namespace amb

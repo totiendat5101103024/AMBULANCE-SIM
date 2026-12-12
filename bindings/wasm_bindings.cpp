@@ -6,16 +6,18 @@
 
 #include "ambulance/core_api.hpp"
 
-EMSCRIPTEN_BINDINGS(ambulance_core_api) {
-    emscripten::class_<amb::CoreApi>("CoreApi")
-        .constructor<>()
-        .function("loadGraph", &amb::CoreApi::loadGraph)
-        .function("graphInfo", &amb::CoreApi::graphInfo)
-        .function("shortestPath", &amb::CoreApi::shortestPath)
-        .function("distanceMatrix", &amb::CoreApi::distanceMatrix)
-        .function("placeStationsExact", &amb::CoreApi::placeStationsExact)
-        .function("runGreedyDispatch", &amb::CoreApi::runGreedyDispatch)
-        .function("reset", &amb::CoreApi::reset);
+using namespace std;
 
-    emscripten::function("backend", &amb::CoreApi::backend);
+EMSCRIPTEN_BINDINGS(ambulance_core_api) {
+    emscripten::class_<CoreApi>("CoreApi")
+        .constructor<>()
+        .function("loadGraph", &CoreApi::loadGraph)
+        .function("graphInfo", &CoreApi::graphInfo)
+        .function("shortestPath", &CoreApi::shortestPath)
+        .function("distanceMatrix", &CoreApi::distanceMatrix)
+        .function("placeStationsExact", &CoreApi::placeStationsExact)
+        .function("runGreedyDispatch", &CoreApi::runGreedyDispatch)
+        .function("reset", &CoreApi::reset);
+
+    emscripten::function("backend", &CoreApi::backend);
 }

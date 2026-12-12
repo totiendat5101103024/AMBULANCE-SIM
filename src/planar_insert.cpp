@@ -5,24 +5,23 @@
 #include <cmath>
 #include <set>
 
-namespace amb {
+using namespace std;
 
-namespace {
+
 
 struct SplitPoint {
     double lambda = 0.0;
     int nodeId = -1;
     Point pos;
-    std::vector<int> crossedEdges;
+    vector<int> crossedEdges;
 };
 
 bool compareSplitPointByPosition(const SplitPoint& left, const SplitPoint& right) {
     return left.lambda < right.lambda;
 }
 
-}  // namespace
 
-bool Graph::splitEdgeAt(int edgeId, int nodeId, std::pair<int, int>& newEdges,
+bool Graph::splitEdgeAt(int edgeId, int nodeId, pair<int, int>& newEdges,
                         bool recalcFromCoords) {
     newEdges = {-1, -1};
 
@@ -51,11 +50,11 @@ bool Graph::splitEdgeAt(int edgeId, int nodeId, std::pair<int, int>& newEdges,
     double secondLengthKm = 0.0;
 
     if (recalcFromCoords || firstLengthPx + secondLengthPx < EPS) {
-        firstLengthKm = std::max(1e-4, pixelsToKm(firstLengthPx));
-        secondLengthKm = std::max(1e-4, pixelsToKm(secondLengthPx));
+        firstLengthKm = max(1e-4, pixelsToKm(firstLengthPx));
+        secondLengthKm = max(1e-4, pixelsToKm(secondLengthPx));
     } else {
         firstLengthKm = oldEdge.lengthKm * firstLengthPx / (firstLengthPx + secondLengthPx);
-        secondLengthKm = std::max(1e-6, oldEdge.lengthKm - firstLengthKm);
+        secondLengthKm = max(1e-6, oldEdge.lengthKm - firstLengthKm);
     }
 
     if (!removeEdge(edgeId)) {
@@ -142,7 +141,7 @@ bool addNodeWithSnap(Graph& graph, double x, double y, AddNodeSnapResult& result
                 return false;
             }
 
-            std::pair<int, int> pieces;
+            pair<int, int> pieces;
             if (!workingGraph.splitEdgeAt(snap.edgeId, newNodeId, pieces, false)) {
                 return false;
             }
@@ -204,7 +203,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
     if (lengthKm <= 0.0) {
         lengthKm = pixelsToKm(lineLengthPx);
     }
-    if (!std::isfinite(lengthKm) || lengthKm <= 0.0) {
+    if (!isfinite(lengthKm) || lengthKm <= 0.0) {
         return false;
     }
     if (graph.findEdge(a, b) != -1) {
@@ -224,9 +223,9 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
         return true;
     }
 
-    const double mergeRadius = std::max(EPS, options.mergeRadius);
-    std::vector<SplitPoint> points;
-    std::vector<std::pair<int, int>> endpointSplits;
+    const double mergeRadius = max(EPS, options.mergeRadius);
+    vector<SplitPoint> points;
+    vector<pair<int, int>> endpointSplits;
 
     for (int nodeId : workingGraph.nodeIds()) {
         if (nodeId == a || nodeId == b) {
@@ -292,7 +291,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
                 }
                 splitPoint.nodeId = nearNodeId;
                 splitPoint.pos = nearNode.pos();
-                splitPoint.lambda = std::max(0.0, std::min(1.0,
+                splitPoint.lambda = max(0.0, min(1.0,
                     projectParam(firstPoint, secondPoint, splitPoint.pos)));
             } else {
                 splitPoint.nodeId = -1;
@@ -311,9 +310,9 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
         }
     }
 
-    std::sort(points.begin(), points.end(), compareSplitPointByPosition);
+    sort(points.begin(), points.end(), compareSplitPointByPosition);
 
-    std::vector<SplitPoint> mergedPoints;
+    vector<SplitPoint> mergedPoints;
     for (const SplitPoint& currentPoint : points) {
         bool wasMerged = false;
 
@@ -327,8 +326,8 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
                 existingPoint.pos = currentPoint.pos;
                 existingPoint.lambda = currentPoint.lambda;
             } else if (existingPoint.nodeId == -1 && currentPoint.nodeId == -1) {
-                existingPoint.pos = (existingPoint.pos + currentPoint.pos) * 0.5;
-                existingPoint.lambda = std::max(0.0, std::min(1.0,
+                existingPoint.pos = multiplyPoint(addPoints(existingPoint.pos, currentPoint.pos), 0.5);
+                existingPoint.lambda = max(0.0, min(1.0,
                     projectParam(firstPoint, secondPoint, existingPoint.pos)));
             }
 
@@ -357,14 +356,14 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
             }
             splitPoint.nodeId = nearNodeId;
             splitPoint.pos = nearNode.pos();
-            splitPoint.lambda = std::max(0.0, std::min(1.0,
+            splitPoint.lambda = max(0.0, min(1.0,
                 projectParam(firstPoint, secondPoint, splitPoint.pos)));
         }
     }
 
-    std::sort(mergedPoints.begin(), mergedPoints.end(), compareSplitPointByPosition);
+    sort(mergedPoints.begin(), mergedPoints.end(), compareSplitPointByPosition);
 
-    std::set<int> edgesToRemove;
+    set<int> edgesToRemove;
     for (const SplitPoint& splitPoint : mergedPoints) {
         for (int edgeId : splitPoint.crossedEdges) {
             edgesToRemove.insert(edgeId);
@@ -394,7 +393,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
         }
     }
 
-    std::set<int> alreadySplitEdges;
+    set<int> alreadySplitEdges;
     for (SplitPoint& splitPoint : mergedPoints) {
         if (splitPoint.nodeId == -1) {
             if (!workingGraph.addNode(splitPoint.pos.x, splitPoint.pos.y,
@@ -427,7 +426,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
 
             const bool recalcFromCoords = !pointOnSegmentInterior(
                 crossedFrom.pos(), crossedTo.pos(), splitPoint.pos, nullptr, 0.5);
-            std::pair<int, int> pieces;
+            pair<int, int> pieces;
             if (!workingGraph.splitEdgeAt(crossedEdgeId, splitPoint.nodeId,
                                           pieces, recalcFromCoords)) {
                 return false;
@@ -455,7 +454,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
             continue;
         }
 
-        std::pair<int, int> pieces;
+        pair<int, int> pieces;
         if (!workingGraph.splitEdgeAt(crossedEdgeId, endpointNodeId,
                                       pieces, true)) {
             return false;
@@ -477,8 +476,8 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
             continue;
         }
 
-        const double portion = std::max(1e-6, lengthKm *
-            std::max(0.0, splitPoint.lambda - previousLambda));
+        const double portion = max(1e-6, lengthKm *
+            max(0.0, splitPoint.lambda - previousLambda));
         if (workingGraph.findEdge(previousSegmentNode, splitPoint.nodeId) == -1) {
             int newEdgeId = -1;
             if (!workingGraph.addEdge(previousSegmentNode, splitPoint.nodeId, type,
@@ -494,7 +493,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
     }
 
     if (previousSegmentNode != b && workingGraph.findEdge(previousSegmentNode, b) == -1) {
-        const double remainingLengthKm = std::max(1e-6, lengthKm - usedLengthKm);
+        const double remainingLengthKm = max(1e-6, lengthKm - usedLengthKm);
         int newEdgeId = -1;
         if (!workingGraph.addEdge(previousSegmentNode, b, type, remainingLengthKm,
                                   speedKmh, newEdgeId)) {
@@ -506,5 +505,3 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
     graph = workingGraph;
     return true;
 }
-
-}  // namespace amb

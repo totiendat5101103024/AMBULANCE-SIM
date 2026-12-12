@@ -2,14 +2,14 @@
 
 #include <algorithm>
 
-namespace amb {
-namespace {
+using namespace std;
+
+
 
 bool compareStationByNumber(const Station& left, const Station& right) {
     return left.number < right.number;
 }
 
-}  // namespace
 
 bool StationRegistry::validateVehicles(int vehicles) const {
     if (vehicles < MIN_VEHICLES || vehicles > MAX_VEHICLES) {
@@ -72,13 +72,13 @@ bool StationRegistry::setVehicles(int nodeId, int vehicles) {
 }
 
 
-std::vector<Station> StationRegistry::list() const {
-    std::vector<Station> result;
+vector<Station> StationRegistry::list() const {
+    vector<Station> result;
     for (const auto& item : stations_) {
         result.push_back(item.second);
     }
 
-    std::sort(result.begin(), result.end(), compareStationByNumber);
+    sort(result.begin(), result.end(), compareStationByNumber);
     return result;
 }
 
@@ -134,5 +134,3 @@ void StationRegistry::clear() {
     stations_.clear();
     nextNumber_ = 1;
 }
-
-}  // namespace amb

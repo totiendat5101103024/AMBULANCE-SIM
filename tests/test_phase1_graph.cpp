@@ -8,7 +8,8 @@
 #include "graph_test_helpers.hpp"
 #include "test_framework.hpp"
 
-using namespace amb;
+using namespace std;
+
 
 TEST_CASE(auto_label_A_to_Z_then_AA) {
     CHECK(excelStyleLabel(0) == "A");
@@ -69,9 +70,9 @@ TEST_CASE(add_edge_rejects_non_finite_speed) {
     const int a = addTestNode(graph, 0.0, 0.0);
     const int b = addTestNode(graph, 60.0, 0.0);
     const double invalidSpeeds[] = {
-        std::numeric_limits<double>::quiet_NaN(),
-        std::numeric_limits<double>::infinity(),
-        -std::numeric_limits<double>::infinity()
+        numeric_limits<double>::quiet_NaN(),
+        numeric_limits<double>::infinity(),
+        -numeric_limits<double>::infinity()
     };
 
     for (double invalidSpeed : invalidSpeeds) {
@@ -128,7 +129,7 @@ TEST_CASE(move_node_returns_false_and_keeps_old_position_when_invalid) {
 TEST_CASE(remove_node_removes_all_incident_edges) {
     Graph graph;
     const int center = addTestNode(graph, 0, 0);
-    std::vector<int> leaves;
+    vector<int> leaves;
     for (int i = 0; i < 5; ++i) {
         leaves.push_back(addTestNode(graph, 60.0 * (i + 1), 30.0));
     }
@@ -145,13 +146,13 @@ TEST_CASE(remove_node_removes_all_incident_edges) {
 }
 
 TEST_CASE(stress_random_add_remove_keeps_invariants) {
-    std::mt19937 rng(20261130);
+    mt19937 rng(20261130);
     Graph graph;
     int successfulOperations = 0;
 
     for (int step = 0; step < 3000; ++step) {
         const int operation = rng() % 10;
-        const std::vector<int> nodeIds = graph.nodeIds();
+        const vector<int> nodeIds = graph.nodeIds();
         const int nodeCount = nodeIds.size();
         bool succeeded = false;
 
@@ -176,7 +177,7 @@ TEST_CASE(stress_random_add_remove_keeps_invariants) {
         } else if (operation == 8) {
             succeeded = graph.removeNode(nodeIds[rng() % nodeCount]);
         } else {
-            const std::vector<int> edgeIds = graph.edgeIds();
+            const vector<int> edgeIds = graph.edgeIds();
             const int edgeCount = edgeIds.size();
             if (edgeCount > 0) {
                 const int edgeIndex = rng() % edgeCount;

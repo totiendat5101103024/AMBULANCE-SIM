@@ -7,7 +7,8 @@
 
 #include "ambulance/graph.hpp"
 
-namespace amb {
+using namespace std;
+
 
 struct Station {
     int nodeId = -1;
@@ -15,22 +16,22 @@ struct Station {
     int capacity = 2;
     int available = 2;
 
-    std::string code() const { return "S" + std::to_string(number); }
-    std::string name() const { return "Trạm " + std::to_string(number); }
+    string code() const { return "S" + to_string(number); }
+    string name() const { return "Trạm " + to_string(number); }
 };
 
 class StationRegistry {
 public:
-    static constexpr int MIN_VEHICLES = 1;
-    static constexpr int MAX_VEHICLES = 2;
-    static constexpr int DEFAULT_VEHICLES = 2;
+    static const int MIN_VEHICLES = 1;
+    static const int MAX_VEHICLES = 2;
+    static const int DEFAULT_VEHICLES = 2;
 
     bool addStation(const Graph& graph, int nodeId, int vehicles);
     bool removeStation(int nodeId);
     bool setVehicles(int nodeId, int vehicles);
 
     bool has(int nodeId) const { return stations_.count(nodeId) > 0; }
-    std::vector<Station> list() const;
+    vector<Station> list() const;
     int size() const { return stations_.size(); }
 
     int totalCapacity() const;
@@ -43,8 +44,6 @@ public:
 private:
     bool validateVehicles(int vehicles) const;
 
-    std::map<int, Station> stations_;
+    map<int, Station> stations_;
     int nextNumber_ = 1;
 };
-
-}  // namespace amb

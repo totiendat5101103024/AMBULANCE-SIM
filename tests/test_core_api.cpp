@@ -4,13 +4,13 @@
 #include "ambulance/core_api.hpp"
 #include "test_framework.hpp"
 
-using namespace amb;
+using namespace std;
 
-namespace {
 
-bool isOk(const std::string& s) { return s.rfind("{\"ok\":true", 0) == 0; }
-bool isErr(const std::string& s) { return s.rfind("{\"ok\":false", 0) == 0; }
-bool has(const std::string& s, const std::string& sub) { return s.find(sub) != std::string::npos; }
+
+bool isOk(const string& s) { return s.rfind("{\"ok\":true", 0) == 0; }
+bool isErr(const string& s) { return s.rfind("{\"ok\":false", 0) == 0; }
+bool has(const string& s, const string& sub) { return s.find(sub) != string::npos; }
 
 const char* kGraph = R"JSON({
   "nodes": [
@@ -29,23 +29,22 @@ const char* kGraph = R"JSON({
 
 CoreApi makeApi() {
     CoreApi api;
-    const std::string loaded = api.loadGraph(kGraph);
+    const string loaded = api.loadGraph(kGraph);
     (void)loaded;
     return api;
 }
 
-}  // namespace
 
 TEST_CASE(load_graph_keeps_payload_ids) {
     CoreApi api;
-    const std::string loaded = api.loadGraph(kGraph);
+    const string loaded = api.loadGraph(kGraph);
     CHECK(isOk(loaded));
     CHECK(has(loaded, "\"nodeCount\":4"));
     CHECK(has(loaded, "\"edgeCount\":4"));
     CHECK(has(loaded, "\"nodeIds\":[0,1,2,3]"));
     CHECK(has(loaded, "\"edgeIds\":[10,11,12,13]"));
 
-    const std::string info = api.graphInfo();
+    const string info = api.graphInfo();
     CHECK(isOk(info));
     CHECK(has(info, "\"backend\":\"wasm-cpp\""));
 }
@@ -53,7 +52,7 @@ TEST_CASE(load_graph_keeps_payload_ids) {
 TEST_CASE(shortest_path_returns_payload_edge_ids) {
     CoreApi api = makeApi();
 
-    const std::string straight = api.shortestPath(0, 2);
+    const string straight = api.shortestPath(0, 2);
     CHECK(isOk(straight));
     CHECK(has(straight, "\"reachable\":true"));
     CHECK(has(straight, "\"timeMin\":4"));
@@ -76,7 +75,7 @@ TEST_CASE(shortest_path_validates_ids_and_unreachable_result) {
 
 TEST_CASE(distance_matrix_is_minutes_and_symmetric) {
     CoreApi api = makeApi();
-    const std::string matrix = api.distanceMatrix();
+    const string matrix = api.distanceMatrix();
     CHECK(isOk(matrix));
     CHECK(has(matrix, "\"unit\":\"min\""));
     CHECK(has(matrix, "\"nodeIds\":[0,1,2,3]"));
@@ -86,7 +85,7 @@ TEST_CASE(distance_matrix_is_minutes_and_symmetric) {
 
 TEST_CASE(distance_matrix_writes_null_for_unreachable_pairs) {
     CoreApi api;
-    const std::string loaded = api.loadGraph(R"JSON({
+    const string loaded = api.loadGraph(R"JSON({
       "nodes": [
         {"id": 0, "x": 0,   "y": 0, "label": "A"},
         {"id": 1, "x": 10,  "y": 0, "label": "B"},
@@ -98,7 +97,7 @@ TEST_CASE(distance_matrix_writes_null_for_unreachable_pairs) {
     })JSON");
     CHECK(isOk(loaded));
 
-    const std::string matrix = api.distanceMatrix();
+    const string matrix = api.distanceMatrix();
     CHECK(isOk(matrix));
     // 0 <-> 1 hữu hạn, 0 <-> 2 và 1 <-> 2 phải là null, không phải Infinity/NaN.
     CHECK(has(matrix, "[0,1,null]"));
@@ -107,14 +106,14 @@ TEST_CASE(distance_matrix_writes_null_for_unreachable_pairs) {
     CHECK(!has(matrix, "Infinity"));
     CHECK(!has(matrix, "NaN"));
 
-    const std::string path = api.shortestPath(0, 2);
+    const string path = api.shortestPath(0, 2);
     CHECK(isOk(path));
     CHECK(has(path, "\"reachable\":false"));
 }
 
 TEST_CASE(place_stations_exact_returns_k_and_assignments) {
     CoreApi api = makeApi();
-    const std::string placed = api.placeStationsExact(2);
+    const string placed = api.placeStationsExact(2);
     CHECK(isOk(placed));
     CHECK(has(placed, "\"exact\":true"));
     CHECK(has(placed, "\"k\":2"));
@@ -128,7 +127,7 @@ TEST_CASE(place_stations_exact_returns_k_and_assignments) {
 
 TEST_CASE(greedy_dispatch_returns_routes_and_station_updates) {
     CoreApi api = makeApi();
-    const std::string payload = R"JSON({
+    const string payload = R"JSON({
       "stations": [
         {"nodeId": 0, "capacity": 2, "available": 2},
         {"nodeId": 2, "capacity": 2, "available": 2}
@@ -138,7 +137,7 @@ TEST_CASE(greedy_dispatch_returns_routes_and_station_updates) {
       ]
     })JSON";
 
-    const std::string result = api.runGreedyDispatch(payload);
+    const string result = api.runGreedyDispatch(payload);
     CHECK(isOk(result));
     CHECK(has(result, "\"shortage\":false"));
     CHECK(has(result, "\"totalVictims\":3"));
@@ -151,13 +150,13 @@ TEST_CASE(greedy_dispatch_returns_routes_and_station_updates) {
 
 TEST_CASE(greedy_dispatch_reports_shortage_without_algorithms_fallback) {
     CoreApi api = makeApi();
-    const std::string payload = R"JSON({
+    const string payload = R"JSON({
       "stations": [{"nodeId": 0, "capacity": 2, "available": 1},
                    {"nodeId": 2, "capacity": 2, "available": 0}],
       "accidents": [{"nodeId": 1, "totalPatients": 4}]
     })JSON";
 
-    const std::string result = api.runGreedyDispatch(payload);
+    const string result = api.runGreedyDispatch(payload);
     CHECK(isOk(result));
     CHECK(has(result, "\"shortage\":true"));
     CHECK(has(result, "\"totalVictims\":4"));
@@ -167,7 +166,7 @@ TEST_CASE(greedy_dispatch_reports_shortage_without_algorithms_fallback) {
 
 TEST_CASE(greedy_dispatch_limits_patients_by_total_station_fleet) {
     CoreApi api = makeApi();
-    const std::string payload = R"JSON({
+    const string payload = R"JSON({
       "stations": [
         {"nodeId": 0, "capacity": 2},
         {"nodeId": 2, "capacity": 2}
@@ -180,7 +179,7 @@ TEST_CASE(greedy_dispatch_limits_patients_by_total_station_fleet) {
 
 TEST_CASE(greedy_dispatch_allows_six_patients_with_six_vehicles) {
     CoreApi api = makeApi();
-    const std::string payload = R"JSON({
+    const string payload = R"JSON({
       "stations": [
         {"nodeId": 0, "capacity": 2},
         {"nodeId": 2, "capacity": 2},
@@ -189,7 +188,7 @@ TEST_CASE(greedy_dispatch_allows_six_patients_with_six_vehicles) {
       "accidents": [{"nodeId": 1, "totalPatients": 6}]
     })JSON";
 
-    const std::string result = api.runGreedyDispatch(payload);
+    const string result = api.runGreedyDispatch(payload);
     CHECK(isOk(result));
     CHECK(has(result, "\"totalVictims\":6"));
     CHECK(has(result, "\"totalDispatched\":6"));
@@ -198,7 +197,7 @@ TEST_CASE(greedy_dispatch_allows_six_patients_with_six_vehicles) {
 
 TEST_CASE(greedy_dispatch_limits_all_active_incidents_by_total_fleet) {
     CoreApi api = makeApi();
-    const std::string payload = R"JSON({
+    const string payload = R"JSON({
       "stations": [
         {"nodeId": 0, "capacity": 2},
         {"nodeId": 2, "capacity": 2}
@@ -214,7 +213,7 @@ TEST_CASE(greedy_dispatch_limits_all_active_incidents_by_total_fleet) {
 
 TEST_CASE(greedy_dispatch_counts_assigned_patients_toward_batch_limit) {
     CoreApi api = makeApi();
-    const std::string payload = R"JSON({
+    const string payload = R"JSON({
       "stations": [
         {"nodeId": 0, "capacity": 2},
         {"nodeId": 2, "capacity": 2}
@@ -269,7 +268,7 @@ TEST_CASE(load_graph_rejects_invalid_payloads) {
 TEST_CASE(reset_clears_loaded_state) {
     CoreApi api = makeApi();
     CHECK(isOk(api.shortestPath(0, 1)));
-    const std::string reset = api.reset();
+    const string reset = api.reset();
     CHECK(isOk(reset));
     CHECK(isErr(api.shortestPath(0, 1)));
     CHECK(isErr(api.distanceMatrix()));

@@ -1,20 +1,19 @@
-// geometry.hpp — Hình học phẳng 2D: khoảng cách, hình chiếu vuông góc, giao điểm đoạn thẳng
+// geometry.hpp - Hinh hoc phang 2D: khoang cach, hinh chieu va giao diem doan thang.
 #pragma once
 
-namespace amb {
 
-constexpr double EPS = 1e-6;
-constexpr double MERGE_RADIUS = 12.0;   // Bán kính gộp giao điểm & đỉnh gần nhau (px)
-constexpr double TJUNC_RADIUS = 10.0;   // Bán kính bắt ngã ba khi bấm gần thân cạnh (px)
+const double EPS = 1e-6;
+const double MERGE_RADIUS = 12.0;   // Bán kính gộp giao điểm & đỉnh gần nhau (px)
+const double TJUNC_RADIUS = 10.0;   // Bán kính bắt ngã ba khi bấm gần thân cạnh (px)
 
 struct Point {
     double x = 0.0;
     double y = 0.0;
 };
 
-Point operator+(Point a, Point b);
-Point operator-(Point a, Point b);
-Point operator*(Point a, double k);
+Point addPoints(Point a, Point b);
+Point subtractPoints(Point a, Point b);
+Point multiplyPoint(Point point, double value);
 
 double dot(Point a, Point b);
 double cross(Point a, Point b);
@@ -51,5 +50,3 @@ struct SegmentIntersection {
 };
 
 SegmentIntersection intersectSegments(Point a, Point b, Point c, Point d);
-
-}  // namespace amb

@@ -10,7 +10,8 @@
 
 #include "ambulance/graph.hpp"
 
-namespace amb {
+using namespace std;
+
 
 struct StationAssignment {
     int nodeId = -1;         // đỉnh được gán
@@ -19,14 +20,11 @@ struct StationAssignment {
 };
 
 struct ExactPlacementResult {
-    std::vector<int> stationNodeIds;  // đúng k ID, tăng dần (lexicographic)
+    vector<int> stationNodeIds;  // đúng k ID, tăng dần (lexicographic)
     double maxTimeMin = 0.0;          // objective minimax (phút)
     bool exact = true;
-    std::vector<StationAssignment> assignments;  // mỗi node đúng một assignment
+    vector<StationAssignment> assignments;  // mỗi node đúng một assignment
 };
 
 // Trả false nếu k không hợp lệ hoặc không có nghiệm hữu hạn.
-bool placeStationsExact(const Graph& graph, int k, ExactPlacementResult& result);
-
-
-}  // namespace amb
+bool calculateStationPlacement(const Graph& graph, int k, ExactPlacementResult& result);

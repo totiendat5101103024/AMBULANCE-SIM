@@ -7,7 +7,8 @@
 #include <string>
 #include <vector>
 
-namespace amb {
+using namespace std;
+
 
 class JsonValue {
 public:
@@ -25,34 +26,32 @@ public:
 
     bool asBool(bool fallback = false) const { return type_ == Type::Bool ? bool_ : fallback; }
     double asNumber(double fallback = 0.0) const { return type_ == Type::Number ? number_ : fallback; }
-    const std::string& asString() const { return string_; }
-    const std::vector<JsonValue>& asArray() const { return array_; }
-    const std::map<std::string, JsonValue>& asObject() const { return object_; }
+    const string& asString() const { return string_; }
+    const vector<JsonValue>& asArray() const { return array_; }
+    const map<string, JsonValue>& asObject() const { return object_; }
 
     int size() const;
     bool empty() const { return size() == 0; }
 
-    bool has(const std::string& key) const;
-    const JsonValue* find(const std::string& key) const;
+    bool has(const string& key) const;
+    const JsonValue* find(const string& key) const;
     const JsonValue* at(int index) const;
 
     // Chỉ dùng bên trong parser.
     static JsonValue makeBool(bool value);
     static JsonValue makeNumber(double value);
-    static JsonValue makeString(std::string value);
-    static JsonValue makeArray(std::vector<JsonValue> value);
-    static JsonValue makeObject(std::map<std::string, JsonValue> value);
+    static JsonValue makeString(string value);
+    static JsonValue makeArray(vector<JsonValue> value);
+    static JsonValue makeObject(map<string, JsonValue> value);
 
 private:
     Type type_ = Type::Null;
     bool bool_ = false;
     double number_ = 0.0;
-    std::string string_;
-    std::vector<JsonValue> array_;
-    std::map<std::string, JsonValue> object_;
+    string string_;
+    vector<JsonValue> array_;
+    map<string, JsonValue> object_;
 };
 
 // Trả false nếu JSON sai cú pháp hoặc vượt giới hạn nesting.
-bool parseJson(const std::string& text, JsonValue& result);
-
-}  // namespace amb
+bool parseJson(const string& text, JsonValue& result);

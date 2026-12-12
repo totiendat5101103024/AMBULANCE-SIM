@@ -6,9 +6,9 @@
 #include "graph_test_helpers.hpp"
 #include "test_framework.hpp"
 
-using namespace amb;
+using namespace std;
 
-namespace {
+
 
 double totalLength(const Graph& graph) {
     double total = 0.0;
@@ -28,8 +28,8 @@ int countIntersections(const Graph& graph) {
     return count;
 }
 
-bool isPlanarEmbedding(const Graph& graph, std::string& reason) {
-    const std::vector<int> edgeIds = graph.edgeIds();
+bool isPlanarEmbedding(const Graph& graph, string& reason) {
+    const vector<int> edgeIds = graph.edgeIds();
     const int edgeCount = edgeIds.size();
 
     for (int i = 0; i < edgeCount; ++i) {
@@ -47,8 +47,8 @@ bool isPlanarEmbedding(const Graph& graph, std::string& reason) {
 
             if (result.relation == SegmentRelation::Proper ||
                 result.relation == SegmentRelation::CollinearOverlap) {
-                reason = "Hai canh van giao nhau: " + std::to_string(edgeA.id) +
-                         " va " + std::to_string(edgeB.id);
+                reason = "Hai canh van giao nhau: " + to_string(edgeA.id) +
+                         " va " + to_string(edgeB.id);
                 return false;
             }
         }
@@ -57,7 +57,6 @@ bool isPlanarEmbedding(const Graph& graph, std::string& reason) {
     return true;
 }
 
-}  // namespace
 
 TEST_CASE(x_crossing_creates_one_intersection_and_four_edges) {
     Graph graph;
@@ -131,7 +130,7 @@ TEST_CASE(t_junction_snap_within_10px_splits_edge) {
 }
 
 TEST_CASE(stress_random_roads_keep_planarity) {
-    std::mt19937 random(12345);
+    mt19937 random(12345);
     Graph graph;
     for (int i = 0; i < 20; ++i) {
         const double x = (random() % 20) * 40.0;
@@ -142,7 +141,7 @@ TEST_CASE(stress_random_roads_keep_planarity) {
 
     int acceptedRoads = 0;
     for (int step = 0; step < 60; ++step) {
-        const std::vector<int> nodeIds = graph.nodeIds();
+        const vector<int> nodeIds = graph.nodeIds();
         const int from = nodeIds[random() % nodeIds.size()];
         const int to = nodeIds[random() % nodeIds.size()];
 
@@ -156,7 +155,7 @@ TEST_CASE(stress_random_roads_keep_planarity) {
             ++acceptedRoads;
         }
 
-        std::string reason;
+        string reason;
         if (!graph.checkInvariants()) {
             CHECK(false);
             return;

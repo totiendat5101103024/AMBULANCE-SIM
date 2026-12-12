@@ -1,6 +1,7 @@
 #include "ambulance/road_type.hpp"
 
-namespace amb {
+using namespace std;
+
 
 double defaultSpeedKmh(RoadType type) {
     switch (type) {
@@ -14,7 +15,7 @@ double defaultSpeedKmh(RoadType type) {
     return 0.0;
 }
 
-bool roadTypeFromString(const std::string& name, RoadType& out) {
+bool roadTypeFromString(const string& name, RoadType& out) {
     if (name == "local") {
         out = RoadType::Local;
         return true;
@@ -44,5 +45,3 @@ double travelTimeHours(double lengthKm, double speedKmh) {
 double travelTimeMinutes(double lengthKm, double speedKmh) {
     return (lengthKm / speedKmh) * MINUTES_PER_HOUR;
 }
-
-}  // namespace amb
