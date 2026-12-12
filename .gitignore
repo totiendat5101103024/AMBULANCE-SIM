@@ -1,0 +1,9 @@
+build/
+build-*/
+*.o
+*.a
+*.exe
+.cache/
+
+# Raw OSM source / extracted PBF and XML are local preparation files
+data/osm-source/

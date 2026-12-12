@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMBULANCE-SIM LITE · WASM — Điều phối Xe cứu thương</title>
+  <script>
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem('ambulance-sim-theme') === 'dark' ? 'dark' : 'light';
+    } catch (_) {
+      document.documentElement.dataset.theme = 'light';
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23dc2626'/%3E%3Cpath d='M14 6h4v8h8v4h-8v8h-4v-8H6v-4h8z' fill='white'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261208randomaccident" />
+  <link rel="stylesheet" href="./css/light-map-theme.css?v=20261207a" />
+  <link rel="stylesheet" href="./css/dark-theme.css?v=20261208startupfix1" />
+</head>
+
+<body>
+  <div id="appRoot" class="app-shell">
+    <!-- THANH TIÊU ĐỀ TRÊN CÙNG GỌN NHẸ (46px) -->
+    <header class="topbar" aria-label="Thanh chỉ số điều hành trung tâm">
+      <div class="topbar-left">
+        <button id="btnToggleLeft" class="icon-btn" title="Ẩn / Hiện bảng điều khiển 3 bước">
+          <span class="icon-glyph">☰</span>
+        </button>
+        <div class="brand">
+          <span class="brand-badge">🚑</span>
+          <span class="brand-name">AMBULANCE-SIM LITE</span>
+          <span class="brand-sub">Dijkstra · K-Center · Greedy (WASM)</span>
+        </div>
+      </div>
+
+      <div class="kpi-strip" id="kpiStrip">
+        <div class="kpi-chip" title="Số đỉnh (Giao lộ)">
+          <span class="kpi-label">|V|</span>
+          <strong class="kpi-val" id="kpiV">0</strong>
+        </div>
+        <div class="kpi-chip" title="Số cạnh (Đoạn đường)">
+          <span class="kpi-label">|E|</span>
+          <strong class="kpi-val" id="kpiE">0</strong>
+        </div>
+        <div class="kpi-chip" title="Số trạm cứu thương">
+          <span class="kpi-label">Trạm</span>
+          <strong class="kpi-val kpi-cyan" id="kpiStations">0</strong>
+        </div>
+        <div class="kpi-chip" title="Số xe cứu thương sẵn sàng tại trạm (IDLE)">
+          <span class="kpi-label">Sẵn sàng</span>
+          <strong class="kpi-val kpi-emerald" id="kpiIdle">0</strong>
+        </div>
+        <div class="kpi-chip" title="Số xe đang xuất kích & sơ cứu tại hiện trường">
+          <span class="kpi-label">Đang cứu</span>
+          <strong class="kpi-val kpi-rose" id="kpiRescuing">0</strong>
+        </div>
+        <div class="kpi-chip" title="Số xe đã đưa bệnh nhân về bệnh viện gốc và trở lại trạm">
+          <span class="kpi-label">✔ Hoàn tất</span>
+          <strong class="kpi-val kpi-emerald" id="kpiCompleted">0</strong>
+        </div>
+        <div class="kpi-chip kpi-warning hidden" id="kpiWaitingWrap"
+          title="Nạn nhân chưa có xe trong lượt điều phối hiện tại">
+          <span class="kpi-label">⏳ Chưa có xe</span>
+          <strong class="kpi-val" id="kpiWaiting">0</strong>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="coreBackendBadge" class="core-backend-badge" title="Backend thuật toán đang dùng">WASM · đang nạp</span>
+        <button id="btnThemeToggle" class="icon-btn theme-toggle" type="button"
+          title="Bật giao diện tối" aria-label="Bật giao diện tối">
+          <span id="themeToggleGlyph" aria-hidden="true">☾</span>
+        </button>
+        <button id="btnFullscreen" class="icon-btn" title="Chế độ Toàn màn hình (1 chạm)">
+          ⛶
+        </button>
+      </div>
+    </header>
+
+    <!-- KHÔNG GIAN CHÍNH: BẢNG ĐIỀU KHIỂN + BẢN ĐỒ -->
+    <div class="workspace" id="workspace">
+      <!-- BẢNG ĐIỀU KHIỂN BÊN TRÁI (TỐI GIẢN) -->
+      <aside id="leftSidebar" class="sidebar sidebar-left" aria-label="Bảng điều khiển chính">
+        <div class="sidebar-scroll">
+          <!-- BƯỚC 1: BẢN ĐỒ & LOẠI ĐƯỜNG -->
+          <section class="step-block">
+            <div class="step-header step-header-inline">
+              <div class="step-header-left">
+                <span class="step-num">1</span>
+                <h2 class="step-title">Bản đồ &amp; Đường</h2>
+              </div>
+              <button id="btnUploadMap" class="mini-hud-btn"
+                title="Tải ảnh bản đồ từ máy hoặc kéo thả vào khung bản đồ">
+                🖼️ Ảnh nền
+              </button>
+              <input id="fileInputMap" type="file" accept="image/*" class="visually-hidden" />
+            </div>
+
+            <div class="road-legend road-legend-compact">
+              <button class="road-pill active" data-road="highway" title="Cao tốc (80 km/h)">
+                <span class="road-swatch swatch-highway"></span>
+                <span class="road-name">Cao tốc</span>
+                <span class="road-speed">80</span>
+              </button>
+              <button class="road-pill" data-road="main" title="Đường chính (50 km/h)">
+                <span class="road-swatch swatch-main"></span>
+                <span class="road-name">Chính</span>
+                <span class="road-speed">50</span>
+              </button>
+              <button class="road-pill" data-road="local" title="Đường nhánh (30 km/h)">
+                <span class="road-swatch swatch-local"></span>
+                <span class="road-name">Nhánh</span>
+                <span class="road-speed">30</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- BƯỚC 2: TRẠM CỨU THƯƠNG -->
+          <section class="step-block">
+            <div class="step-header">
+              <span class="step-num">2</span>
+              <h2 class="step-title">Trạm cứu thương</h2>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="field-label">
+                <span>Số trạm (k)</span>
+                <input id="inputStationK" type="number" min="1" max="10" value="2" class="num-input" />
+              </label>
+              <label class="field-label">
+                <span>Xe / trạm (1–2)</span>
+                <input id="inputVehiclesPerStation" type="number" min="1" max="2" value="2" class="num-input" />
+              </label>
+            </div>
+
+            <button id="btnAutoPlaceStations" class="action-btn action-cyan full-width">
+              🏥 Đặt trạm tự động
+            </button>
+
+            <div id="stationListMini" class="entity-list station-list-scroll"></div>
+          </section>
+
+          <!-- BƯỚC 3: ĐIỀU PHỐI CỨU HỘ -->
+          <section class="step-block">
+            <div class="step-header step-header-inline">
+              <div class="step-header-left">
+                <span class="step-num">3</span>
+                <h2 class="step-title">Điều phối cứu hộ</h2>
+              </div>
+              <span id="accidentQuotaBadge" class="quota-pill">0/5 người</span>
+            </div>
+
+            <div class="random-accident-panel">
+              <div class="random-accident-title">
+                <strong>Mô phỏng tai nạn ngẫu nhiên</strong>
+              </div>
+              <div class="form-grid-2 random-accident-fields">
+                <label class="field-label">
+                  <span>Số vị trí tai nạn</span>
+                  <input id="inputRandomAccidentCount" type="number" min="1" max="5" value="3" class="num-input" />
+                </label>
+                <label class="field-label">
+                  <span>Tổng người bị nạn</span>
+                  <input id="inputRandomVictims" type="number" min="1" max="5" value="5" class="num-input" />
+                </label>
+              </div>
+              <button id="btnRandomAccidents" class="action-btn action-random full-width" disabled
+                title="Đặt đủ số trạm trước khi tạo tai nạn ngẫu nhiên">
+                Tạo tai nạn &amp; xuất kích
+              </button>
+              <small id="randomAccidentStatus" class="random-accident-status">
+                Hãy đặt đủ số trạm K-Center trước khi tạo kịch bản.
+              </small>
+            </div>
+
+            <div id="accidentListMini" class="entity-list station-list-scroll"></div>
+
+            <div class="dispatch-cta-group">
+              <button id="btnRunDispatch" class="action-btn action-primary full-width">
+                ▶ Xuất kích Điều phối
+              </button>
+              <div class="btn-row btn-row-3">
+                <button id="btnPauseSim" class="action-btn action-secondary" disabled title="Tạm dừng / Tiếp tục">
+                  ⏸ Dừng
+                </button>
+                <button id="btnResetSim" class="action-btn action-ghost" title="Đưa xe về trạm & đặt lại mô phỏng">
+                  ↺ Đặt lại
+                </button>
+                <button id="btnClearAllAccidents" class="action-btn action-ghost" title="Xóa hết điểm bị thương">
+                  🧹 Xóa
+                </button>
+              </div>
+            </div>
+
+            <div class="speed-bar">
+              <span class="speed-label">Tốc độ</span>
+              <div class="speed-pills">
+                <button class="speed-pill active" data-speed="1">1x</button>
+                <button class="speed-pill" data-speed="2">2x</button>
+                <button class="speed-pill" data-speed="4">4x</button>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </aside>
+
+      <!-- KHUNG BẢN ĐỒ CHÍNH (CHIẾM > 80% DIỆN TÍCH MÀN HÌNH) -->
+      <main id="mapViewport" class="map-viewport">
+        <canvas id="mapCanvas"></canvas>
+        <div id="coreStatusBanner" class="core-status-banner is-loading">
+          Đang nạp lõi WASM (Dijkstra · K-Center Exact · Greedy)…
+        </div>
+        <div id="mapDatasetBadge" class="map-dataset-badge hidden">QUẬN 5 CŨ · OPENSTREETMAP</div>
+        <div id="mapAttribution" class="map-attribution hidden">© OpenStreetMap contributors · ODbL 1.0</div>
+
+        <!-- LỚP NHẮC KÉO THẢ ẢNH BẢN ĐỒ -->
+        <div id="dropOverlay" class="drop-overlay hidden">
+          <div class="drop-card">
+            <div class="drop-icon">🖼️</div>
+            <h3>Thả ảnh bản đồ vào đây</h3>
+            <p>Hỗ trợ PNG, JPG, WEBP, SVG — căn khớp trực tiếp với lưới tọa độ phẳng</p>
+          </div>
+        </div>
+
+        <!-- THANH ĐIỀU KHIỂN NỔI CHO ẢNH NỀN BẢN ĐỒ -->
+        <div id="bgControlBar" class="floating-bg-bar hidden">
+          <span class="bg-title" id="bgFileName">🗺️ Ảnh bản đồ</span>
+          <label class="bg-slider-wrap" title="Độ mờ của ảnh nền (10% - 100%)">
+            <span>Độ mờ</span>
+            <input id="sliderBgOpacity" type="range" min="10" max="100" value="55" />
+            <strong id="lblBgOpacity">55%</strong>
+          </label>
+          <label class="bg-slider-wrap" title="Tỷ lệ thu phóng ảnh nền (20% - 300%)">
+            <span>Tỷ lệ</span>
+            <input id="sliderBgScale" type="range" min="20" max="300" value="100" />
+            <strong id="lblBgScale">100%</strong>
+          </label>
+          <button id="btnToggleBgLock" class="mini-hud-btn" title="Mở khóa để kéo di chuyển ảnh căn khớp với lưới">
+            🔒 Khóa ảnh
+          </button>
+          <button id="btnCenterBg" class="mini-hud-btn" title="Căn giữa ảnh vào khung nhìn hiện tại">
+            ⌖ Căn giữa
+          </button>
+          <button id="btnClearRoadsKeepBg" class="mini-hud-btn warn"
+            title="Xóa các đường mẫu nhưng giữ nguyên ảnh nền để tự chấm điểm đè lên bản đồ thật">
+            🧹 Xóa đường mẫu (giữ ảnh)
+          </button>
+          <button id="btnRemoveBg" class="mini-hud-btn danger" title="Xóa ảnh nền">
+            ✕ Xóa ảnh
+          </button>
+        </div>
+
+        <!-- THẺ THÔNG TIN & TÁC VỤ NHANH CỦA ĐỈNH ĐANG CHỌN (NỔI GÓC PHẢI TRÊN) -->
+        <div id="nodeInspectorCard" class="node-inspector hidden" role="region"
+          aria-label="Thẻ thông tin điểm đang chọn"></div>
+
+        <!-- THANH PHỤ NGỮ CẢNH (NẰM NGAY TRÊN THANH CÔNG CỤ NỔI) -->
+        <div id="toolContextBar" class="tool-context-bar hidden"></div>
+
+        <!-- THANH CÔNG CỤ NỔI VẼ & CHỌN ĐIỂM TRỰC QUAN -->
+        <nav class="floating-toolbar" aria-label="Thanh công cụ vẽ đồ thị phẳng">
+          <button class="tool-btn active" data-tool="select"
+            title="Chọn / Di chuyển đỉnh (V) · Giữ Shift kéo chuột để quét chọn nhiều điểm">
+            <span class="t-icon">👆</span>
+            <span class="t-label">Chọn</span>
+            <kbd>V</kbd>
+          </button>
+          <button class="tool-btn" data-tool="add_node"
+            title="Thêm điểm giao lộ (N) · Tự tách ngã ba khi bấm gần cạnh ≤ 10px">
+            <span class="t-icon">📍</span>
+            <span class="t-label">Thêm điểm</span>
+            <kbd>N</kbd>
+          </button>
+          <button class="tool-btn" data-tool="station"
+            title="Bấm lên đỉnh để Đặt hoặc Gỡ Trạm cứu thương (tối đa 2 xe/trạm) (S)">
+            <span class="t-icon">🏥</span>
+            <span class="t-label">Trạm</span>
+            <kbd>S</kbd>
+          </button>
+          <button class="tool-btn" data-tool="accident"
+            title="Bấm vào giao lộ hoặc thân đường để đặt tai nạn (tối đa 5 người/đợt) (A)">
+            <span class="t-icon">🩹</span>
+            <span class="t-label">Tai nạn</span>
+            <kbd>A</kbd>
+          </button>
+          <button class="tool-btn" data-tool="add_road"
+            title="Nối đường giữa các giao lộ (E) · Tự tách & gộp giao điểm phẳng ≤ 12px">
+            <span class="t-icon">🔗</span>
+            <span class="t-label">Nối đường</span>
+            <kbd>E</kbd>
+          </button>
+          <button class="tool-btn" data-tool="delete" title="Xóa đỉnh hoặc đoạn đường được bấm chọn (X)">
+            <span class="t-icon">🗑️</span>
+            <span class="t-label">Xóa</span>
+            <kbd>X</kbd>
+          </button>
+
+          <span class="toolbar-sep"></span>
+
+          <button id="btnUndo" class="tool-btn compact" title="Hoàn tác thao tác trước (Ctrl+Z)">
+            <span class="t-icon">↩</span>
+            <span class="t-label">Hoàn tác</span>
+          </button>
+          <button id="btnFitView" class="tool-btn compact" title="Căn vừa toàn bộ đồ thị vào khung nhìn (F)">
+            <span class="t-icon">⌖</span>
+            <span class="t-label">Khớp khung</span>
+          </button>
+          <button id="btnClearMap" class="tool-btn compact danger-hover" title="Xóa trắng toàn bộ bản đồ">
+            <span class="t-icon">🧹</span>
+            <span class="t-label">Xóa trắng</span>
+          </button>
+          <button id="btnLoadDemoToolbar" class="tool-btn compact" title="Nạp dữ liệu mẫu chuẩn hóa">
+            <span class="t-icon">🗺️</span>
+            <span class="t-label">Dữ liệu mẫu</span>
+          </button>
+        </nav>
+
+        <!-- CHỈ BÁO TỌA ĐỘ CON TRỎ & MỨC ZOOM GÓC DƯỚI PHẢI -->
+        <div class="hud-coords" id="hudCoords">
+          <span id="lblCursorXY">X: 0 · Y: 0</span>
+          <span class="hud-sep">|</span>
+          <button id="btnZoomOut" class="zoom-step" title="Thu nhỏ">−</button>
+          <span id="lblZoomPct">100%</span>
+          <button id="btnZoomIn" class="zoom-step" title="Phóng to">+</button>
+        </div>
+
+        <!-- THÔNG BÁO TOAST NỔI -->
+        <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+      </main>
+
+    </div>
+  </div>
+
+  <!-- CHỌN BỘ DỮ LIỆU MẪU -->
+  <dialog id="sampleMapDialog" class="sample-map-dialog" aria-labelledby="sampleMapTitle">
+    <div class="sample-dialog-head">
+      <div>
+        <h2 id="sampleMapTitle">Chọn dữ liệu bản đồ</h2>
+        <p>Chọn mạng lưới mô phỏng để thực hành hoặc dữ liệu đường thật quanh trường HCMUE.</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-samples aria-label="Đóng">✕</button>
+    </div>
+    <div class="sample-map-options">
+      <button type="button" class="sample-map-card" data-sample-map="demo">
+        <span class="sample-map-icon sample-icon-demo">▦</span>
+        <span class="sample-map-copy">
+          <strong>Mạng lưới mô phỏng hiện tại</strong>
+          <small>Đồ thị mẫu để thực hành vẽ đường, thêm giao lộ, đặt trạm và chạy thuật toán.</small>
+        </span>
+        <span class="sample-map-arrow">›</span>
+      </button>
+      <button type="button" class="sample-map-card" data-sample-map="hcmue">
+        <span class="sample-map-icon sample-icon-hcmue">10</span>
+        <span class="sample-map-copy">
+          <strong>Quanh HCMUE — Bản đồ OSM đầy đủ 500 m · Graph 10 đỉnh</strong>
+          <small>Hiển thị toàn bộ đường phố và footprint công trình trong bán kính 500 m quanh cơ sở chính HCMUE; chỉ 10 giao lộ phân bố toàn khu vực được làm nổi bật thành Graph.</small>
+          <small class="sample-map-area-note">Các cạnh Graph là tuyến polyline bám theo đường OSM thật; giao lộ trung gian vẫn hiện ở bản đồ nền. Phút là ước tính theo vận tốc mặc định, đồ thị giả định đường hai chiều.</small>
+        </span>
+        <span class="sample-map-arrow">›</span>
+      </button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./js/main.js?v=20261208startupfix1"></script>
+</body>
+
+</html>
