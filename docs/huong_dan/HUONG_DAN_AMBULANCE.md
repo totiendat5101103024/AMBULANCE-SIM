@@ -1,13 +1,22 @@
 ---
 title: "Hướng dẫn tự code lại: Quy hoạch vị trí trạm cấp cứu"
 subtitle: "Đồ án Lý thuyết đồ thị và ứng dụng — C++17, WebAssembly & JavaScript (AMBULANCE-SIM LITE · WASM)"
-date: "Bản 2.0 — tháng 12/2026 (viết theo mã nguồn trong thư mục Đồ_án_cuối_kì_FINAL (2), commit 37a739e)"
+date: "Bản 2.2 — ngày 12/12/2026 (C++ dùng int cho ID/chỉ số; xe đưa bệnh nhân về bệnh viện gốc; bỏ ngăn thiết lập nâng cao)"
 toc-title: "Mục lục"
 ---
 
 \newpage
 
 # Giới thiệu và cách dùng tài liệu
+
+> **Phạm vi cập nhật v2.2.** Giữ nguyên lộ trình học và cấu trúc chương của v2.1, chỉ cập nhật
+> source C++ theo quy ước `int`, cập nhật vòng đời xe quay về đúng trạm/bệnh viện gốc, thêm test
+> `test_vehicle_return.mjs` và loại bỏ ngăn “Tùy chọn nâng cao” khỏi giao diện Web.
+
+Trong bản v2.2, mỗi xe có `homeStationNodeId` và luôn quay về đúng bệnh viện/trạm đó sau khi
+nhận bệnh nhân. Vì đồ thị là vô hướng, tuyến về được tạo bằng cách đảo tuyến đi (đảo thứ tự đỉnh,
+cạnh, hình học và các chặng). UI bỏ hẳn khung “Tùy chọn nâng cao”; các chức năng cốt lõi vẫn nằm
+trong ba bước chính và nút nạp dữ liệu mẫu trên thanh công cụ nổi.
 
 > **Đọc trước khi gõ.** Bản này thay thế hoàn toàn bản 1.0. Mã nguồn đã được refactor thành
 > bản **Lite · WASM**: lõi C++17 (`include/ambulance/`, `src/`) chỉ giữ **ba thuật toán chính**
@@ -24,25 +33,26 @@ vị trí trạm cấp cứu”**: từ đề bài, các quyết định thiết
 đủ sâu để tự sửa, tự mở rộng và bảo vệ được trước giảng viên — nhất là những câu hỏi về
 **lý thuyết đồ thị** nằm phía sau mỗi dòng code.
 
-## Những gì đã thay đổi so với bản 1.0
+## Những gì đã thay đổi so với bản 1.0 (cập nhật hướng dẫn 2.2)
 
 Nếu bạn đã đọc bản cũ, đây là danh sách phải nhớ trước tiên:
 
-| Chủ đề | Bản 1.0 (code cũ) | Bản 2.0 (code hiện tại) |
+| Chủ đề | Bản 1.0 (code cũ) | Bản 2.2 (code hiện tại) |
 |---|---|---|
 | Xử lý lỗi C++ | `throw GraphError` | Hàm trả `bool`, lỗi ghi vào `std::string& errorMessage` |
 | Facade | `Engine` (23 hàm, trả JSON) | `CoreApi` (7 hàm, nhận/trả chuỗi JSON) |
 | Đọc JSON | Không có | `json_reader.hpp/.cpp` — parser tự viết, kiểm tra cú pháp đầy đủ |
 | Web chạy thuật toán | Bản JS riêng (`shortest_path.js`, `station_placement.js`…) | Gọi **C++ qua WASM**; các file JS thuật toán đã bị xóa |
 | Đặt trạm | K-Center/K-Median, vét cạn hoặc Gonzalez + swap | **Chỉ K-Center Exact** (vét cạn), không heuristic, không K-Median |
-| Điều phối | Greedy, Min-Cost Max-Flow, nhiều đợt, hồi trạm hai chặng | **Chỉ Greedy một lượt**; không đợt 2, không quay về trạm |
+| Điều phối | Greedy, Min-Cost Max-Flow, nhiều đợt, hồi trạm hai chặng | **Greedy một lượt**; xe đi từ trạm gốc tới hiện trường, tiếp nhận bệnh nhân rồi quay về đúng bệnh viện/trạm gốc; không tự tạo đợt 2 |
 | Tai nạn | Chỉ tại đỉnh | Tại đỉnh **hoặc giữa thân đường** (đỉnh ảo `ACC-k` trên đồ thị phụ) |
 | Test C++ | 5 bộ, 16 test case | 5 bộ, **40 test case, 303 phép kiểm tra** |
-| Test Node | 2 file | 7 file `.mjs` |
+| Test Node | 2 file | 8 file `.mjs` |
+| Cách viết C++ để dễ tự học | Nhiều cách viết ngắn/gọn hơn | `tuple` đổi thành `DispatchPair`; lambda đơn giản đổi thành hàm/vòng lặp; bỏ `std::move`; tách biến khỏi `if` initializer; dùng `int` cho ID/chỉ số/đếm; bỏ cast chỉ dùng để đổi chỉ số |
 
 ## Lộ trình gõ lại
 
-Chương trình hoàn chỉnh nằm trong thư mục `Đồ_án_cuối_kì_FINAL (2)/`. Tài liệu đi theo đúng thứ
+Chương trình hoàn chỉnh nằm trong thư mục `Đồ_án_cuối_kì_FINAL/`. Tài liệu đi theo đúng thứ
 tự bạn nên gõ:
 
 | Bước | Nội dung | File |
@@ -70,9 +80,10 @@ tự bạn nên gõ:
 
 ## Bạn cần biết trước những gì?
 
-- **C++17:** `struct`, `class`, `enum class`, `std::map`, `std::set`, `std::vector`,
-  `std::priority_queue`, lambda, tham chiếu `T&` làm tham số ra, *if có khởi tạo*
-  (`if (const auto* p = ...; p != nullptr)`), `std::move`.
+- **C++17:** `struct`, `class`, `enum class`, `std::vector`, `std::map`, `std::set`, `std::queue`,
+  `std::priority_queue`, `std::sort`, `template` và tham chiếu `T&` làm tham số ra. Trong bản code dễ học,
+  các biến cần kiểm tra được khai báo trước `if` thông thường; bạn không cần học lambda hoặc `std::move`
+  để đọc phần mã nguồn C++ hiện tại.
 - **JavaScript hiện đại:** `class`, ES module (`import`/`export`, `import()` động), `Map`, `Set`,
   `async`/`await`, toán tử `??` và `?.`.
 - **Lý thuyết đồ thị:** đồ thị vô hướng có trọng số, danh sách kề, bậc của đỉnh, thành phần
@@ -80,7 +91,7 @@ tự bạn nên gõ:
 - **Công cụ:** `g++`/CMake trong terminal Ubuntu, Node.js để chạy test JS, một web server tĩnh;
   Emscripten nếu muốn tự build lại WASM (không bắt buộc vì artifact đã có sẵn trong `web/wasm/`).
 
-Nếu còn yếu phần nào, cứ gõ theo tài liệu rồi quay lại mục “Những đoạn code khó” sẽ bù lại.
+Nếu còn yếu phần nào, cứ gõ theo tài liệu rồi quay lại mục “Những đoạn code khó” sẽ bù lại. Quy ước đầy đủ về các chỉnh sửa C++ dễ học nằm trong `docs/huong_dan/PHU_LUC_CODE_DE_HOC.md` của dự án.
 
 ## Kiến thức Lý thuyết đồ thị nằm ở đâu trong code?
 
@@ -108,22 +119,28 @@ Nếu còn yếu phần nào, cứ gõ theo tài liệu rồi quay lại mục �
 Khi bảo vệ, nói đúng hiện trạng quan trọng hơn nói cho hay. Đây là năm điểm cần nhớ (mục
 “Rà soát” có danh sách đầy đủ):
 
-1. **Lõi C++ biên dịch sạch** với `-Wall -Wextra -Wpedantic -Wshadow -Werror` (g++ 11.4), 5 file
-   test cho **40/40 test case PASS, 303 phép kiểm tra**; chạy thêm AddressSanitizer + UBSan cũng
-   sạch. 7 test Node (`tests/*.mjs`) đều PASS và **gọi thật vào `web/wasm/ambulance.wasm`**.
+1. **Lõi C++ biên dịch sạch** với `-Wall -Wextra -Wpedantic -Wshadow -Werror`, 5 bộ test cho
+   **40/40 test case PASS, 303 phép kiểm tra**. 8 test Node (`tests/*.mjs`) đều PASS; các test
+   tương thích WASM dùng artifact `web/wasm/ambulance.wasm` đang được đóng gói. Môi trường tạo ZIP
+   không có Emscripten nên artifact WASM được giữ nguyên từ bản trước; cần build lại WASM bằng
+   Emscripten sau khi có môi trường phù hợp.
 2. **Web gọi C++ qua WebAssembly** cho Dijkstra, ma trận khoảng cách, K-Center Exact và Greedy
-   Dispatch. Không có fallback JS: WASM nạp lỗi thì các nút đặt trạm/điều phối báo lỗi rõ.
+   Dispatch. Không có fallback JS: WASM nạp lỗi thì các nút đặt trạm/điều phối báo lỗi rõ. Source
+   C++ đã đổi kiểu chỉ số nội bộ sang `int`, nhưng JSON contract/entry points không đổi.
 3. **Một số phần lõi C++ có test nhưng Web không dùng**: `insertRoadPlanar`, `analyzeGraph`,
    `floydWarshall` không được `CoreApi` xuất ra; Web chỉnh sửa đồ thị phẳng và tính Euler bằng
    bản JS. Hai bản chèn phẳng **không giống nhau 1–1** (sai số, chia quãng đường, kiểm tra chồng
    lấn).
-4. **Bản Lite cố ý bỏ** K-Median, Gonzalez, Min-Cost Max-Flow, mô phỏng nhiều đợt và hồi trạm.
-   Thiếu xe thì báo “còn N người chưa có xe trong lượt này” và **không tạo đợt 2**; muốn chạy lại
-   phải bấm “↺ Đặt lại”.
-5. **Một số tài liệu và file build trong dự án nói sai so với code**: `README.md` trỏ tới 8 file
-   trong `docs/` và thư mục `tools/` **không tồn tại**; `Makefile` còn đòi `test_engine_api` (đã
-   bị xóa) nên `make test` dừng ngay; `HUONG_DAN_SU_DUNG.md` vẫn mô tả bản đa đợt, phím `P`, “1..5
-   xe/trạm”. Đề gốc đặt vận tốc 47,5 / 67,5 / 90 km/h; code dùng 30 / 50 / 80 km/h.
+4. **Bản Lite cố ý bỏ** K-Median, Gonzalez, Min-Cost Max-Flow và tự động điều phối nhiều đợt.
+   Mỗi xe được C++ phân công một bệnh nhân trong một lượt: đi từ bệnh viện/trạm gốc tới hiện trường;
+   sau khi tiếp nhận bệnh nhân, Web cho xe quay về đúng bệnh viện/trạm gốc đó. Chỉ khi xe về tới nơi
+   mới tăng số bệnh nhân đã cứu và đưa xe về trạng thái `IDLE`. Nếu còn người chờ, người dùng có thể
+   chạy một lượt điều phối mới sau khi xe trở về; hệ thống không tự tạo đợt tiếp theo.
+5. **Tài liệu cũ đã được tách khỏi hướng dẫn hiện hành**: `README.md` hiện chỉ liên kết tới các
+   tài liệu đang có; `Makefile` đã đổi target API thành `test_core_api`; đầu file
+   `HUONG_DAN_SU_DUNG.md` có ghi chú dẫn tới hướng dẫn v2.2 vì phần thân của nó vẫn là tài liệu
+   tham khảo từ phiên bản cũ. Đề gốc đặt vận tốc 47,5 / 67,5 / 90 km/h; code hiện tại dùng
+   30 / 50 / 80 km/h.
 
 # Đề bài, ràng buộc và quyết định thiết kế
 
@@ -303,9 +320,9 @@ gửi đồ thị có id riêng, `CoreApi` phải giữ hai bảng ánh xạ id 
 ## Cây thư mục
 
 ```text
-Đồ_án_cuối_kì_FINAL (2)/
+Đồ_án_cuối_kì_FINAL/
 ├── CMakeLists.txt            (build chính: thư viện lõi + CLI + 5 test; khối WASM riêng)
-├── Makefile                  (build dự phòng — đang lỗi, xem mục Rà soát)
+├── Makefile                  (build dự phòng: make test, make demo, make clean)
 ├── README.md, HUONG_DAN_SU_DUNG.md, serve_web.ps1
 ├── include/ambulance/        (11 header của lõi C++)
 │   ├── road_type.hpp  geometry.hpp  graph.hpp  planar_insert.hpp
@@ -317,7 +334,7 @@ gửi đồ thị có id riêng, `CoreApi` phải giữ hai bảng ánh xạ id 
 ├── tests/
 │   ├── test_framework.hpp, graph_test_helpers.hpp
 │   ├── test_phase1_graph.cpp ... test_phase4_dispatch.cpp, test_core_api.cpp
-│   └── test_*.mjs            (7 test Node: tai nạn ngẫu nhiên, khóa Demo, race, HCMUE, giao diện)
+│   └── test_*.mjs            (8 test Node: tai nạn ngẫu nhiên, khóa Demo, race, HCMUE, giao diện)
 ├── docs/
 │   ├── audit/VERCEL_WASM_ROOT_CAUSE_AUDIT.md
 │   └── huong_dan/            (tài liệu này + bản cũ trong ban_cu/)
@@ -457,7 +474,7 @@ for t in test_phase1_graph test_phase2_intersection test_phase3_paths_stations \
 done
 ```
 
-## Makefile dự phòng (đang lỗi)
+## Makefile dự phòng
 
 ```makefile
 # Makefile dự phòng (khi máy chưa cài CMake). Dùng: make test | make demo | make clean
@@ -467,7 +484,7 @@ BUILD    := build-make
 
 SRCS  := $(wildcard src/*.cpp)
 OBJS  := $(patsubst src/%.cpp,$(BUILD)/%.o,$(SRCS))
-TESTS := test_phase1_graph test_phase2_intersection test_phase3_paths_stations test_phase4_dispatch test_engine_api
+TESTS := test_phase1_graph test_phase2_intersection test_phase3_paths_stations test_phase4_dispatch test_core_api
 TEST_BINS := $(addprefix $(BUILD)/,$(TESTS))
 
 .PHONY: all test demo clean
@@ -478,10 +495,9 @@ $(BUILD):
 	mkdir -p $(BUILD)
 ```
 
-Dòng `TESTS := ...` vẫn còn `test_engine_api` — file `tests/test_engine_api.cpp` đã bị xóa khi
-chuyển sang `CoreApi`. Vì vậy `make test` dừng với lỗi
-`No rule to make target 'build-make/test_engine_api'`. Sửa: thay `test_engine_api` bằng
-`test_core_api`. Nhớ rằng dòng lệnh trong Makefile **bắt buộc bắt đầu bằng ký tự TAB**.
+Target cuối là `test_core_api`, tương ứng với file `tests/test_core_api.cpp`. Có thể chạy
+`make test` để biên dịch thư viện native và lần lượt chạy cả 5 bộ test C++. Các dòng lệnh bên
+trong recipe của Makefile phải bắt đầu bằng ký tự TAB.
 
 ## Chạy phần Web
 
@@ -489,7 +505,7 @@ Trang Web dùng `<script type="module">` và `import()` động để nạp WASM
 cho mở bằng `file://`**. Phải chạy qua một web server tĩnh:
 
 ```bash
-cd "Đồ_án_cuối_kì_FINAL (2)"
+cd "Đồ_án_cuối_kì_FINAL"
 python3 -m http.server 8080 --directory web
 # mở http://127.0.0.1:8080
 ```
@@ -507,7 +523,6 @@ phải build lại WASM (bước 15) mới thấy thay đổi trên Web. Khi m�
 | `<unordered_map>`, `<unordered_set>` | `shortest_path` | Bảng `dist`, `parentEdge` của Dijkstra; tập đã thăm của BFS |
 | `<queue>` | `shortest_path` | `std::priority_queue` (Dijkstra), `std::queue` (BFS) |
 | `<vector>`, `<algorithm>` | khắp nơi | Mảng động, `sort`, `reverse`, `min`, `max` |
-| `<tuple>` | `dispatch` | Bộ ba (thời gian, trạm, tai nạn) để sắp xếp |
 | `<cmath>`, `<limits>` | `geometry`, `graph`, `core_api` | `hypot`, `fabs`, `isfinite`, `floor`, `numeric_limits` |
 | `<cstdio>`, `<sstream>` | `dispatch`, `json_*`, `road_type` | `snprintf` định dạng `AMB-01`, số thực; thông báo lỗi |
 | `<cstdlib>` | `json_reader` | `strtod` đọc số JSON |
@@ -619,7 +634,10 @@ Các quy tắc khác giữ nguyên từ bản cũ:
   `DispatchPlan`).
 - Hàm không sửa đối tượng có `const` ở cuối; tham số lớn truyền `const T&`; kiểu nhỏ (`Point`,
   `int`, `double`) truyền theo giá trị.
-- Chỉ số mảng dùng `std::size_t`; khi đổi từ `int` phải `static_cast<std::size_t>(...)` rõ ràng.
+- Trong source của dự án, ID đỉnh/cạnh, chỉ số, số lượng và biến đếm dùng `int` để thống nhất
+  và dễ học. `vector::size()` theo chuẩn thư viện vẫn trả về kiểu không dấu, nhưng dự án gán
+  kết quả đó vào `int` ở những nơi số lượng được giới hạn nhỏ. Không so sánh trực tiếp `int` với
+  `vector.size()`; hãy lưu số lượng vào biến `int` trước rồi kiểm tra chỉ số âm/vượt giới hạn.
 - Không viết số “trần” lặp lại: `MERGE_RADIUS`, `TJUNC_RADIUS`, `PX_PER_KM`, `EPS`, `INF`,
   `MAX_ACCIDENTS`, `MAX_VICTIMS_PER_ACCIDENT` đều là hằng `constexpr`.
 - Hàm thuật toán có comment nêu **ý tưởng + độ phức tạp** (ví dụ đầu `allocateGreedy`,
@@ -744,9 +762,8 @@ kịch bản, chương trình gọi **C++ qua WASM** đặt 2 trạm K-Center (*
 
 Lưu ý tỉ lệ: dữ liệu HCMUE dùng **600 đơn vị = 1 km**, khác 60 px = 1 km của bản đồ tự vẽ. Điều
 này không làm sai thời gian, vì adapter luôn gửi `lengthKm` và `timeMin` có sẵn cho C++
-(`addEdgeWithTime`), không tính lại từ tọa độ. Script tạo dữ liệu (`tools/prepare_hcmue_sample.py`)
-được `README.md` nhắc tới nhưng **không có trong thư mục hiện tại** — file JSON là sản phẩm đã
-sinh sẵn.
+(`addEdgeWithTime`), không tính lại từ tọa độ. Script tiền xử lý OSM dùng để tạo file này không được đóng gói trong source hiện tại — file JSON
+là sản phẩm đã sinh sẵn và được đặt trong `web/data/`.
 
 
 # Lộ trình gõ lại lõi C++ (Phần A)
@@ -759,7 +776,7 @@ Thời gian gợi ý cho người mới:
 | 2 | Bước 4: chèn cạnh phẳng | `test_phase2_intersection` PASS 4/4 |
 | 3 | Bước 5–6: Dijkstra, Euler, K-Center Exact | `test_phase3_paths_stations` PASS 10/10 |
 | 4 | Bước 7–8: điều phối, JSON, `CoreApi`, CLI | 5 bộ test PASS, CLI chạy |
-| 5–7 | Phần B: Web + build WASM | Chạy hết 7 test Node và bộ test tay |
+| 5–7 | Phần B: Web + build WASM | Chạy hết 8 test Node và bộ test tay |
 
 > **Mẹo.** Gõ `CMakeLists.txt` ngay từ đầu nhưng chỉ liệt kê những file `.cpp` đã có. Mỗi bước
 > thêm một dòng vào `add_library(...)` và một test vào `AMB_TESTS`. Lỗi biên dịch nhỏ dễ sửa hơn
@@ -816,8 +833,8 @@ trong** (*internal linkage*), mỗi file `.cpp` có một bản riêng, nên inc
 lỗi *multiple definition*.
 
 `enum class RoadType` gán **giá trị số tường minh** (`Local = 0`, `Main = 1`, `Highway = 2`) vì
-`roadTypeFromInt` ép kiểu thẳng từ số nguyên. Đổi thứ tự khai báo mà không gán số sẽ làm sai
-loại đường.
+`roadTypeFromInt` dùng `switch` để ánh xạ rõ từng mã số. Đổi thứ tự/giá trị khai báo sẽ làm sai
+quy ước JSON, nên phải giữ `Local = 0`, `Main = 1`, `Highway = 2`.
 
 Phần cài đặt — dải vận tốc và hàm đọc loại đường từ chuỗi (dùng khi `CoreApi` đọc JSON):
 
@@ -838,8 +855,11 @@ SpeedRange speedRange(RoadType type) {
 ```cpp
 bool roadTypeFromString(const std::string& name, RoadType& out) {
     std::string lower = name;
-    std::transform(lower.begin(), lower.end(), lower.begin(),
-                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    for (char& character : lower) {
+        if (character >= 'A' && character <= 'Z') {
+            character = character - 'A' + 'a';
+        }
+    }
 
     if (lower == "local" || lower == "residential") {
         out = RoadType::Local;
@@ -1195,8 +1215,8 @@ public:
 
     std::vector<int> nodeIds() const;
     std::vector<int> edgeIds() const;
-    std::size_t nodeCount() const { return nodes_.size(); }
-    std::size_t edgeCount() const { return edges_.size(); }
+    int nodeCount() const { return nodes_.size(); }
+    int edgeCount() const { return edges_.size(); }
 
     int findNodeNear(Point p, double radius) const;
     bool splitEdgeAt(int edgeId, int nodeId, std::pair<int, int>& newEdges,
@@ -1243,7 +1263,7 @@ std::string excelStyleLabel(int index) {
 
     while (number > 0) {
         const int remainder = (number - 1) % 26;
-        label.push_back(static_cast<char>('A' + remainder));
+        label.push_back('A' + remainder);
         number = (number - 1) / 26;
     }
 
@@ -1602,62 +1622,78 @@ int Graph::findEdge(int u, int v) const {
 ```
 
 ```cpp
-bool Graph::checkInvariants(std::string* why) const {
-    auto fail = [why](const std::string& message) {
-        if (why != nullptr) {
-            *why = message;
-        }
-        return false;
-    };
+namespace {
 
+bool failInvariant(std::string* why, const std::string& message) {
+    if (why != nullptr) {
+        *why = message;
+    }
+    return false;
+}
+
+}  // namespace
+```
+
+`checkInvariants()` gọi hàm `failInvariant()` chung thay vì tạo một lambda có capture ngay bên trong hàm.
+Cách này giúp phần kiểm tra tập trung vào các điều kiện của đồ thị.
+
+```cpp
+bool Graph::checkInvariants(std::string* why) const {
     if (adj_.size() != nodes_.size()) {
-        return fail("adj_ và nodes_ lệch kích thước");
+        return failInvariant(why, "adj_ và nodes_ lệch kích thước");
     }
 
     std::set<std::pair<int, int>> seenPairs;
     for (const auto& item : edges_) {
         const Edge& currentEdge = item.second;
         if (currentEdge.id != item.first) {
-            return fail("id cạnh không khớp khóa");
+            return failInvariant(why, "id cạnh không khớp khóa");
         }
         if (!hasNode(currentEdge.u) || !hasNode(currentEdge.v)) {
-            return fail("cạnh mồ côi " + std::to_string(currentEdge.id));
+            return failInvariant(
+                why, "cạnh mồ côi " + std::to_string(currentEdge.id));
         }
         if (currentEdge.u == currentEdge.v) {
-            return fail("khuyên tại cạnh " + std::to_string(currentEdge.id));
+            return failInvariant(
+                why, "khuyên tại cạnh " + std::to_string(currentEdge.id));
         }
 
         auto fromIt = adj_.find(currentEdge.u);
         auto toIt = adj_.find(currentEdge.v);
         if (fromIt == adj_.end() || toIt == adj_.end() ||
-            !fromIt->second.count(currentEdge.id) || !toIt->second.count(currentEdge.id)) {
-            return fail("cạnh " + std::to_string(currentEdge.id) + " thiếu trong danh sách kề");
+            !fromIt->second.count(currentEdge.id) ||
+            !toIt->second.count(currentEdge.id)) {
+            return failInvariant(
+                why, "cạnh " + std::to_string(currentEdge.id) +
+                         " thiếu trong danh sách kề");
         }
 
         const auto key = std::make_pair(std::min(currentEdge.u, currentEdge.v),
                                         std::max(currentEdge.u, currentEdge.v));
         if (!seenPairs.insert(key).second) {
-            return fail("cạnh song song " + std::to_string(currentEdge.id));
+            return failInvariant(
+                why, "cạnh song song " + std::to_string(currentEdge.id));
         }
         if (!(currentEdge.lengthKm > 0.0) || !(currentEdge.timeH > 0.0)) {
-            return fail("trọng số không dương");
+            return failInvariant(why, "trọng số không dương");
         }
-        if (std::fabs(currentEdge.timeH - currentEdge.lengthKm / currentEdge.speedKmh) > 1e-12) {
-            return fail("t != s/v");
+        if (std::fabs(currentEdge.timeH -
+                      currentEdge.lengthKm / currentEdge.speedKmh) > 1e-12) {
+            return failInvariant(why, "t != s/v");
         }
     }
 
     for (const auto& item : adj_) {
         if (!hasNode(item.first)) {
-            return fail("adj_ chứa đỉnh không tồn tại");
+            return failInvariant(why, "adj_ chứa đỉnh không tồn tại");
         }
         for (int edgeId : item.second) {
             auto edgeIt = edges_.find(edgeId);
             if (edgeIt == edges_.end()) {
-                return fail("adj_ trỏ tới cạnh đã xóa");
+                return failInvariant(why, "adj_ trỏ tới cạnh đã xóa");
             }
             if (edgeIt->second.u != item.first && edgeIt->second.v != item.first) {
-                return fail("adj_ chứa cạnh không kề");
+                return failInvariant(why, "adj_ chứa cạnh không kề");
             }
         }
     }
@@ -1697,7 +1733,9 @@ inline long long& totalChecks() {
 }
 
 struct Registrar {
-    Registrar(const char* name, std::function<void()> fn) { registry().push_back({name, std::move(fn)}); }
+    Registrar(const char* name, std::function<void()> fn) {
+        registry().push_back({name, fn});
+    }
 };
 
 inline void reportFailure(const char* file, int line, const std::string& what) {
@@ -1718,7 +1756,7 @@ inline int runAll(const char* suiteName) {
             ++failedCases;
         }
     }
-    const int total = static_cast<int>(registry().size());
+    const int total = registry().size();
     std::printf("--- %s: %d/%d test case PASS, %lld phép kiểm tra ---\n", suiteName,
                 total - failedCases, total, totalChecks());
     return failedCases == 0 ? 0 : 1;
@@ -1980,7 +2018,8 @@ EdgeSnapResult findEdgeSnap(const Graph& graph, Point point, double maxRadius,
             continue;
         }
 
-        const ClosestPointResult closest = closestPointOnSegment(fromNode.pos(), toNode.pos(), point);
+        const ClosestPointResult closest = closestPointOnSegment(
+            fromNode.pos(), toNode.pos(), point);
         if (closest.dist > maxRadius) {
             continue;
         }
@@ -2170,11 +2209,12 @@ gốc vẫn nguyên vẹn.
 
         const Point pointC = fromNode.pos();
         const Point pointD = toNode.pos();
-        const SegmentIntersection intersection = intersectSegments(firstPoint, secondPoint,
-                                                                   pointC, pointD);
+        const SegmentIntersection intersection =
+            intersectSegments(firstPoint, secondPoint, pointC, pointD);
 
         if (intersection.relation == SegmentRelation::CollinearOverlap) {
-            errorMessage = "Đường mới chồng lấn lên đường " + fromNode.label + " - " + toNode.label;
+            errorMessage = "Đường mới chồng lấn lên đường " + fromNode.label +
+                           " - " + toNode.label;
             return false;
         }
 
@@ -2194,7 +2234,8 @@ gốc vẫn nguyên vẹn.
                 continue;
             }
 
-            const int nearNodeId = workingGraph.findNodeNear(intersection.point, mergeRadius);
+            const int nearNodeId = workingGraph.findNodeNear(
+                intersection.point, mergeRadius);
             SplitPoint splitPoint;
             if (nearNodeId != -1) {
                 Node nearNode;
@@ -2230,11 +2271,18 @@ trong 12 px; chữ T (một đầu mút của $AB$ nằm trên thân $CD$) → c
 
 **Giai đoạn 3: sắp theo $\lambda$ và gộp các điểm gần nhau.**
 
+Hàm so sánh được đặt tên trong anonymous namespace ở đầu `planar_insert.cpp`:
+
 ```cpp
-    std::sort(points.begin(), points.end(),
-              [](const SplitPoint& left, const SplitPoint& right) {
-                  return left.lambda < right.lambda;
-              });
+bool compareSplitPointByPosition(const SplitPoint& left, const SplitPoint& right) {
+    return left.lambda < right.lambda;
+}
+```
+
+Nhờ vậy, cả hai lần sắp xếp đều gọi cùng một hàm:
+
+```cpp
+    std::sort(points.begin(), points.end(), compareSplitPointByPosition);
 
     std::vector<SplitPoint> mergedPoints;
     for (const SplitPoint& currentPoint : points) {
@@ -2285,10 +2333,7 @@ trong 12 px; chữ T (một đầu mút của $AB$ nằm trên thân $CD$) → c
         }
     }
 
-    std::sort(mergedPoints.begin(), mergedPoints.end(),
-              [](const SplitPoint& left, const SplitPoint& right) {
-                  return left.lambda < right.lambda;
-              });
+    std::sort(mergedPoints.begin(), mergedPoints.end(), compareSplitPointByPosition);
 ```
 
 Quy tắc gộp: điểm “thật” (đã là đỉnh có sẵn) thắng điểm “ảo” (giao điểm chưa có đỉnh); hai điểm
@@ -2356,7 +2401,8 @@ nghĩa là đường mới chạy đè lên đường cũ qua một đỉnh trun
         }
 
         for (int crossedEdgeId : splitPoint.crossedEdges) {
-            if (alreadySplitEdges.count(crossedEdgeId) > 0 || !workingGraph.hasEdge(crossedEdgeId)) {
+            if (alreadySplitEdges.count(crossedEdgeId) > 0 ||
+            !workingGraph.hasEdge(crossedEdgeId)) {
                 continue;
             }
 
@@ -2391,7 +2437,8 @@ nghĩa là đường mới chạy đè lên đường cũ qua một đỉnh trun
     for (const auto& endpointSplit : endpointSplits) {
         const int crossedEdgeId = endpointSplit.first;
         const int endpointNodeId = endpointSplit.second;
-        if (alreadySplitEdges.count(crossedEdgeId) > 0 || !workingGraph.hasEdge(crossedEdgeId)) {
+        if (alreadySplitEdges.count(crossedEdgeId) > 0 ||
+            !workingGraph.hasEdge(crossedEdgeId)) {
             continue;
         }
 
@@ -2500,7 +2547,7 @@ struct DistanceMatrix {
     std::unordered_map<int, int> indexOf;
     std::vector<std::vector<double>> time;
 
-    std::size_t size() const { return nodeIds.size(); }
+    int size() const { return nodeIds.size(); }
     bool getDistance(int fromNodeId, int toNodeId, double& result) const;
 };
 
@@ -2671,7 +2718,7 @@ bool allPairsDijkstra(const Graph& graph, DistanceMatrix& result,
     errorMessage.clear();
     result = createEmptyMatrix(graph);
 
-    for (std::size_t i = 0; i < result.size(); ++i) {
+    for (int i = 0; i < result.size(); ++i) {
         ShortestPathTree tree;
         if (!dijkstra(graph, result.nodeIds[i], tree, errorMessage)) {
             result = DistanceMatrix();
@@ -2686,7 +2733,7 @@ bool allPairsDijkstra(const Graph& graph, DistanceMatrix& result,
                 return false;
             }
 
-            const std::size_t column = static_cast<std::size_t>(indexIt->second);
+            const int column = indexIt->second;
             result.time[i][column] = item.second;
         }
     }
@@ -2833,18 +2880,18 @@ struct ExactSearch {
 
     ExactSearch(const DistanceMatrix& m, int kValue)
         : matrix(m), k(kValue),
-          nearest(static_cast<std::size_t>(kValue) + 1,
+          nearest(kValue + 1,
                   std::vector<double>(m.size(), INF)) {}
 
     void run() { search(0, 0); }
 
     void search(int start, int depth) {
-        const std::size_t count = matrix.size();
-        const std::size_t currentDepth = static_cast<std::size_t>(depth);
+        const int count = matrix.size();
+        const int currentDepth = depth;
 
         if (depth == k) {
             double currentMax = 0.0;
-            for (std::size_t i = 0; i < count; ++i) {
+            for (int i = 0; i < count; ++i) {
                 currentMax = std::max(currentMax, nearest[currentDepth][i]);
             }
             // Enumeration theo index tăng dần nên "chỉ cập nhật khi tốt hơn
@@ -2856,9 +2903,9 @@ struct ExactSearch {
             return;
         }
 
-        for (int center = start; center <= static_cast<int>(count) - (k - depth); ++center) {
-            const auto& row = matrix.time[static_cast<std::size_t>(center)];
-            for (std::size_t i = 0; i < count; ++i) {
+        for (int center = start; center <= count - (k - depth); ++center) {
+            const auto& row = matrix.time[center];
+            for (int i = 0; i < count; ++i) {
                 nearest[currentDepth + 1][i] =
                     std::min(nearest[currentDepth][i], row[i]);
             }
@@ -2887,7 +2934,7 @@ double exactCombinationCount(int n, int k) {
     if (k < 0 || k > n) return 0.0;
     double result = 1.0;
     for (int i = 1; i <= k; ++i) {
-        result = result * static_cast<double>(n - k + i) / static_cast<double>(i);
+        result = result * (n - k + i) / i;
     }
     return result;
 }
@@ -2897,7 +2944,7 @@ bool placeStationsExact(const Graph& graph, int k, ExactPlacementResult& result,
     errorMessage.clear();
     result = ExactPlacementResult();
 
-    const int nodeCount = static_cast<int>(graph.nodeCount());
+    const int nodeCount = graph.nodeCount();
     if (nodeCount == 0) {
         errorMessage = "Bản đồ chưa có đỉnh nào để đặt trạm";
         return false;
@@ -2933,18 +2980,18 @@ bool placeStationsExact(const Graph& graph, int k, ExactPlacementResult& result,
 
     for (int centerIndex : search.best) {
         result.stationNodeIds.push_back(
-            matrix.nodeIds[static_cast<std::size_t>(centerIndex)]);
+            matrix.nodeIds[centerIndex]);
     }
 
-    for (std::size_t i = 0; i < matrix.size(); ++i) {
+    for (int i = 0; i < matrix.size(); ++i) {
         int bestStationNodeId = -1;
         double bestHours = INF;
         // centers đã theo thứ tự tăng dần; dùng '<' để tie-break node ID nhỏ hơn.
         for (int centerIndex : search.best) {
-            const double hours = matrix.time[static_cast<std::size_t>(centerIndex)][i];
+            const double hours = matrix.time[centerIndex][i];
             if (hours < bestHours) {
                 bestHours = hours;
-                bestStationNodeId = matrix.nodeIds[static_cast<std::size_t>(centerIndex)];
+                bestStationNodeId = matrix.nodeIds[centerIndex];
             }
         }
 
@@ -3171,7 +3218,7 @@ bool validateAccidents(const Graph& graph, const std::vector<Accident>& accident
         return false;
     }
 
-    if (static_cast<int>(accidents.size()) > MAX_ACCIDENTS) {
+    if (accidents.size() > MAX_ACCIDENTS) {
         errorMessage = "Chỉ hỗ trợ tối đa " + std::to_string(MAX_ACCIDENTS) + " điểm sự cố";
         return false;
     }
@@ -3182,7 +3229,8 @@ bool validateAccidents(const Graph& graph, const std::vector<Accident>& accident
     for (const Accident& accident : accidents) {
         Node accidentNode;
         if (!graph.getNode(accident.nodeId, accidentNode)) {
-            errorMessage = "Điểm bị thương không tồn tại: " + std::to_string(accident.nodeId);
+            errorMessage = "Điểm bị thương không tồn tại: " +
+                           std::to_string(accident.nodeId);
             return false;
         }
 
@@ -3191,17 +3239,19 @@ bool validateAccidents(const Graph& graph, const std::vector<Accident>& accident
             return false;
         }
 
-        if (accident.totalPatients < 1 || accident.totalPatients > MAX_VICTIMS_PER_ACCIDENT) {
+        if (accident.totalPatients < 1 ||
+            accident.totalPatients > MAX_VICTIMS_PER_ACCIDENT) {
             errorMessage = "Số người bị thương mỗi điểm phải từ 1 đến " +
                            std::to_string(MAX_VICTIMS_PER_ACCIDENT);
             return false;
         }
 
-        if (accident.rescuedCount < 0 || accident.rescuedCount > accident.totalPatients ||
+        if (accident.rescuedCount < 0 ||
+            accident.rescuedCount > accident.totalPatients ||
             accident.assignedCount < 0 ||
             accident.assignedCount > accident.totalPatients - accident.rescuedCount) {
-            errorMessage = "Số nạn nhân đã cứu/đang được phân công không hợp lệ tại điểm " +
-                           accidentNode.label;
+            errorMessage = "Số nạn nhân đã cứu/đang được phân công không hợp lệ "
+                           "tại điểm " + accidentNode.label;
             return false;
         }
 
@@ -3229,30 +3279,46 @@ tra, lõi C++ chỉ kiểm tra **từng điểm**.
 ### Phân bổ tham lam
 
 ```cpp
+struct DispatchPair {
+    double arrivalTimeMin;
+    int stationIndex;
+    int accidentIndex;
+};
+
+bool compareDispatchPair(const DispatchPair& left, const DispatchPair& right) {
+    if (left.arrivalTimeMin != right.arrivalTimeMin) {
+        return left.arrivalTimeMin < right.arrivalTimeMin;
+    }
+    if (left.stationIndex != right.stationIndex) {
+        return left.stationIndex < right.stationIndex;
+    }
+    return left.accidentIndex < right.accidentIndex;
+}
+
 // Greedy toàn cục: sắp mọi cặp (trạm, tai nạn) theo thời gian tăng dần, sau đó
 // lấy tối đa số xe còn lại của trạm cho nhu cầu còn lại của tai nạn.
 // Giữ đúng ngữ nghĩa allocateGreedy() của bản gốc.
 // Độ phức tạp: O(S*A log(S*A)).
 Allocation allocateGreedy(const Matrix& time, std::vector<int> available,
                           std::vector<int> needed) {
-    const std::size_t stationCount = time.size();
-    const std::size_t accidentCount = needed.size();
+    const int stationCount = time.size();
+    const int accidentCount = needed.size();
     Allocation allocation(stationCount, std::vector<int>(accidentCount, 0));
-    std::vector<std::tuple<double, std::size_t, std::size_t>> pairs;
+    std::vector<DispatchPair> pairs;
 
-    for (std::size_t station = 0; station < stationCount; ++station) {
-        for (std::size_t accident = 0; accident < accidentCount; ++accident) {
+    for (int station = 0; station < stationCount; ++station) {
+        for (int accident = 0; accident < accidentCount; ++accident) {
             if (needed[accident] > 0 && time[station][accident] < INF) {
-                pairs.emplace_back(time[station][accident], station, accident);
+                pairs.push_back({time[station][accident], station, accident});
             }
         }
     }
 
-    std::sort(pairs.begin(), pairs.end());
+    std::sort(pairs.begin(), pairs.end(), compareDispatchPair);
 
     for (const auto& item : pairs) {
-        const std::size_t station = std::get<1>(item);
-        const std::size_t accident = std::get<2>(item);
+        const int station = item.stationIndex;
+        const int accident = item.accidentIndex;
         const int assignedCount = std::min(needed[accident], available[station]);
         if (assignedCount <= 0) continue;
 
@@ -3283,8 +3349,8 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
         return false;
     }
 
-    std::vector<std::size_t> activeIndices;
-    for (std::size_t i = 0; i < accidents.size(); ++i) {
+    std::vector<int> activeIndices;
+    for (int i = 0; i < accidents.size(); ++i) {
         if (accidents[i].status() == IncidentStatus::Active &&
             accidents[i].waitingPatients() > 0) {
             activeIndices.push_back(i);
@@ -3292,31 +3358,31 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
     }
 
     const std::vector<Station> stationList = stations.list();
-    const std::size_t stationCount = stationList.size();
-    const std::size_t accidentCount = activeIndices.size();
+    const int stationCount = stationList.size();
+    const int accidentCount = activeIndices.size();
     if (stationCount == 0) {
         result.warnings.push_back("Chưa có trạm cứu thương nào trên bản đồ");
     }
 
     std::vector<ShortestPathTree> trees;
     trees.reserve(activeIndices.size());
-    for (std::size_t index : activeIndices) {
+    for (int index : activeIndices) {
         ShortestPathTree tree;
         if (!dijkstra(graph, accidents[index].nodeId, tree, errorMessage)) {
             result = DispatchPlan();
             return false;
         }
-        trees.push_back(std::move(tree));
+        trees.push_back(tree);
     }
 
     Matrix time(stationCount, std::vector<double>(accidentCount, INF));
     std::vector<int> available(stationCount, 0);
     std::vector<int> needed(accidentCount, 0);
 
-    for (std::size_t station = 0; station < stationCount; ++station) {
+    for (int station = 0; station < stationCount; ++station) {
         available[station] = stationList[station].available;
         bool canReachAnyAccident = false;
-        for (std::size_t accident = 0; accident < accidentCount; ++accident) {
+        for (int accident = 0; accident < accidentCount; ++accident) {
             const double hours = trees[accident].distanceTo(stationList[station].nodeId);
             time[station][accident] = hours * MINUTES_PER_HOUR;
             if (std::isfinite(time[station][accident])) canReachAnyAccident = true;
@@ -3333,7 +3399,7 @@ bool planDispatch(const Graph& graph, const StationRegistry& stations,
         }
     }
 
-    for (std::size_t accident = 0; accident < accidentCount; ++accident) {
+    for (int accident = 0; accident < accidentCount; ++accident) {
         needed[accident] = accidents[activeIndices[accident]].waitingPatients();
         result.totalVictims += needed[accident];
     }
@@ -3358,27 +3424,27 @@ ngay ở đây (`hours * MINUTES_PER_HOUR`). Trạm còn xe mà không tới đ�
 
     std::vector<int> stationBaseSequence(stationCount, 1);
     int nextVehicleSequence = 1;
-    for (std::size_t station = 0; station < stationCount; ++station) {
+    for (int station = 0; station < stationCount; ++station) {
         stationBaseSequence[station] = nextVehicleSequence;
         nextVehicleSequence += stationList[station].capacity;
     }
 
     std::vector<int> usedAtStation(stationCount, 0);
-    std::vector<std::tuple<double, std::size_t, std::size_t>> assignmentOrder;
-    for (std::size_t station = 0; station < stationCount; ++station) {
-        for (std::size_t accident = 0; accident < accidentCount; ++accident) {
+    std::vector<DispatchPair> assignmentOrder;
+    for (int station = 0; station < stationCount; ++station) {
+        for (int accident = 0; accident < accidentCount; ++accident) {
             if (allocation[station][accident] > 0) {
-                assignmentOrder.emplace_back(time[station][accident], station, accident);
+                assignmentOrder.push_back({time[station][accident], station, accident});
             }
         }
     }
-    std::sort(assignmentOrder.begin(), assignmentOrder.end());
+    std::sort(assignmentOrder.begin(), assignmentOrder.end(), compareDispatchPair);
 
     for (const auto& item : assignmentOrder) {
-        const double arrivalTimeMin = std::get<0>(item);
-        const std::size_t stationIndex = std::get<1>(item);
-        const std::size_t accidentIndex = std::get<2>(item);
-        const std::size_t originalAccidentIndex = activeIndices[accidentIndex];
+        const double arrivalTimeMin = item.arrivalTimeMin;
+        const int stationIndex = item.stationIndex;
+        const int accidentIndex = item.accidentIndex;
+        const int originalAccidentIndex = activeIndices[accidentIndex];
 
         PathResult pathFromAccident;
         if (!pathFromTree(graph, trees[accidentIndex], stationList[stationIndex].nodeId,
@@ -3393,7 +3459,9 @@ ngay ở đây (`hours * MINUTES_PER_HOUR`). Trạm còn xe mà không tới đ�
         }
         const PathResult pathToAccident = reversePath(pathFromAccident);
 
-        for (int vehicle = 0; vehicle < allocation[stationIndex][accidentIndex]; ++vehicle) {
+
+        for (int vehicle = 0;
+             vehicle < allocation[stationIndex][accidentIndex]; ++vehicle) {
             const int localVehicleIndex =
                 (stationList[stationIndex].capacity - stationList[stationIndex].available) +
                 (++usedAtStation[stationIndex]);
@@ -3405,7 +3473,7 @@ ngay ở đây (`hours * MINUTES_PER_HOUR`). Trạm còn xe mà không tới đ�
             route.vehicleId = formatVehicleCode(
                 stationBaseSequence[stationIndex] + localVehicleIndex - 1);
             route.accidentNode = accidents[originalAccidentIndex].nodeId;
-            route.accidentIndex = static_cast<int>(originalAccidentIndex);
+            route.accidentIndex = originalAccidentIndex;
             route.path = pathToAccident;
 
             result.routes.push_back(route);
@@ -3416,8 +3484,8 @@ ngay ở đây (`hours * MINUTES_PER_HOUR`). Trạm còn xe mà không tới đ�
         }
     }
 
-    for (std::size_t accident = 0; accident < accidentCount; ++accident) {
-        const std::size_t originalIndex = activeIndices[accident];
+    for (int accident = 0; accident < accidentCount; ++accident) {
+        const int originalIndex = activeIndices[accident];
         AccidentOutcome& outcome = result.accidents[originalIndex];
         outcome.unserved = needed[accident] - outcome.assigned;
 
@@ -3460,25 +3528,26 @@ bool commitDispatch(StationRegistry& stations, std::vector<Accident>& accidents,
 
     for (const VehicleRoute& route : plan.routes) {
         if (route.accidentIndex < 0 ||
-            static_cast<std::size_t>(route.accidentIndex) >= updatedAccidents.size()) {
+            route.accidentIndex >= updatedAccidents.size()) {
             errorMessage = "Kế hoạch có accidentIndex không hợp lệ";
             return false;
         }
         if (!updatedStations.consume(route.stationNode, 1, errorMessage)) {
             return false;
         }
-        updatedAccidents[static_cast<std::size_t>(route.accidentIndex)].assignedCount += 1;
+        updatedAccidents[route.accidentIndex].assignedCount += 1;
     }
 
-    stations = std::move(updatedStations);
-    accidents = std::move(updatedAccidents);
+    stations = updatedStations;
+    accidents = updatedAccidents;
     return true;
 }
 ```
 
 `planDispatch` **không sửa** dữ liệu (tham số `const`); `commitDispatch` mới trừ xe ở trạm và tăng
-`assignedCount` — trên **bản sao** (`updatedStations`, `updatedAccidents`), thành công mới
-`std::move` gán lại. Test `commit_dispatch_rolls_back_when_station_is_exhausted` cố tình đưa một
+`assignedCount` — trên **bản sao** (`updatedStations`, `updatedAccidents`). Khi mọi thao tác thành công,
+hai bản sao được gán trở lại dữ liệu gốc bằng phép gán thông thường. Test
+`commit_dispatch_rolls_back_when_station_is_exhausted` cố tình đưa một
 kế hoạch đòi 2 xe từ trạm chỉ có 1 xe: `commitDispatch` phải trả `false` và trạm vẫn còn 1 xe,
 tai nạn vẫn `assignedCount == 0`.
 
@@ -3592,12 +3661,12 @@ public:
     const std::vector<JsonValue>& asArray() const { return array_; }
     const std::map<std::string, JsonValue>& asObject() const { return object_; }
 
-    std::size_t size() const;
+    int size() const;
     bool empty() const { return size() == 0; }
 
     bool has(const std::string& key) const;
     const JsonValue* find(const std::string& key) const;
-    const JsonValue* at(std::size_t index) const;
+    const JsonValue* at(int index) const;
 
     // Chỉ dùng bên trong parser.
     static JsonValue makeBool(bool value);
@@ -3619,6 +3688,10 @@ private:
 bool parseJson(const std::string& text, JsonValue& result, std::string& errorMessage);
 ```
 
+`JsonValue::size()` và `JsonValue::at()` của dự án nhận/trả `int` để chỉ số dễ đọc và thống nhất với
+các thuật toán. Bên trong, `std::vector::size()` vẫn trả về kiểu không dấu theo chuẩn thư viện;
+source chỉ chuyển ngầm kết quả sang `int` tại các chỗ dữ liệu đã được giới hạn nhỏ.
+
 `JsonValue` là một “kiểu tổng” (*tagged union* đơn giản): trường `type_` cho biết giá trị đang là
 loại nào, các trường còn lại chứa dữ liệu. `find(key)` trả **con trỏ** (`nullptr` nếu không có
 khóa) thay vì ném lỗi — hợp với hợp đồng không-ngoại-lệ.
@@ -3626,7 +3699,7 @@ khóa) thay vì ném lỗi — hợp với hợp đồng không-ngoại-lệ.
 Trái tim của parser là hàm chọn nhánh theo ký tự đầu:
 
 ```cpp
-    bool parseValue(JsonValue& result, std::size_t depth) {
+    bool parseValue(JsonValue& result, int depth) {
         if (depth > MAX_DEPTH) return fail("JSON lồng quá sâu");
         skipWhitespace();
         if (atEnd()) return fail("JSON kết thúc đột ngột");
@@ -3638,7 +3711,7 @@ Trái tim của parser là hàm chọn nhánh theo ký tự đầu:
             case '"': {
                 std::string value;
                 if (!parseString(value)) return false;
-                result = JsonValue::makeString(std::move(value));
+                result = JsonValue::makeString(value);
                 return true;
             }
             case 't':
@@ -3667,13 +3740,13 @@ Trái tim của parser là hàm chọn nhánh theo ký tự đầu:
 ```
 
 ```cpp
-    bool parseObject(JsonValue& result, std::size_t depth) {
+    bool parseObject(JsonValue& result, int depth) {
         ++position_;  // '{'
         std::map<std::string, JsonValue> object;
         skipWhitespace();
         if (peek() == '}') {
             ++position_;
-            result = JsonValue::makeObject(std::move(object));
+            result = JsonValue::makeObject(object);
             return true;
         }
 
@@ -3689,7 +3762,7 @@ Trái tim của parser là hàm chọn nhánh theo ký tự đầu:
             JsonValue value;
             if (!parseValue(value, depth + 1)) return false;
             if (object.count(key) != 0) return fail("Trùng tên trường JSON: " + key);
-            object.emplace(std::move(key), std::move(value));
+            object.emplace(key, value);
 
             skipWhitespace();
             if (peek() == ',') {
@@ -3703,7 +3776,7 @@ Trái tim của parser là hàm chọn nhánh theo ký tự đầu:
             return fail("Thiếu dấu ',' hoặc '}' trong object");
         }
 
-        result = JsonValue::makeObject(std::move(object));
+        result = JsonValue::makeObject(object);
         return true;
     }
 ```
@@ -3780,13 +3853,18 @@ bool readInt(const JsonValue& value, int& result) {
         number > static_cast<double>(std::numeric_limits<int>::max())) {
         return false;
     }
-    result = static_cast<int>(number);
+    result = number;
     return true;
 }
 ```
 
 `readInt` từ chối số không nguyên (`1.5`), không hữu hạn, hoặc vượt phạm vi `int` — JSON chỉ có
 một kiểu số `double`, nên phải tự kiểm tra.
+
+Các `static_cast` còn lại trong source không dùng cho chỉ số. Chúng phục vụ việc chuyển số JSON
+`double` sang `int` sau khi đã kiểm tra giới hạn, chuyển byte/ký tự khi mã hóa hoặc giải mã UTF-8,
+và chuyển số nguyên sang `double` khi cần phép chia số thực. Không xóa các cast này chỉ để làm
+cho tìm kiếm `static_cast` trả về rỗng; mỗi chỗ đều có mục đích về kiểu dữ liệu.
 
 **Nạp đồ thị — giữ nguyên id của Web.** `loadGraph` reset sạch trạng thái, rồi thêm từng đỉnh:
 
@@ -3802,7 +3880,7 @@ một kiểu số `double`, nên phải tự kiểm tra.
 
     std::string errorMessage;
 
-    for (std::size_t i = 0; i < nodes->size(); ++i) {
+    for (int i = 0; i < nodes->size(); ++i) {
         const JsonValue* node = nodes->at(i);
         if (node == nullptr || !node->isObject()) {
             graph_.clear();
@@ -3831,13 +3909,13 @@ một kiểu số `double`, nên phải tự kiểm tra.
         }
 
         std::string label = "N" + std::to_string(payloadId);
-        if (const JsonValue* labelValue = node->find("label");
-            labelValue != nullptr && labelValue->isString()) {
+        const JsonValue* labelValue = node->find("label");
+        if (labelValue != nullptr && labelValue->isString()) {
             label = labelValue->asString();
         }
         bool isIntersection = false;
-        if (const JsonValue* intersectionValue = node->find("isIntersection");
-            intersectionValue != nullptr && intersectionValue->isBool()) {
+        const JsonValue* intersectionValue = node->find("isIntersection");
+        if (intersectionValue != nullptr && intersectionValue->isBool()) {
             isIntersection = intersectionValue->asBool();
         }
 
@@ -3871,8 +3949,8 @@ Phần chọn cách thêm cạnh:
                                            internalEdge, errorMessage);
         } else {
             double speedKmh = 0.0;
-            if (const JsonValue* speedValue = edge->find("speedKmh");
-                speedValue != nullptr) {
+            const JsonValue* speedValue = edge->find("speedKmh");
+            if (speedValue != nullptr) {
                 if (!readNumber(*speedValue, speedKmh) || speedKmh <= 0.0) {
                     graph_.clear();
                     return error(describeIndex("edge", i) + " có speedKmh không dương/hữu hạn");
@@ -3902,8 +3980,8 @@ Phần chọn cách thêm cạnh:
     JsonWriter writer;
     writer.beginObject();
     writer.field("ok", true);
-    writer.field("nodeCount", static_cast<int>(graph_.nodeCount()));
-    writer.field("edgeCount", static_cast<int>(graph_.edgeCount()));
+    writer.field("nodeCount", graph_.nodeCount());
+    writer.field("edgeCount", graph_.edgeCount());
     writer.key("nodeIds").beginArray();
     for (int id : nodeIdsPayloadOrder_) writer.value(id);
     writer.endArray();
@@ -3956,20 +4034,29 @@ std::string CoreApi::placeStationsExact(int k) const {
 ```
 
 **Điều phối.** `runGreedyDispatch` đọc `stations` và `accidents`, dựng một `StationRegistry`
-tạm, gọi `planDispatch` rồi trả kế hoạch. Đoạn dựng registry:
+tạm, gọi `planDispatch` rồi trả kế hoạch. Hàm so sánh trạm theo ID payload được đặt tên trong
+anonymous namespace ở đầu `core_api.cpp`:
+
+```cpp
+bool compareStationInputByPayloadNodeId(const StationInput& left,
+                                        const StationInput& right) {
+    return left.payloadNodeId < right.payloadNodeId;
+}
+```
+
+Đoạn dựng registry dùng lại hàm này:
 
 ```cpp
     StationRegistry stations;
     // Sắp xếp theo node ID để việc cấp số trạm/vehicle ID deterministic.
     std::sort(stationInputs.begin(), stationInputs.end(),
-              [](const StationInput& left, const StationInput& right) {
-                  return left.payloadNodeId < right.payloadNodeId;
-              });
+              compareStationInputByPayloadNodeId);
 
     for (const StationInput& input : stationInputs) {
         int internalNode = -1;
         if (!toInternalNode(input.payloadNodeId, internalNode)) {
-            return error("Trạm tham chiếu node không tồn tại " + std::to_string(input.payloadNodeId));
+            return error("Trạm tham chiếu node không tồn tại " +
+                         std::to_string(input.payloadNodeId));
         }
         if (!stations.addStation(graph_, internalNode, input.capacity, errorMessage)) {
             return error(errorMessage);
@@ -3988,7 +4075,11 @@ tạm, gọi `planDispatch` rồi trả kế hoạch. Đoạn dựng registry:
 
 Hai chi tiết đáng nói:
 
-1. **Trạm được sắp theo id đỉnh** trước khi đánh số, để số trạm và mã xe `AMB-xx` **xác định**
+1. Trong `stations.cpp`, hàm `compareStationByNumber()` được đặt tên riêng và truyền vào `std::sort`;
+`core_api.cpp` cũng dùng comparator có tên tương tự để sắp `StationInput`. Nhờ vậy, không còn
+lambda so sánh ngắn trong các file C++ này.
+
+**Trạm được sắp theo id đỉnh** trước khi đánh số, để số trạm và mã xe `AMB-xx` **xác định**
    (cùng input luôn ra cùng output). Hệ quả: mã xe C++ đánh theo thứ tự id đỉnh, có thể khác
    thứ tự `S1, S2` của Web nếu người dùng đặt trạm bằng tay theo thứ tự khác. Web không dùng
    `vehicleId` của C++ (xem bước 11), nên không gây lỗi hiển thị.
@@ -3998,7 +4089,7 @@ Phần trả kết quả cho mỗi điểm tai nạn và mỗi trạm:
 
 ```cpp
     writer.key("accidents").beginArray();
-    for (std::size_t i = 0; i < plan.accidents.size(); ++i) {
+    for (int i = 0; i < plan.accidents.size(); ++i) {
         const AccidentOutcome& outcome = plan.accidents[i];
         const int assignedBefore = accidentInputs[i].accident.assignedCount;
         writer.beginObject();
@@ -4096,11 +4187,13 @@ int main(int argc, char** argv) {
         int accidentNode = 2;
         if (parseJson(placement, parsed, parseError)) {
             std::vector<int> stations;
-            if (const JsonValue* ids = parsed.find("stationNodeIds");
-                ids != nullptr && ids->isArray()) {
-                for (std::size_t i = 0; i < ids->size(); ++i) {
-                    if (ids->at(i) != nullptr) {
-                        stations.push_back(static_cast<int>(ids->at(i)->asNumber()));
+            const JsonValue* parsedStationNodeIds = parsed.find("stationNodeIds");
+            if (parsedStationNodeIds != nullptr && parsedStationNodeIds->isArray()) {
+                for (int i = 0; i < parsedStationNodeIds->size(); ++i) {
+                    const JsonValue* stationValue = parsedStationNodeIds->at(i);
+                    int stationNodeId = 0;
+                    if (stationValue != nullptr && readInt(*stationValue, stationNodeId)) {
+                        stations.push_back(stationNodeId);
                     }
                 }
             }
@@ -4116,8 +4209,10 @@ int main(int argc, char** argv) {
             }
         }
 
-        const std::string dispatchPayload = buildDispatchPayload(placement, accidentNode, 3);
-        const std::string dispatchResult = api.runGreedyDispatch(dispatchPayload);
+        const std::string dispatchPayload =
+            buildDispatchPayload(placement, accidentNode, 3);
+        const std::string dispatchResult =
+            api.runGreedyDispatch(dispatchPayload);
         std::printf("%s\n", dispatchResult.c_str());
         writeFile(jsonDir, "06_runGreedyDispatch.json", dispatchResult);
     }
@@ -4938,6 +5033,7 @@ export const VEHICLE_STAGE = {
   IDLE: 'IDLE',
   EN_ROUTE: 'EN_ROUTE',
   ON_SCENE: 'ON_SCENE',
+  RETURNING: 'RETURNING',
 };
 
 export const ON_SCENE_DURATION_MIN = 0.35;
@@ -4969,13 +5065,22 @@ export function syncIncidentMetrics(inc) {
 }
 ```
 
-Vòng đời một chiếc xe chỉ còn ba trạng thái:
+Vòng đời một chiếc xe có bốn trạng thái:
 
 ```text
- IDLE --(C++ phân công)--> EN_ROUTE --(tới hiện trường)--> ON_SCENE --(sơ cứu 0,35 phút)--> ON_SCENE
-                                                                     (missionComplete = true)
- Mọi xe chỉ trở về IDLE khi người dùng bấm "[đặt lại] Đặt lại".
+IDLE -> EN_ROUTE -> ON_SCENE -> RETURNING -> IDLE
+  ^         |           |           |
+  |         |           |           +-- về đúng bệnh viện/trạm gốc của xe
+  |         |           +-- tiếp nhận bệnh nhân trong 0,35 phút mô phỏng
+  |         +-- đi từ bệnh viện/trạm gốc tới hiện trường theo tuyến C++ trả về
+  +-- xe đã về tới trạm, sẵn sàng nhận nhiệm vụ tiếp theo
 ```
+
+`homeStationNodeId`, `homeStationNumber` và `homeStationCode` được lưu riêng trên từng xe. Vì
+đồ thị hiện tại là vô hướng, `reverseRoute()` đảo thứ tự đỉnh, cạnh, điểm hình học và các chặng
+đường của tuyến đi để tạo tuyến về. Xe **không** chọn bệnh viện gần nhất; nó luôn quay về đúng
+trạm/bệnh viện ban đầu của mình. Bệnh nhân chỉ được tính là đã cứu khi xe hoàn tất chặng `RETURNING`
+và về tới trạm gốc. Khi đó xe trở lại `IDLE` và số xe sẵn sàng tại trạm được cập nhật.
 
 `buildFleetFromStations` tạo đội xe từ danh sách trạm, đánh mã `AMB-01`, `AMB-02`… theo **số
 hiệu trạm** (`S1`, `S2`…). Kế hoạch C++ được áp dụng thế này:
@@ -5084,90 +5189,66 @@ Hoạt ảnh **tỉ lệ đúng với thời gian di chuyển**: tìm chặng `l
 theo **độ dài**. Vì mỗi chặng có `timeMin` theo vận tốc của loại đường, xe tự chạy nhanh trên cao
 tốc và chậm trên đường nhánh — đúng yêu cầu “tốc độ trực quan tỉ lệ thuận với $v_{tb}$”.
 
-### Một khung hình mô phỏng
+### Một khung hình mô phỏng và đường về bệnh viện gốc
+
+`tickSingleShotFrame()` nhận cả `fleet`, `accidents`, `stations` và `sim`. Hàm chỉ cập nhật hoạt
+ảnh theo thời gian; nó không tự tính đường hoặc phân công xe. Đường từ trạm tới hiện trường do
+C++/WASM lập kế hoạch. Khi xe tiếp nhận bệnh nhân, JavaScript đảo chính tuyến đó để đi về:
 
 ```javascript
-export function tickSingleShotFrame(dtSimMin, { fleet, accidents, sim }) {
-  sim.timeMin += dtSimMin;
-  const events = [];
+// Đồ thị hiện tại là vô hướng nên có thể đi về bằng cách đảo chính tuyến đã đi.
+export function reverseRoute(route) {
+  if (!route) return null;
 
-  for (const vehicle of fleet) {
-    if (vehicle.stage === VEHICLE_STAGE.EN_ROUTE && vehicle.activeRoute) {
-      vehicle.routeElapsedMin += dtSimMin;
-      const totalMin = vehicle.activeRoute.legs?.length
-        ? vehicle.activeRoute.legs[vehicle.activeRoute.legs.length - 1].cumulativeMin
-        : 0;
-      const sample = sampleRoutePosition(vehicle.activeRoute, vehicle.routeElapsedMin);
-      if (sample) {
-        vehicle.x = sample.x;
-        vehicle.y = sample.y;
-        vehicle.angle = sample.angle;
-      }
+  const reversedLegs = [];
+  let cumulativeMin = 0;
+  const legs = route.legs || [];
 
-      if (vehicle.routeElapsedMin >= totalMin) {
-        vehicle.stage = VEHICLE_STAGE.ON_SCENE;
-        vehicle.onSceneElapsedMin = 0;
-        vehicle.x = sample?.x ?? vehicle.x;
-        vehicle.y = sample?.y ?? vehicle.y;
-        events.push({
-          type: 'vehicle_arrived',
-          message: `[xe] ${vehicle.id} đã tới ${vehicle.targetAccidentLabel || 'hiện trường'}.`,
-        });
-      }
-      continue;
-    }
-
-    if (vehicle.stage === VEHICLE_STAGE.ON_SCENE && !vehicle.rescueApplied) {
-      vehicle.onSceneElapsedMin += dtSimMin;
-      if (vehicle.onSceneElapsedMin >= ON_SCENE_DURATION_MIN) {
-        vehicle.rescueApplied = true;
-        vehicle.missionComplete = true;
-        vehicle.tripsCompleted += 1;
-
-        const incident = vehicle.targetIncident;
-        if (incident) {
-          incident.rescuedCount = Math.min(incident.totalPatients, incident.rescuedCount + (vehicle.plannedRescue || 1));
-          incident.assignedCount = Math.max(0, incident.assignedCount - (vehicle.plannedRescue || 1));
-          syncIncidentMetrics(incident);
-        }
-        sim.totalRescued += vehicle.plannedRescue || 1;
-        events.push({
-          type: 'rescue_complete',
-          message: `[v] ${vehicle.id} đã sơ cứu ${vehicle.plannedRescue || 1} nạn nhân tại ${vehicle.targetAccidentLabel || 'hiện trường'}.`,
-        });
-      }
-    }
-  }
-
-  const anyEnRoute = fleet.some((vehicle) => vehicle.stage === VEHICLE_STAGE.EN_ROUTE);
-  const allResolved = accidents.every((incident) => incident.status === INCIDENT_STATUS.RESOLVED);
-  if (!sim.completed && !anyEnRoute && allResolved) {
-    sim.completed = true;
-    sim.running = false;
-    sim.rescueFinishTimeMin = sim.timeMin;
-    events.push({
-      type: 'mission_complete',
-      message: `[cờ] Hoàn tất lượt điều phối sau ${sim.timeMin.toFixed(2)} phút mô phỏng.`,
+  for (let index = legs.length - 1; index >= 0; index -= 1) {
+    const leg = legs[index];
+    const originalGeometry = leg.geometry || [leg.fromPos, leg.toPos];
+    const geometry = [...originalGeometry].reverse();
+    cumulativeMin += leg.timeMin;
+    reversedLegs.push({
+      ...leg,
+      cumulativeMin,
+      geometry,
+      fromPos: geometry[0],
+      toPos: geometry[geometry.length - 1],
     });
   }
 
-  return events;
+  return {
+    ...route,
+    nodes: [...(route.nodes || [])].reverse(),
+    edges: [...(route.edges || [])].reverse(),
+    path: [...(route.path || [])].reverse(),
+    legs: reversedLegs,
+    geometryPath: [...(route.geometryPath || [])].reverse(),
+  };
 }
 ```
 
-Ba việc mỗi khung hình: (1) xe `EN_ROUTE` tiến thêm `dtSimMin` dọc tuyến, tới nơi thì chuyển
-`ON_SCENE`; (2) xe `ON_SCENE` đếm 0,35 phút sơ cứu rồi tăng `rescuedCount`, giảm `assignedCount`
-của điểm tai nạn; (3) khi không còn xe nào đang chạy **và mọi điểm tai nạn đã `RESOLVED`** thì bật
-`sim.completed`, tắt `sim.running`, ghi `rescueFinishTimeMin`.
+Khi xe tới hiện trường, trạng thái chuyển `EN_ROUTE` → `ON_SCENE`. Sau 0,35 phút mô phỏng,
+xe nhận bệnh nhân, đặt `carryingVictim = true`, gán tuyến đã đảo vào `activeRoute` và chuyển sang
+`RETURNING`. Chỉ khi xe chạy hết tuyến về, chương trình mới:
 
-> **Hệ quả quan trọng.** Nếu thiếu xe (ví dụ 4 xe – 5 người), sẽ luôn còn 1 người `ACTIVE`, nên
-> điều kiện (3) **không bao giờ đúng**: mô phỏng giữ `sim.running = true` mãi, đồng hồ giải cứu
-> không dừng, danh sách tai nạn bị khóa. Người dùng phải bấm “↺ Đặt lại”. Đã kiểm chứng bằng Node:
-> sau 60 phút mô phỏng, `running` vẫn `true`; còn với 4 người thì hoàn tất ở ≈ 10,59 phút.
+1. Cộng số bệnh nhân vào `incident.rescuedCount` và `sim.totalRescued`.
+2. Giảm `incident.assignedCount`.
+3. Đánh dấu `missionComplete = true`, đưa xe về `IDLE` và xóa thông tin nhiệm vụ.
+4. Gọi `recomputeStationAvailability(stations, fleet)` để cộng lại xe sẵn sàng ở trạm gốc.
 
-**Checkpoint 11.** Chạy `node tests/test_random_accidents.mjs`: phải in
-`RANDOM ACCIDENT TESTS: PASS` và dòng
-`HCMUE OSM PASS: 10 original nodes, 18 original edges, 2 stations, 3 roadside incidents, 4 vehicles dispatched.`
+Một lượt mô phỏng kết thúc khi **không còn xe nào khác `IDLE`**. Điều kiện này không đòi hỏi
+mọi bệnh nhân đều đã được cứu: người còn chờ sẽ được giữ nguyên. Khi các xe đã về trạm, người
+dùng có thể bấm Xuất kích để chạy lượt kế tiếp; hệ thống không tự tạo lượt thứ hai.
+
+> **Quan trọng:** đến hiện trường không đồng nghĩa với cứu xong. Bệnh nhân chỉ được tính là đã
+> cứu sau khi xe đưa họ về đúng bệnh viện/trạm gốc. Nếu một xe chưa về, xe vẫn ở trạng thái
+> `RETURNING` và đồ thị vẫn khóa chỉnh sửa.
+
+**Checkpoint 11.** Chạy `node tests/test_vehicle_return.mjs`: phải in `VEHICLE RETURN TESTS: PASS`.
+Chạy tiếp `node tests/test_demo_accident_lock.mjs`: các xe phải về trạm gốc trước khi đồ thị được
+mở khóa sau khi lượt mô phỏng kết thúc.
 
 ## Bước 12: `state.js` — trạng thái ứng dụng
 
@@ -5354,10 +5435,9 @@ vì tạo điểm mới. **Tổng số người đang chờ trên toàn bản đ
     return this.sim.running || this.fleet.some((v) => v.stage !== VEHICLE_STAGE.IDLE);
   }
 
-  // Danh sách tai nạn là dữ liệu vào cố định của một phiên Demo.
-  // Chỉ khóa khi mô phỏng RUNNING (bao gồm cả lúc tạm dừng); khi Demo đã hoàn tất
-  // tự nhiên, sim.running = false nên người dùng được thiết lập lượt tai nạn mới
-  // dù các xe vẫn còn nằm tại hiện trường (fleet chưa IDLE).
+  // Danh sách tai nạn là dữ liệu vào cố định của một lượt mô phỏng.
+  // Chỉ khóa khi mô phỏng đang chạy (kể cả lúc tạm dừng). Khi mọi xe đã trở về
+  // trạm gốc và lượt kết thúc, sim.running = false nên có thể thiết lập lượt mới.
   isAccidentEditingLocked() {
     return this.sim.running;
   }
@@ -5376,8 +5456,9 @@ Hai mức khóa khác nhau:
 | `isGraphLocked()` | mô phỏng chạy **hoặc** còn xe không ở `IDLE` | Vẽ/xóa/kéo đỉnh, đổi trạm, Ctrl+Z, mọi công cụ trừ Tai nạn |
 | `isAccidentEditingLocked()` | `sim.running` (kể cả đang tạm dừng) | Thêm/xóa/sửa tai nạn, Random, Xóa hết |
 
-Sau khi lượt cứu hộ hoàn tất tự nhiên, `sim.running = false` nên được đặt lượt tai nạn mới, nhưng
-xe vẫn đứng ở hiện trường (`ON_SCENE`) nên đồ thị vẫn khóa cho đến khi bấm “↺ Đặt lại”. Test
+Sau khi lượt cứu hộ hoàn tất tự nhiên, tất cả xe đã về trạm và trở lại `IDLE`. Vì vậy
+`sim.running = false` và `isGraphLocked()` cũng trả `false`; người dùng có thể chỉnh đồ thị/trạm
+hoặc thiết lập lượt mới mà không cần Reset chỉ để đưa xe về nhà. Test
 `tests/test_demo_accident_lock.mjs` kiểm tra 12 tình huống T01–T12 của luật này.
 
 ### Random tai nạn và chống “race condition”
@@ -5498,7 +5579,7 @@ trong khoảng 15 %–85 % chiều dài.
       return {
         blocked: true,
         reason: 'no_idle_vehicle',
-        message: '[!] Không còn xe sẵn sàng ở trạm. Bản rút gọn không tái sử dụng xe trong cùng lượt; hãy bấm Đặt lại.',
+        message: '[!] Hiện không có xe sẵn sàng ở trạm. Hãy chờ các xe đang làm nhiệm vụ đưa bệnh nhân về bệnh viện gốc.',
         dispatchedCount: 0,
         waitingCount: waitingBefore,
       };
@@ -5552,8 +5633,9 @@ trong khoảng 15 %–85 % chiều dài.
 
 Trình tự: kiểm tra WASM sẵn sàng → có trạm → có người chờ → có xe `IDLE` → dựng đồ thị phụ →
 gửi cho C++ → **áp nguyên văn** `stationUpdates` và `assignedTotal` → gắn tuyến cho xe → bật
-`sim.running`. Khi đã hết xe `IDLE`, lượt bấm sau trả `no_idle_vehicle` với thông báo “Bản rút
-gọn không tái sử dụng xe trong cùng lượt; hãy bấm Đặt lại”.
+`sim.running`. Nếu bấm xuất kích khi mọi xe vẫn đang làm nhiệm vụ, hàm trả `no_idle_vehicle` và
+nhắc người dùng chờ xe trở về bệnh viện gốc. Khi mọi xe đã về, người dùng có thể chủ động chạy
+một lượt mới nếu vẫn còn bệnh nhân đang chờ.
 
 ### Hoàn tác (Ctrl+Z)
 
@@ -5764,9 +5846,11 @@ Quầng sáng phân vùng phục vụ (Voronoi trên đồ thị) màu theo tr�
 `index.html` gồm: thanh chỉ số `header.topbar` (|V|, |E|, số trạm, xe sẵn sàng, đang cứu, hoàn
 tất, chờ xe; huy hiệu backend `WASM · đang nạp`; nút ☾/☀ đổi giao diện sáng/tối), cột trái
 `aside#leftSidebar` (ba bước: **Bản đồ & Đường** → **Trạm cứu thương** → **Điều phối cứu hộ**, và
-ngăn “Tùy chọn nâng cao”), vùng bản đồ `main#mapViewport` chứa `<canvas id="mapCanvas">`, dải
+các nhóm thao tác chính, vùng bản đồ `main#mapViewport` chứa `<canvas id="mapCanvas">`, dải
 trạng thái `#coreStatusBanner` và thanh công cụ nổi. **Không còn cột phải** (thẻ Đội xe, Euler,
-Danh sách kề, JSON của bản cũ đã bị bỏ). Cuối trang nạp một module duy nhất:
+Danh sách kề, JSON của bản cũ đã bị bỏ). Không còn ngăn “Tùy chọn nâng cao” hay các điều khiển phụ dùng để bật/tắt lớp phân tích hoặc kịch
+bản thứ hai; nút nạp dữ liệu mẫu được đưa lên thanh công cụ nổi để thao tác chính luôn dễ thấy.
+Cuối trang nạp một module duy nhất:
 `<script type="module" src="./js/main.js?v=...">`.
 
 ### Khởi động: nạp WASM trước
@@ -6371,7 +6455,8 @@ Kết quả mong đợi (Node 22):
 | `test_randomize_accidents_race.mjs` | `RANDOMIZE ACCIDENTS RACE TESTS: PASS` | Hai kịch bản race của `randomizeAccidents` |
 | `test_sample_canvas_dark_theme.mjs` | `SAMPLE CANVAS DARK THEME TESTS: PASS` | Bảng màu nhãn Canvas ở chế độ tối |
 | `test_theme_startup.mjs` | `THEME STARTUP TESTS: PASS` | Khôi phục giao diện sáng/tối khi mở trang |
-| `test_ui_features.mjs` | `UI FEATURES TESTS: PASS` | URL dữ liệu HCMUE resolve theo module (chạy được trên Vercel) |
+| `test_ui_features.mjs` | `UI FEATURES TESTS: PASS` | URL dữ liệu HCMUE resolve theo module; không còn ngăn thiết lập nâng cao |
+| `test_vehicle_return.mjs` | `VEHICLE RETURN TESTS: PASS` | Xe đi hiện trường, nhận bệnh nhân và quay về đúng bệnh viện/trạm gốc; chỉ tính cứu sau khi về |
 
 Các test dùng `AppState` gọi **thật** vào `web/wasm/ambulance.wasm` (nhờ
 `-sENVIRONMENT=...,node`) — chứng tỏ lớp trạng thái, adapter và lõi C++ khớp nhau mà không cần
@@ -6429,10 +6514,11 @@ Mở Web, bấm nút nạp dữ liệu mẫu, chọn “Mạng lưới mô phỏ
 | D1 | Xuất kích không có tai nạn | Xóa hết điểm bị thương, bấm “▶ Xuất kích Điều phối” | Cảnh báo “Chưa có điểm bị thương mới!”, tự chuyển sang công cụ Tai nạn |
 | D2 | Giới hạn 5 người | Phím A, bấm một đỉnh 6 lần | Dừng ở 5, cảnh báo giới hạn |
 | D3 | Kịch bản 4 xe – 5 người | Mẫu Web (5 người tại A), Xuất kích | AMB-03, AMB-04 từ S2 `I1→A` 4,34 km 3,25 phút; AMB-01, AMB-02 từ S1 `C→E→I2→I1→A` 13,66 km 10,24 phút; log “Còn 1 người chưa có xe… không tạo đợt tiếp theo” |
-| D4 | Mô phỏng không tự kết thúc khi thiếu xe | Tiếp D3, chờ | 4 người được cứu, đồng hồ vẫn chạy; phải bấm “↺ Đặt lại” |
-| D5 | Đủ xe | Mẫu Web, bấm “−” ở dòng tai nạn A cho còn 4 người | 4 xe xuất phát; “Hoàn tất lượt điều phối” sau ≈ 10,6 phút mô phỏng |
+| D4 | Xe quay về bệnh viện gốc | Tiếp D3, chờ hết hành trình | 4 xe đưa bệnh nhân về đúng trạm xuất phát; chỉ khi về tới nơi mới tăng số người đã cứu; lượt kết thúc và xe trở lại sẵn sàng |
+| D5 | Đủ xe | Mẫu Web, bấm “−” ở dòng tai nạn A cho còn 4 người | 4 xe xuất phát, đón bệnh nhân, rồi quay về bệnh viện gốc; lượt hoàn tất chỉ xuất hiện sau khi xe cuối cùng về trạm |
 | D6 | Tai nạn giữa đường | Phím A, bấm giữa đoạn G–H (Đ. Võ Văn Kiệt) 2 lần | Hiện trường “Trên Đ. Võ Văn Kiệt: 2 người”; xuất kích: 2 xe từ S2 theo `I1→I2→H→ACC-1`, 6,11 phút |
-| D7 | Xuất kích lần 2 không Reset | Sau D3, bấm “▶ Xuất kích Điều phối” lần nữa | Bị chặn: “Không còn xe sẵn sàng ở trạm… hãy bấm Đặt lại” |
+| D7 | Xuất kích khi chưa có xe sẵn sàng | Sau D3, bấm Xuất kích trong lúc xe còn đang đi hoặc về | Bị chặn và nhắc chờ xe trở về bệnh viện gốc |
+| D14 | Xuất kích lượt tiếp theo | D3 đã kết thúc, còn bệnh nhân chờ; bấm Xuất kích sau khi xe về trạm | Xe đã trở về `IDLE` được phép nhận nhiệm vụ mới; hệ thống không tự điều phối lượt mới |
 | D8 | Khóa khi đang chạy | Trong lúc xe chạy, bấm phím N hoặc Ctrl+Z, hoặc công cụ A | Bị từ chối, thông báo đang chạy cứu hộ / không thể thêm tai nạn |
 | D9 | Random sai số trạm | HCMUE, đặt 2 trạm, sửa ô $k$ thành 3 | Nút Random bị khóa, dòng trạng thái “Cần đặt đúng K=3 trạm; hiện tại có 2/3.” |
 | D10 | Random hợp lệ | HCMUE, $k = 2$, bấm “Xóa” (nút có biểu tượng chổi) để bỏ hiện trường mặc định, rồi 3 điểm, 5 người | 3 hiện trường giữa đường khác nhau, tổng 5 người, xe tự xuất phát |
@@ -6474,19 +6560,18 @@ ký cũ. API mới cần thêm `int& newNodeId, std::string& errorMessage`. Tư�
 `planar_insert.cpp`, không phải `graph.cpp`.
 
 **`error: declaration of 'x' shadows a member` / `shadows a previous local`** — do `-Wshadow
--Werror`. Đổi tên biến cục bộ hoặc tham số lambda.
+-Werror`. Đổi tên biến cục bộ hoặc tham số hàm.
 
-**`comparison of integer expressions of different signedness`** — so `int` với `size_t`. Dùng
-`std::size_t` cho chỉ số hoặc `static_cast`.
+**`comparison of integer expressions of different signedness`** — thường do so sánh `int` trực
+tiếp với `vector.size()` (kiểu không dấu của thư viện). Trong source của đồ án, lưu kết quả vào
+`int count = items.size();` rồi dùng `count` trong điều kiện. Chỉ làm vậy khi số phần tử được giới
+hạn nhỏ và đã được kiểm tra.
 
 **`multiple definition of main`** — lỡ thêm `apps/ambulance_cli.cpp`, `bindings/wasm_bindings.cpp`
 hoặc file test vào `add_library`. Thư viện chỉ chứa 11 file trong `src/`.
 
 **`fatal error: emscripten/bind.h: No such file`** — đang build native mà include
 `bindings/`. File này chỉ build bằng `emcmake`.
-
-**`make: *** No rule to make target 'build-make/test_engine_api'`** — lỗi của Makefile hiện tại;
-sửa `test_engine_api` thành `test_core_api`.
 
 ## Lỗi khi chạy Web
 
@@ -6505,10 +6590,13 @@ Chạy `python3 -m http.server 8080 --directory web`.
 
 **“Dữ liệu HCMUE đang dùng schema cũ”** — file JSON có `schemaVersion < 4`.
 
-**Không thêm được điểm, không nối được đường** — đang ở bản đồ HCMUE (chỉ xem) hoặc còn xe ngoài
-hiện trường (đồ thị bị khóa). Nạp bản đồ mẫu, hoặc bấm “↺ Đặt lại”.
+**Không thêm được điểm, không nối được đường** — đang ở bản đồ HCMUE (chỉ xem) hoặc còn xe đang
+chạy về bệnh viện gốc (`RETURNING`), nên đồ thị vẫn khóa. Đợi xe về trạm; chỉ dùng “↺ Đặt lại”
+khi thật sự muốn hủy trạng thái mô phỏng hiện tại.
 
-**Đồng hồ mô phỏng chạy mãi, không thêm được tai nạn** — đang thiếu xe (bước 11, mục 7.3). Bấm “↺ Đặt lại”.
+**Lượt mô phỏng chưa kết thúc dù còn bệnh nhân chờ** — hệ thống phải đợi tất cả xe đã điều phối
+quay về đúng trạm gốc. Khi xe cuối cùng về, lượt kết thúc; bệnh nhân chưa được xe tiếp nhận vẫn ở
+trạng thái chờ và có thể được điều phối ở lượt chủ động tiếp theo.
 
 **Nhập $k = 0$ nhưng vẫn đặt 2 trạm** — `parseInt('0') || 2` cho ra 2 vì `0` là giá trị “falsy”
 trong JS. Muốn thấy lỗi “k phải nằm trong [1, n]” của C++, nhập $k$ lớn hơn số đỉnh.
@@ -6541,7 +6629,7 @@ gọi C++ qua `queryShortestPath`) nhưng không có nút hay phím tắt. Muố
 # Rà soát: những chỗ code, tài liệu cũ và đề bài chưa khớp
 
 Mục này liệt kê thẳng những chỗ chưa khớp để bạn **chủ động nói trước** khi bảo vệ. Mọi mục đều
-đã được kiểm chứng trên mã nguồn ở commit `37a739e`.
+đã được đối chiếu với bản dự án nền commit `f3749a7` và các chỉnh sửa C++ dễ học trong ZIP ngày 12/12/2026.
 
 ## Khác biệt giữa code và đề gốc
 
@@ -6550,7 +6638,7 @@ Mục này liệt kê thẳng những chỗ chưa khớp để bạn **chủ đ�
 | Vận tốc | 47,5 / 67,5 / 90 km/h, dải [40,55], [60,75], [80,100] | 30 / 50 / 80 km/h, dải [20,40], [40,65], [70,100] | Quyết định của nhóm cho sát đô thị Việt Nam; đổi được trong `speedRange()` và `ROAD_TYPES` |
 | Số điểm tai nạn | 1 hoặc tối đa 2 | C++ tối đa 10 điểm, mỗi điểm 1–5 người; Web tối đa 5 người trên toàn bản đồ | Mở rộng đề, vẫn bao trường hợp 1–2 điểm |
 | Đặt trạm | K-Center (tâm đồ thị) | K-Center Exact vét cạn | Đúng đề, kết quả luôn tối ưu |
-| Thiếu xe | “báo cờ cảnh báo” | Cờ `shortage` + log; không có đợt 2 | Đúng đề; đợt 2 là phần mở rộng đã bỏ |
+| Thiếu xe | “báo cờ cảnh báo” | Cờ `shortage` + log; không tự động có đợt 2; xe đã điều vẫn quay về trạm gốc | Đúng phạm vi bản Lite; người dùng chủ động chạy lượt kế tiếp nếu còn bệnh nhân |
 | Tai nạn giữa đường | Không yêu cầu | Có (đỉnh ảo) | Phần mở rộng |
 
 ## Khác biệt giữa lõi C++ và bản JS
@@ -6566,31 +6654,29 @@ Mục này liệt kê thẳng những chỗ chưa khớp để bạn **chủ đ�
 | Euler khi có đỉnh cô lập | Coi là không liên thông | Bỏ qua đỉnh cô lập |
 | Mã xe `AMB-xx` | Đánh theo id đỉnh trạm tăng dần | Đánh theo số hiệu trạm `S1, S2…` (giao diện dùng mã JS) |
 
-Comment đầu `web/js/core/geometry.js` và `planar_insert.js` ghi “Đồng nhất 1-1 với src/...cpp” —
-câu này **không chính xác** với `planar_insert.js` (bảng trên); nên sửa thành “chuyển ngữ từ
-src/...cpp, có khác biệt”.
+Comment đầu `web/js/core/planar_insert.js` đã được sửa để nói rõ đây là phần chuyển ngữ logic
+sang JavaScript, không khẳng định hai bản triển khai giống nhau 1–1. Những khác biệt thuật toán
+và sai số vẫn được liệt kê trong bảng trên.
 
 ## Tài liệu và file build nói sai so với code
 
 | File | Nội dung sai | Sự thật |
 |---|---|---|
-| `README.md` | Trỏ tới `docs/ARCHITECTURE.md`, `ALGORITHMS.md`, `API.md`, `WASM_INTEGRATION.md`, `ACCEPTANCE_REPORT.md`, `CHANGELOG_REFACTOR.md`, `HCMUE_500M_SAMPLE.md`, `RANDOM_ACCIDENT_DEMO.md` | Không file nào tồn tại; `docs/` chỉ có `audit/` và `huong_dan/` |
-| `README.md` | Hướng dẫn chạy `tools/prepare_hcmue_sample.py`, `tools/check_hcmue_sample.py`, `tools/requirements-hcmue.txt` | Thư mục `tools/` không có trong dự án |
-| `Makefile` | `TESTS := ... test_engine_api` | File test đã đổi thành `test_core_api`; `make test` lỗi |
+| `README.md` | Bản cũ từng dẫn tới các tài liệu và script không được đóng gói | Đã rút gọn; hiện chỉ liên kết tới hướng dẫn v2.2 và phụ lục thực sự có trong dự án |
+| `Makefile` | Tên test API trước đây trỏ tới `test_engine_api` | Đã sửa thành `test_core_api`; `make test` đã được chạy xác nhận |
 | `docs/huong_dan/README.md` (bản cũ) | Trỏ tới `docs/CPP_BOOL_ERROR_HANDLING.md` | File không tồn tại (nội dung đó nay nằm ở mục 4.3 của tài liệu này) |
 | `HUONG_DAN_SU_DUNG.md` | “Điều phối Đa đợt”, “đồng bộ 1–1”, “Command Center Dark UI” | Bản Lite một lượt; Web gọi WASM; giao diện sáng/tối |
 | `HUONG_DAN_SU_DUNG.md` | Số xe mỗi trạm `1..5` | Tối đa 2 (`max="2"`, `MAX_VEHICLES = 2`) |
 | `HUONG_DAN_SU_DUNG.md` | Phím `P` — Đường đi A→B | Không có nút, không có phím tắt |
-| `HUONG_DAN_SU_DUNG.md` | Trạng thái `RETURNING_TO_BASE`, chiến lược Home/Nearest, KPI “Chờ xe đợt sau” | Chỉ còn `IDLE`, `EN_ROUTE`, `ON_SCENE` |
-| `index.html` | Huy hiệu mặc định “QUẬN 5 CŨ · OPENSTREETMAP” | Bị `main.js` ghi đè thành “HCMUE · …” khi nạp HCMUE — vô hại nhưng nên sửa |
+| `HUONG_DAN_SU_DUNG.md` | Một số trạng thái/thiết lập thuộc bản cũ | Source hiện tại dùng `IDLE`, `EN_ROUTE`, `ON_SCENE`, `RETURNING`; xe quay về bệnh viện gốc và UI không còn ngăn thiết lập nâng cao |
+| `index.html` | Một số nội dung mẫu cũ có thể còn được thay thế lúc khởi tạo | Kiểm tra trạng thái sau khi trang nạp xong; dữ liệu HCMUE và dữ liệu mô phỏng được hiển thị theo chế độ đã chọn |
 
 ## Những điểm kỹ thuật cần biết
 
-- Khi thiếu xe, mô phỏng **không bao giờ tự kết thúc** (`sim.running` giữ `true`), danh sách tai
-  nạn bị khóa đến khi bấm “↺ Đặt lại” (bước 11, mục 7.3). Có thể sửa bằng cách thêm điều kiện “không còn xe
-  `EN_ROUTE` và không còn xe `IDLE` nào có thể điều” vào `tickSingleShotFrame`.
-- Sau khi hoàn tất, xe vẫn đứng `ON_SCENE`, nên `isGraphLocked()` vẫn khóa chỉnh sửa đồ thị đến
-  khi Reset.
+- Khi thiếu xe, mô phỏng kết thúc lượt hiện tại sau khi toàn bộ xe đã hoàn tất hành trình về trạm.
+  Bệnh nhân chưa được tiếp nhận vẫn ở trạng thái chờ; người dùng có thể chạy lượt điều phối tiếp theo.
+- `isGraphLocked()` chỉ mở khóa khi mô phỏng đã dừng và mọi xe đều ở `IDLE`; do đó xe đang `RETURNING`
+  vẫn khóa thao tác chỉnh sửa đồ thị/trạm.
 - `web/style.css` không được `index.html` nạp; `exportStateJSON()` và `getAnalysis()` không có
   nút nào gọi — mã chết, nên ghi chú hoặc xóa.
 - `insertRoadPlanar`, `analyzeGraph`, `floydWarshall`, `commitDispatch` của C++ có test nhưng
@@ -6598,14 +6684,20 @@ src/...cpp, có khác biệt”.
 - Dữ liệu HCMUE dùng 600 đơn vị = 1 km, bản đồ tự vẽ dùng 60 px = 1 km. Không gây sai vì đồ thị
   HCMUE chỉ xem và adapter luôn gửi `lengthKm`/`timeMin` có sẵn.
 
-## Gợi ý sửa nhanh trước khi nộp (nếu còn thời gian)
+## Kiểm tra cuối trước khi nộp
 
-1. Sửa `Makefile`: `test_engine_api` → `test_core_api` (1 dòng).
-2. Thêm nút công cụ Đường đi A→B và phím `P` (2 dòng) — lấy lại một tính năng minh họa Dijkstra
-   rất đắt giá khi bảo vệ, và lần này nó gọi thẳng C++.
-3. Xóa các liên kết chết trong `README.md`, cập nhật `HUONG_DAN_SU_DUNG.md` theo bản Lite.
-4. Cho mô phỏng tự kết thúc khi thiếu xe (điểm kỹ thuật đầu tiên ở trên).
-5. Đổi comment “Đồng nhất 1-1” trong `web/js/core/planar_insert.js`.
+1. Chạy `cmake -S . -B build`, `cmake --build build -j` và
+   `ctest --test-dir build --output-on-failure` để xác nhận 5 bộ test C++.
+2. Có thể dùng `make test` như một cách build/test native thay thế; Makefile hiện trỏ đúng tới
+   `test_core_api`.
+3. Chạy toàn bộ `tests/*.mjs` bằng Node.js; bản hiện tại có 8 bài test, trong đó
+   `test_vehicle_return.mjs` kiểm tra xe quay về bệnh viện gốc.
+4. Trên Web, kiểm tra các tình huống D3–D7 và D14: xe chỉ được tính đã cứu bệnh nhân sau khi về
+   trạm; xe đang `RETURNING` vẫn khóa chỉnh sửa; khi xe về hết, có thể xuất kích lượt tiếp theo.
+5. Kiểm tra giao diện không còn ngăn “Tùy chọn nâng cao”; nút nạp dữ liệu mẫu vẫn có trên thanh
+   công cụ nổi.
+6. Nếu cần build WASM từ source C++ mới, cài Emscripten rồi chạy lệnh ở mục build WASM. ZIP này
+   giữ artifact WASM có sẵn từ bản nền vì môi trường đóng gói không có Emscripten để build lại.
 
 # Câu hỏi vấn đáp và gợi ý trả lời
 
@@ -6707,11 +6799,12 @@ có thể.
 cực tiểu (successive shortest path với Bellman–Ford vì đồ thị dư có cạnh âm).
 
 **29. Thiếu xe thì sao?** Điều tối đa số xe có, bật cờ `shortage`, ghi “Còn N người chưa có xe”.
-Bản Lite không tự điều đợt 2; phải Reset.
+Bản Lite không tự động tạo đợt 2. Xe phải trở về đúng trạm gốc trước; sau khi lượt trước kết thúc,
+người dùng có thể chủ động bấm Xuất kích để sử dụng các xe đã sẵn sàng cho những bệnh nhân còn chờ.
 
 **30. Vì sao Dijkstra chạy từ điểm tai nạn chứ không từ trạm?** Thường có ít điểm tai nạn hơn trạm.
 Đồ thị vô hướng nên khoảng cách hai chiều bằng nhau; một cây từ tai nạn cho khoảng cách tới mọi
-trạm. Đường đi được đảo lại bằng `reversePath`.
+trạm. C++ trả tuyến từ trạm tới hiện trường; Web dùng `reverseRoute()` để đảo tuyến đó cho hành trình về bệnh viện gốc.
 
 **31. Tai nạn nằm giữa đường thì Dijkstra tìm thế nào?** JS dựng đồ thị phụ, chia cạnh tại vị trí tai
 nạn thành hai cạnh quanh một đỉnh ảo `ACC-k`, rồi gửi đồ thị phụ cho C++. Đồ thị gốc không đổi.
@@ -6743,7 +6836,8 @@ gọi lại `parseValue` cho phần tử bên trong; giới hạn độ sâu 128
 số không hữu hạn.
 
 **39. Vì sao cảnh báo là lỗi (`-Werror`)?** Ép code sạch từ đầu; `-Wshadow` bắt biến trùng tên,
-`-Wsign-compare` bắt so `int` với `size_t`.
+`-Wsign-compare` bắt so `int` với kiểu không dấu trả về từ `vector.size()`. Lưu `size()` vào biến `int`
+trước rồi kiểm tra chỉ số trong phạm vi dữ liệu nhỏ của đồ án.
 
 **40. Bộ test tự viết hoạt động thế nào?** Macro `TEST_CASE` tạo biến `static Registrar` đăng ký hàm
 test trước `main`; `TEST_MAIN` chạy lần lượt, đếm `CHECK` và in PASS/FAIL. Không còn `CHECK_THROWS`.
@@ -6796,10 +6890,11 @@ phẳng; số này không phải số miền nhìn thấy.
 - [ ] `cmake --build build` không có warning (cảnh báo đã là lỗi).
 - [ ] `ctest --test-dir build` báo `100% tests passed, 0 tests failed out of 5`.
 - [ ] Bản build AddressSanitizer + UBSan chạy test sạch.
-- [ ] Cả 7 file `node tests/*.mjs` PASS.
-- [ ] Đã build lại WASM sau lần sửa C++ cuối cùng, và đã commit **cả** `ambulance.js` lẫn
-      `ambulance.wasm`.
-- [ ] Đã sửa `Makefile` (`test_engine_api` → `test_core_api`).
+- [ ] Cả 8 file `node tests/*.mjs` PASS.
+- [ ] Khi có môi trường Emscripten, build lại WASM từ source C++ cuối cùng và cập nhật **cả**
+      `ambulance.js` lẫn `ambulance.wasm`. ZIP v2.2 giữ artifact WASM từ bản nền vì môi trường
+      đóng gói không cài Emscripten; native C++ đã được build/test riêng.
+- [x] Makefile trỏ tới `test_core_api`; `make test` chạy đủ 5 bộ test C++.
 - [ ] Mỗi hàm thuật toán có comment ý tưởng + độ phức tạp.
 
 ## Dữ liệu và tài liệu
@@ -6814,10 +6909,11 @@ phẳng; số này không phải số miền nhìn thấy.
 - [ ] Thêm/xóa đỉnh, nối đường ba loại, tự tách chữ X, ngã ba 10 px, gộp 12 px.
 - [ ] Từ chối đường chồng lấn thẳng hàng; Ctrl+Z hoạt động.
 - [ ] Đặt trạm K-Center Exact, 1–2 xe mỗi trạm, có vùng phục vụ; lỗi $k$/không liên thông hiện đúng.
-- [ ] Kịch bản 4 xe – 5 người: điều 4 xe, báo còn 1 người.
+- [ ] Kịch bản 4 xe – 5 người: điều 4 xe, báo còn 1 người chờ; cả 4 xe quay về đúng trạm gốc.
+- [ ] Số bệnh nhân đã cứu chỉ tăng sau khi xe về tới bệnh viện/trạm gốc; xe trở lại `IDLE` và trạm cộng lại số xe sẵn sàng.
 - [ ] Đặt tai nạn giữa đường và điều phối được.
 - [ ] Random tai nạn trên HCMUE chạy được sau khi đặt đúng $k$ trạm.
-- [ ] (Nên có) Nút công cụ Đường đi A→B và phím `P`.
+- [ ] Giao diện không còn ngăn “Tùy chọn nâng cao”; nạp dữ liệu mẫu từ thanh công cụ nổi.
 
 ## Kịch bản demo 5 phút
 
