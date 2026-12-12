@@ -5,10 +5,6 @@
 
 #include "ambulance/geometry.hpp"
 #include "ambulance/graph.hpp"
-
-using namespace std;
-
-
 struct PlanarInsertOptions {
     double mergeRadius = MERGE_RADIUS;
     double tJunctionRadius = TJUNC_RADIUS;
@@ -28,7 +24,7 @@ struct AddNodeSnapResult {
     bool created = false;
     bool snappedToEdge = false;
     int splitEdgeId = -1;
-    vector<int> createdEdges;
+    std::vector<int> createdEdges;
 };
 
 EdgeSnapResult findEdgeSnap(const Graph& graph, Point point, double maxRadius = TJUNC_RADIUS,

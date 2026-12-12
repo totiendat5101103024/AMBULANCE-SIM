@@ -1,7 +1,7 @@
 ---
 title: "Hướng dẫn tự học và đọc hiểu dự án AMBULANCE-SIM LITE"
-subtitle: "Đồ án Lý thuyết đồ thị và ứng dụng — C++17, WebAssembly và JavaScript"
-date: "Bản đầy đủ v2.9 — 12/12/2026"
+subtitle: "Đồ án Lý thuyết đồ thị và ứng dụng — Beginner C++17, WebAssembly và JavaScript"
+date: "Bản cập nhật phong cách Beginner C++ trên nền source v2.9 — 12/12/2026"
 toc-title: "Mục lục"
 header-includes:
   - \usepackage{fvextra}
@@ -16,11 +16,11 @@ header-includes:
 
 Tài liệu được viết để bạn có thể **tự đọc, tự gõ lại, tự build và tự giải thích dự án** mà không phải dựa vào người đã viết source ban đầu. Mức C++ giả định là đã học cú pháp cơ bản, hàm, `struct`, `class`, `vector`, `stack`, `queue`, `map`, `set` ở mức nhập môn. Không giả định bạn đã thành thạo template, iterator, con trỏ hay WebAssembly.
 
-Cách tiếp cận là đi từ bài thực hành DFS của học phần: chia thuật toán thành các bước, đặt tên biến rõ, dùng `int` cho ID/chỉ số của bài toán, viết `for`/`while`/`if` trực tiếp, giải thích ngay tại chỗ. Tuy nhiên, không ép mọi phần phải giống hệt một bài thực hành nhỏ. Ví dụ, Dijkstra vẫn cần `priority_queue`; đồ thị thực tế vẫn cần `map` và `set`; JSON vẫn cần parser.
+Cách tiếp cận là đi từ bài thực hành DFS của học phần: chia thuật toán thành các bước, đặt tên biến rõ bằng tiếng Việt không dấu, dùng `int` cho ID/chỉ số của bài toán, viết `for`/`while`/`if` trực tiếp và giải thích ngay tại chỗ. Dijkstra trong bản này dùng hai vòng `for` để tìm đỉnh chưa xét có thời gian nhỏ nhất, phù hợp với đồ thị HCMUE nhỏ. Đồ thị thực tế vẫn cần `map` và `set`; JSON vẫn cần parser.
 
 ## 2. Bản dự án đang được mô tả
 
-Đây là hướng dẫn đầy đủ cho **AMBULANCE-SIM LITE · WASM v2.9 — HCMUE DFS Style**. Tài liệu được đối chiếu với source trong ZIP v2.9, không phải bản cũ có `Engine`, K-Median, Min-Cost Max-Flow, Floyd–Warshall hay bảng thống kê Euler.
+Đây là hướng dẫn cho **AMBULANCE-SIM LITE · WASM v2.9 — HCMUE Beginner C++ Style**. Phạm vi chức năng vẫn là source v2.9; thay đổi trong bản hướng dẫn này tập trung vào cách viết mã C++ dễ đọc hơn: tên biến cục bộ tiếng Việt không dấu, Dijkstra dùng vòng lặp tìm đỉnh nhỏ nhất và header không đưa `using namespace std;` sang các file khác. Tài liệu không mô tả các chức năng cũ như `Engine`, K-Median, Min-Cost Max-Flow, Floyd–Warshall hay bảng thống kê Euler.
 
 Các đặc điểm phải nhớ:
 
@@ -80,7 +80,7 @@ Source native C++ của v2.9 đã được build và kiểm thử. Có 5 bộ te
 
 ## 5. Cách sử dụng tài liệu
 
-Không nên đọc hết 91 trang rồi mới mở VS Code. Hãy dùng vòng lặp:
+Không nên đọc toàn bộ tài liệu rồi mới mở VS Code. Hãy dùng vòng lặp:
 
 1. Đọc khái niệm và ví dụ của một file.
 2. Mở source gốc bên cửa sổ VS Code tham khảo.
@@ -89,7 +89,7 @@ Không nên đọc hết 91 trang rồi mới mở VS Code. Hãy dùng vòng l�
 5. Chạy đúng test/checkpoint ở cuối chương.
 6. Khi sai, so sánh với source và đọc phần lỗi thường gặp.
 
-Các đoạn code trong tài liệu được chọn để giải thích ý tưởng. Khi có khác biệt nhỏ giữa đoạn trích và source, source v2.9 là chuẩn cuối cùng. Các file C++ không dùng `namespace amb`; các kiểu và hàm đồ án nằm ở phạm vi toàn cục. Thư viện chuẩn được dùng trực tiếp thông qua `using namespace std;`. Khi chép code, hãy kiểm tra `#include` và chữ ký hàm.
+Các đoạn code trong tài liệu được đối chiếu với source đi kèm. Các file `.cpp` dùng `using namespace std;`, vì vậy trong đó có thể viết trực tiếp `vector`, `string`, `map`. Các file `.hpp` không dùng `using namespace std;`; kiểu thư viện chuẩn được ghi rõ như `std::vector`, `std::string`, `std::map` để tránh làm ảnh hưởng file khác khi `#include`. Các kiểu, hàm đồ án và thuộc tính dữ liệu như `Graph`, `Edge`, `dijkstra()`, `dist`, `timeH` vẫn giữ tên tiếng Anh. Tên biến cục bộ và tham số trong các module thuật toán chính dùng tiếng Việt không dấu. Khi chép code, hãy kiểm tra `#include` và chữ ký hàm.
 
 ## 6. Những gì đã thay đổi qua các bản
 
@@ -103,7 +103,8 @@ Các đoạn code trong tài liệu được chọn để giải thích ý tư�
 | Dispatch | Ví dụ có thể tạo người chờ sang lượt khác | UI giới hạn tổng người theo tổng đội xe của lượt demo |
 | Xe cứu thương | Có phiên bản chưa mô phỏng hành trình về | Xe quay về đúng bệnh viện gốc, về tới nơi mới tăng số người đã cứu |
 | UI | Có toast/banner và tùy chọn nâng cao ở bản cũ | Không có popup toast/banner nổi và không có nhóm thiết lập nâng cao |
-| Code style | Mã có nhiều lớp kiểm tra và thông báo | Viết trực tiếp, theo từng bước như bài DFS, giữ kiểm tra ở ranh giới cần thiết |
+| Code style | Tên biến tiếng Anh; header dùng `using namespace std;` | Biến cục bộ thuật toán dùng tiếng Việt không dấu; `.cpp` dùng `using namespace std;`; `.hpp` ghi rõ `std::` |
+| Dijkstra | Hàng đợi ưu tiên và `1e15` được lặp lại ở nhiều nơi | Hai vòng `for` chọn đỉnh; dùng hằng chung `INFINITE_TIME` |
 
 ## 7. Lộ trình tự học
 
@@ -127,7 +128,7 @@ Các đoạn code trong tài liệu được chọn để giải thích ý tư�
 
 ## 8. Kiến thức cần chuẩn bị
 
-**C++:** biến, kiểu số nguyên/số thực, hàm, tham số, `struct`, `class`, `enum class`, `const`, tham chiếu `&`, con trỏ cơ bản, `vector`, `map`, `set`, `priority_queue`, `sort`, `template` ở mức đọc hiểu.
+**C++:** biến, kiểu số nguyên/số thực, hàm, tham số, `struct`, `class`, `enum class`, `const`, tham chiếu `&`, con trỏ cơ bản, `vector`, `map`, `set`, `sort`, `template` ở mức đọc hiểu. Không cần học `priority_queue` để hiểu Dijkstra của phiên bản này.
 
 **JavaScript:** biến `const`/`let`, function, object/array, `Map`, `Set`, class, `import`/`export`, Promise, `async`/`await`, DOM event, Canvas cơ bản.
 
@@ -295,10 +296,7 @@ Khi tai nạn nằm giữa cạnh, JS tạo một đồ thị dispatch tạm th�
 ## 1. Cấu trúc source
 
 ```text
-Đồ_án_cuối_kì_FINAL/
-|-- CMakeLists.txt
-|-- Makefile
-|-- README.md
+AMBULANCE_SIM_LITE/
 |-- apps/
 |   `-- ambulance_cli.cpp
 |-- bindings/
@@ -331,50 +329,83 @@ Khi tai nạn nằm giữa cạnh, JS tạo một đồ thị dispatch tạm th�
 |   |-- station_placement.cpp
 |   `-- stations.cpp
 |-- tests/
+|   |-- graph_test_helpers.hpp
+|   |-- test_framework.hpp
 |   |-- test_core_api.cpp
 |   |-- test_phase1_graph.cpp
 |   |-- test_phase2_intersection.cpp
 |   |-- test_phase3_paths_stations.cpp
 |   |-- test_phase4_dispatch.cpp
-|   `-- *.mjs
-`-- web/
-    |-- data/
-    |-- js/
-    |-- css/
-    |-- wasm/
-    `-- index.html
+|   |-- test_demo_accident_lock.mjs
+|   |-- test_hcmue_dataset.mjs
+|   |-- test_random_accidents.mjs
+|   |-- test_randomize_accidents_race.mjs
+|   |-- test_sample_canvas_dark_theme.mjs
+|   |-- test_theme_startup.mjs
+|   |-- test_ui_features.mjs
+|   `-- test_vehicle_return.mjs
+|-- web/
+|   |-- css/ (dark-theme.css, light-map-theme.css, styles.css)
+|   |-- data/ (hcmue_schematic_connected_network.json)
+|   |-- js/
+|   |   |-- adapters/ (ambulance_wasm.js)
+|   |   |-- canvas/ (bg_image.js, camera.js, renderer.js)
+|   |   |-- core/ (dispatch.js, geometry.js, planar_faces.js, planar_insert.js)
+|   |   |-- ui/ (panels.js, toolbar.js)
+|   |   |-- main.js
+|   |   `-- state.js
+|   |-- wasm/ (ambulance.js, ambulance.wasm)
+|   `-- index.html
+|-- CMakeLists.txt
+|-- Makefile
+|-- README.md
+|-- serve_web.ps1
+`-- .gitignore
 ```
+
+Vai trò cần nhớ:
+
+- `include/ambulance/`: khai báo `struct`, `class`, hằng số và chữ ký hàm; không đặt `using namespace std;` trong các header này.
+- `src/`: phần cài đặt C++; đây là nơi đọc thuật toán `Graph`, Dijkstra, K-Center và Greedy Dispatch.
+- `tests/`: kiểm tra từng giai đoạn của lõi C++ và các hành vi Web/adapter bằng Node.js.
+- `apps/` và `bindings/`: hai cách gọi `CoreApi`, lần lượt qua terminal và WebAssembly.
+- `web/`: giao diện, dữ liệu bản đồ, adapter WASM và hoạt ảnh xe.
+- `docs/`: hai bản hướng dẫn Markdown và PDF được cập nhật đồng bộ.
 
 ## 2. Tại sao chia `.hpp` và `.cpp`?
 
 Header `.hpp` công bố kiểu dữ liệu và chữ ký hàm để file khác biết có thể sử dụng gì. Source `.cpp` chứa cách thực hiện các hàm đó.
 
-Ví dụ trong `road_type.hpp`:
+Ví dụ trong `road_type.hpp`, một khai báo hàm có thể viết:
 
 ```cpp
-double defaultSpeedKmh(RoadType type);
+bool roadTypeFromString(const std::string& name, RoadType& out);
 ```
 
-Đây là khai báo: hàm có tên `defaultSpeedKmh`, nhận `RoadType`, trả `double`.
+`std::string` được viết đầy đủ vì header không dùng `using namespace std;`. Tương tự, trong `graph.hpp` bạn sẽ gặp `std::vector`, `std::map`, `std::set` và `std::pair`.
 
-Trong `road_type.cpp` mới có phần thân:
-
-```cpp
-double defaultSpeedKmh(RoadType type) {
-    switch (type) {
-        case RoadType::Local: return 30.0;
-        case RoadType::Main: return 50.0;
-        case RoadType::Highway: return 80.0;
-    }
-    return 0.0;
-}
-```
-
-Khi `graph.cpp` cần dùng hàm, nó include header:
+Trong `road_type.cpp`, dự án dùng:
 
 ```cpp
 #include "ambulance/road_type.hpp"
+
+using namespace std;
+
+bool roadTypeFromString(const string& name, RoadType& out) {
+    // Phan xu ly cua ham.
+}
 ```
+
+Ở file `.cpp`, `using namespace std;` cho phép viết `string` thay vì `std::string`. Quy tắc của dự án là:
+
+| Loại file | Cách viết |
+|---|---|
+| `.hpp` | Không có `using namespace std;`; ghi `std::vector`, `std::string`, `std::map`... |
+| `.cpp` | Dùng `using namespace std;` sau các dòng `#include` |
+| Tên lớp/hàm/thuộc tính | Giữ tiếng Anh để ổn định giao diện giữa các module |
+| Tên biến cục bộ/tham số trong thuật toán chính | Dùng tiếng Việt không dấu, ví dụ `dinhHienTai`, `thoiGianMoi` |
+
+Không đặt `using namespace std;` trong header vì mọi file include header đó đều có thể bị ảnh hưởng bởi toàn bộ tên trong `std`. Khi include header trong `.cpp`, file `.cpp` vẫn có thể dùng directive riêng của nó.
 
 `#pragma once` trong header giúp tránh nội dung cùng header bị include lặp trong một translation unit.
 
@@ -466,7 +497,7 @@ Nếu màn hình trắng:
 
 Dự án dùng C++17. CMake bật các cảnh báo nghiêm ngặt như `-Wall`, `-Wextra`, `-Wpedantic`, `-Wshadow` và `-Werror`. `-Werror` biến warning thành lỗi build. Điều này giúp phát hiện sớm biến chưa dùng, chuyển kiểu thiếu rõ ràng hoặc khai báo có vấn đề.
 
-Theo phong cách học tập bạn đã chọn, các file C++ dùng `using namespace std;` để viết trực tiếp `vector`, `string`, `map`, `priority_queue` mà không thêm `std::`. Dự án cũng bỏ `namespace amb`; các kiểu `Graph`, `Edge`, `CoreApi` và các hàm thuật toán nằm ở phạm vi toàn cục. Đây là lựa chọn riêng cho đồ án học tập để code gần với bài thực hành của bạn.
+Các file `.cpp` dùng `using namespace std;` để viết trực tiếp `vector`, `string`, `map` mà không thêm `std::`. Ngược lại, mọi file `.hpp` trong `include/ambulance/` và header test đều không dùng directive này, nên phải ghi rõ `std::vector`, `std::string`, `std::map`... Dự án cũng không dùng `namespace amb`; các kiểu `Graph`, `Edge`, `CoreApi` và hàm thuật toán nằm ở phạm vi toàn cục. Đây là quy ước riêng của đồ án để giữ `.cpp` ngắn mà không làm ô nhiễm namespace của các file include header.
 
 ## 8. Build WebAssembly
 
@@ -505,17 +536,17 @@ Không nên sửa nhiều module một lúc rồi mới chạy test, vì khi l�
 
 ## 1. Mục tiêu phong cách
 
-Người viết lại dự án là sinh viên đã học C++ cơ bản và các cấu trúc dữ liệu phổ biến, đồng thời muốn có thể tự giải thích thuật toán với giảng viên. Vì vậy source hướng đến kiểu trình bày giống bài thực hành DFS:
+Source được điều chỉnh để sinh viên mới học C++ có thể đọc từng bước và giải thích được thuật toán. Phong cách dựa trên bài thực hành DFS:
 
 1. Nêu mục đích hàm bằng comment ngắn.
-2. Chia xử lý thành các bước.
+2. Chia xử lý thành các bước theo đúng trình tự thuật toán.
 3. Dùng `int` cho ID, chỉ số và biến đếm của bài toán.
-4. Dùng vòng lặp và điều kiện trực tiếp.
-5. Mỗi hàm thực hiện một việc chính.
-6. Tránh lớp trừu tượng không cần thiết.
-7. Không mang chuỗi `errorMessage` qua từng tầng thuật toán.
+4. Dùng vòng lặp `for`, `while` và điều kiện `if` trực tiếp.
+5. Ghi kiểu dữ liệu tường minh ở những vị trí quan trọng của thuật toán.
+6. Tránh thêm lớp hoặc bí danh kiểu dữ liệu nếu không giúp người đọc hiểu hơn.
+7. Giữ kiểm tra dữ liệu ở đúng tầng; không truyền chuỗi lỗi qua mọi hàm con.
 
-Ví dụ phong cách DFS trong tài liệu học phần:
+Ví dụ DFS trong tài liệu học phần:
 
 ```cpp
 void DFS_DeQuy(int u) {
@@ -530,117 +561,132 @@ void DFS_DeQuy(int u) {
 }
 ```
 
-Dự án dùng cùng cách chia bước, nhưng cấu trúc đồ thị thực tế phức tạp hơn ma trận `a[100][100]`: node có ID riêng, cạnh có trọng số thời gian và hình học, đồng thời có thể thêm/xóa khi người dùng chỉnh sửa bản đồ mẫu.
+Dự án áp dụng cùng cách chia bước, nhưng không thay Graph bằng ma trận `a[100][100]`: node có ID riêng, cạnh có thời gian và hình học, người dùng có thể thêm/xóa node khi chỉnh sửa bản đồ mẫu.
 
-## 2. Các kiểu dữ liệu cần quen
+## 2. Quy tắc đặt tên
+
+Tên biến cục bộ và tham số trong các module thuật toán chính dùng **tiếng Việt không dấu theo kiểu camelCase**. Cách này giúp người học hiểu vai trò của biến ngay khi đọc.
+
+| Tên trong source | Ý nghĩa |
+|---|---|
+| `dinhNguon` | Đỉnh bắt đầu chạy Dijkstra |
+| `dinhDich` | Đỉnh cần tìm đường tới |
+| `dinhHienTai` | Đỉnh đang được xử lý |
+| `dinhKeTiep` | Đỉnh ở đầu còn lại của cạnh |
+| `danhSachMaDinh` | Danh sách ID của các đỉnh |
+| `soLuongDinh` | Số đỉnh trong đồ thị |
+| `daXet` | Đánh dấu đỉnh đã được chọn/xử lý |
+| `thoiGianMoi` | Thời gian mới tính được qua một cạnh |
+| `maTranThoiGian` | Ma trận khoảng cách/thời gian |
+| `cacViTriTramDangChon` | Các vị trí trạm đang xét trong K-Center |
+| `phuongAnTotNhat` | Tổ hợp trạm tốt nhất đang có |
+| `soXeConLai` | Số xe mỗi trạm còn có thể điều |
+| `soXeCan` | Số xe cần phân cho từng tai nạn |
+
+Các tên sau **giữ tiếng Anh** vì chúng là giao diện dữ liệu được dùng xuyên nhiều file:
+
+- Tên `class` và `struct`: `Graph`, `Node`, `Edge`, `PathResult`, `DispatchPlan`.
+- Tên hàm: `dijkstra()`, `findShortestPath()`, `calculateStationPlacement()`, `planDispatch()`.
+- Tên thuộc tính/trường dữ liệu: `nodeId`, `timeH`, `parentNode`, `stationNodeIds`.
+- Khóa JSON và tên hàm được gọi từ JavaScript/WASM.
+
+Không dùng dấu tiếng Việt trong identifier. Viết `dinhHienTai`, không viết `đỉnhHiệnTại`; như vậy dễ gõ, tìm kiếm và tránh lỗi mã hóa.
+
+## 3. Các kiểu dữ liệu cần quen
 
 | Cú pháp | Cách hiểu | Ví dụ trong đồ án |
 |---|---|---|
 | `int` | Số nguyên | ID node, ID edge, số xe |
-| `double` | Số thực | km, km/h, phút |
+| `double` | Số thực | km, km/h, giờ, phút |
 | `bool` | Đúng/sai | Hàm thêm cạnh thành công? |
 | `string` | Chuỗi văn bản | Nhãn node, mã xe |
 | `struct` | Gom các trường liên quan | `Node`, `Edge`, `PathResult` |
 | `class` | Kiểu dữ liệu có dữ liệu và hàm quản lý | `Graph`, `StationRegistry`, `CoreApi` |
 | `enum class` | Tập giá trị cố định, có tên | `RoadType`, `IncidentStatus` |
 
-## 3. `vector`, `map`, `set` và `priority_queue`
+## 4. `vector`, `map` và `set`
 
-### 3.1. `vector`
+### 4.1. `vector`
 
 `vector` là danh sách có thể tăng hoặc giảm số phần tử.
 
 ```cpp
-vector<int> nodeIds;
-nodeIds.push_back(3);
-nodeIds.push_back(7);
-nodeIds.push_back(12);
+vector<int> danhSachMaDinh;
+danhSachMaDinh.push_back(3);
+danhSachMaDinh.push_back(7);
+danhSachMaDinh.push_back(12);
 
-int firstNode = nodeIds[0];
-int count = nodeIds.size();
+int maDinhDauTien = danhSachMaDinh[0];
+int soLuongPhanTu = danhSachMaDinh.size();
 ```
 
 - `push_back(x)`: thêm phần tử cuối.
 - `size()`: số phần tử.
 - `empty()`: danh sách có rỗng không.
 - `clear()`: xóa các phần tử.
-- `nodeIds[i]`: lấy phần tử ở vị trí `i`, bắt đầu từ 0.
+- `danhSachMaDinh[i]`: lấy phần tử ở vị trí `i`, bắt đầu từ 0.
 
 Dự án dùng `vector` cho danh sách đường đi, danh sách cạnh, kết quả phân công và ma trận.
 
-### 3.2. `map`
+### 4.2. `map`
 
 `map` lưu cặp khóa-giá trị. Trong Graph, khóa là ID, giá trị là dữ liệu node hoặc edge.
 
 ```cpp
-map<int, Node> nodes;
-Node node;
-node.id = 5;
-nodes[5] = node;
+map<int, Node> cacDinh;
+Node dinhMoi;
+dinhMoi.id = 5;
+cacDinh[5] = dinhMoi;
 
-if (nodes.count(5) > 0) {
-    // Node ID 5 tồn tại.
+if (cacDinh.count(5) > 0) {
+    // Node ID 5 ton tai.
 }
 ```
 
-- `nodes[5]`: truy cập giá trị theo khóa 5.
+- `cacDinh[5]`: truy cập giá trị theo khóa 5.
 - `count(5)`: trả 1 nếu có khóa, 0 nếu không.
-- `find(5)`: lấy iterator đến phần tử; so với `end()` để biết có tìm thấy không.
+- `find(5)`: tìm phần tử theo khóa; so với `end()` để biết có tìm thấy không.
 
 Vì ID node không nhất thiết liên tiếp, `map` phù hợp hơn mảng chỉ số 0..n-1 cho dữ liệu Graph.
 
-### 3.3. `set`
+### 4.3. `set`
 
 `set` lưu tập giá trị không trùng lặp và tự sắp xếp.
 
 ```cpp
-set<int> incidentEdges;
-incidentEdges.insert(4);
-incidentEdges.insert(9);
-incidentEdges.insert(4); // Không thêm bản sao thứ hai.
+set<int> danhSachCanhKe;
+danhSachCanhKe.insert(4);
+danhSachCanhKe.insert(9);
+danhSachCanhKe.insert(4); // Khong them ban sao thu hai.
 ```
 
-Trong `Graph`, `adj_[nodeId]` là tập ID cạnh kề của node đó.
+Trong `Graph`, `adj_[maDinh]` là tập ID cạnh kề của node đó.
 
-### 3.4. `priority_queue`
+## 5. `const`, tham chiếu `&` và con trỏ
 
-Dijkstra cần lấy trạng thái có thời gian nhỏ nhất ra trước. `priority_queue` mặc định là max-heap; dự án dùng `greater` để biến nó thành min-heap:
+### 5.1. `const` và tham chiếu
 
 ```cpp
-priority_queue<pair<double, int>, vector<pair<double, int>>,
-                   greater<pair<double, int>>> pending;
-
-pending.push({0.0, source});
-pair<double, int> current = pending.top();
-pending.pop();
+bool dijkstra(const Graph& doThi, int dinhNguon,
+              ShortestPathTree& ketQua);
 ```
 
-`current.first` là thời gian, `current.second` là ID node. Đây là hàng đợi ưu tiên, khác stack/queue cơ bản trong bài DFS.
+`const Graph& doThi` nghĩa là hàm nhận Graph bằng tham chiếu, không copy cả Graph và không được sửa Graph qua tham số đó. `ShortestPathTree& ketQua` là tham chiếu không const, nên hàm có thể ghi kết quả vào biến bên gọi.
 
-## 4. `const`, tham chiếu `&` và con trỏ
-
-### 4.1. `const`
+Ví dụ:
 
 ```cpp
-bool dijkstra(const Graph& graph, int source, ShortestPathTree& result);
+int maDinhMoi = -1;
+doThi.addNode(10.0, 20.0, maDinhMoi);
 ```
 
-`const Graph& graph` nghĩa là hàm nhận Graph bằng tham chiếu, không copy cả Graph và không được sửa Graph qua tham số này. Kết quả được ghi vào `result` thông qua tham chiếu không const.
+Hàm có thể gán ID mới vào đúng biến `maDinhMoi` ở bên gọi. Nếu không dùng tham chiếu, tham số chỉ là bản sao và giá trị bên ngoài không đổi.
 
-### 4.2. Tham chiếu `&`
-
-```cpp
-int newNodeId = -1;
-graph.addNode(10.0, 20.0, newNodeId);
-```
-
-Hàm có thể gán ID mới vào đúng biến `newNodeId` ở bên gọi. Nếu không dùng tham chiếu, tham số chỉ là bản sao và giá trị bên ngoài không đổi.
-
-### 4.3. Con trỏ `*` và `nullptr`
+### 5.2. Con trỏ `*` và `nullptr`
 
 ```cpp
-const JsonValue* nodeValue = object.find("node");
-if (nodeValue == nullptr) {
+const JsonValue* giaTriNode = doiTuong.find("node");
+if (giaTriNode == nullptr) {
     return false;
 }
 ```
@@ -648,86 +694,99 @@ if (nodeValue == nullptr) {
 Con trỏ có thể trỏ đến một đối tượng hoặc không trỏ đến đâu. `nullptr` biểu thị con trỏ rỗng. Khi đã kiểm tra khác `nullptr`, có thể truy cập thành viên qua `->`:
 
 ```cpp
-if (nodeValue->isObject()) {
+if (giaTriNode->isObject()) {
     // ...
 }
 ```
 
 Không cần học con trỏ nâng cao để đọc phần lớn thuật toán Graph; chỉ cần hiểu vì sao parser trả về con trỏ và vì sao phải kiểm tra `nullptr` trước khi dùng.
 
-## 5. `auto`, iterator và vòng lặp range-based
+## 6. `auto`, iterator và vòng lặp
+
+Trong các thuật toán chính như Dijkstra, kiểu dữ liệu được ghi tường minh:
 
 ```cpp
-for (int edgeId : edgeIds) {
-    // Xử lý từng ID cạnh.
-}
+vector<Edge> danhSachCanhKe = doThi.getIncidentEdges(dinhHienTai);
+Edge canh = danhSachCanhKe[chiSoCanh];
 ```
 
-Đây là cách duyệt từng phần tử trong danh sách.
-
-`auto` cho phép compiler tự suy ra kiểu:
+Ở phần quản lý `map` trong `graph.cpp` hoặc `stations.cpp`, source vẫn có thể dùng `auto` cho iterator vì kiểu iterator rất dài:
 
 ```cpp
-auto it = dist.find(nodeId);
-if (it != dist.end()) {
-    return it->second;
-}
-```
-
-`it` là iterator của `map`. `it->first` là khóa, `it->second` là giá trị. Dự án giữ `auto` ở nơi tên kiểu iterator sẽ rất dài; không cần thay bằng khai báo kiểu thủ công.
-
-## 6. Phép gán và điều kiện
-
-Các dạng sau được giữ vì ngắn và thông dụng:
-
-```cpp
-count++;
-count--;
-used += assigned;
-remaining -= assigned;
-```
-
-Toán tử ba ngôi cũng được giữ ở biểu thức ngắn:
-
-```cpp
-int available = found ? it->second : 0;
-```
-
-Điều kiện ngắn có thể viết một dòng nếu vẫn rõ; khối điều kiện nhiều bước nên có ngoặc:
-
-```cpp
-if (!graph.hasNode(source)) {
+auto viTriDinh = nodes_.find(maDinh);
+if (viTriDinh == nodes_.end()) {
     return false;
 }
 ```
 
-Nếu `if` có khai báo biến bên trong điều kiện C++17, dự án thường tách ra thành hai bước để dễ đọc:
+`viTriDinh` là iterator của `map`; `viTriDinh->first` là khóa, `viTriDinh->second` là giá trị. Đây là chi tiết quản lý cấu trúc dữ liệu, không phải một bí danh tự định nghĩa cho thuật toán Dijkstra.
+
+Vòng lặp range-based vẫn được dùng khi nó rõ hơn:
 
 ```cpp
-const JsonValue* value = object.find("speed");
-if (value != nullptr && value->isNumber()) {
-    speed = value->asNumber();
+for (const Station& tram : danhSachTram) {
+    // Xu ly tung tram.
 }
 ```
 
-## 7. Hàm trả về `bool` và cách báo lỗi
+## 7. Phép gán và điều kiện
+
+Các dạng sau được giữ vì ngắn và thông dụng:
+
+```cpp
+soLuongXe++;
+soLuongXe--;
+soXeDaPhanCong += soXeDuocPhanCong;
+soXeConLai -= soXeDuocPhanCong;
+```
+
+Điều kiện nhiều bước nên có ngoặc để dễ đọc:
+
+```cpp
+if (!doThi.hasNode(dinhNguon)) {
+    return false;
+}
+```
+
+Nếu C++17 cho phép khai báo biến ngay trong điều kiện, dự án thường tách thành hai bước ở phần học thuật để người mới dễ nhìn:
+
+```cpp
+const JsonValue* giaTri = doiTuong.find("speed");
+if (giaTri != nullptr && giaTri->isNumber()) {
+    tocDo = giaTri->asNumber();
+}
+```
+
+## 8. Giá trị `INFINITE_TIME`
+
+Dự án dùng hằng `INFINITE_TIME` để biểu diễn trường hợp chưa tìm thấy đường đi:
+
+```cpp
+const double INFINITE_TIME = 1e15;
+```
+
+Con số lớn chỉ được định nghĩa một lần trong `shortest_path.hpp`. Các module Dijkstra, K-Center, Dispatch và CoreApi dùng tên `INFINITE_TIME` thay vì rải `1e15` khắp source. Khi tạo JSON, CoreApi chuyển trường hợp không có đường thành `null`.
+
+Đây là một giá trị quy ước của đồ án, không phải từ khóa hay kiểu dữ liệu đặc biệt của C++.
+
+## 9. Hàm trả về `bool` và cách báo lỗi
 
 Các hàm nghiệp vụ như `Graph::addEdge()`, `dijkstra()` hoặc `calculateStationPlacement()` thường trả `bool`:
 
 - `true`: thao tác thành công.
 - `false`: không thể thực hiện với đầu vào/trạng thái đó.
 
-Không có tham số `string& errorMessage` đi qua nhiều tầng. `CoreApi` ở ranh giới Web/WASM dùng `errorAt(location)` để trả mã vị trí ngắn nếu cần, ví dụ `shortestPath/source`. Đây không phải bộ thông báo chi tiết; nó giúp biết bước nào thất bại.
+Không có tham số `string& errorMessage` đi qua nhiều tầng. `CoreApi` ở ranh giới Web/WASM dùng `errorAt(location)` để trả vị trí lỗi ngắn nếu cần, ví dụ `shortestPath/source`.
 
 Không xóa mọi kiểm tra. Cần kiểm tra dữ liệu bên ngoài trước khi đưa vào thuật toán, bảo vệ ID và duy trì cấu trúc Graph. Điều cần tránh là lặp lại cùng một kiểm tra ở nhiều hàm con sau khi bất biến đã được Graph đảm bảo.
 
-## 8. `static_cast` và `size_t`
+## 10. `int`, `size_t` và `static_cast`
 
 Trong phần thuật toán nghiệp vụ, dự án dùng `int` cho ID, chỉ số, số lượng và vòng lặp để gần với cách viết bài thực hành. Không cần đổi các biến đó sang `size_t`.
 
-Một số `static_cast` vẫn có thể xuất hiện ở phần xử lý JSON/UTF-8 vì phải chuyển một giá trị số thành byte ký tự. Đó là chi tiết của mã hóa dữ liệu, không phải kiểu chỉ số thuật toán. Không nên xóa chỉ để source không còn thấy từ khóa này.
+Một số `static_cast` vẫn có thể xuất hiện ở phần xử lý JSON/UTF-8 vì phải chuyển một giá trị số thành byte ký tự. Đó là chi tiết mã hóa dữ liệu, không phải kiểu chỉ số thuật toán. Không nên xóa chỉ để source không còn thấy từ khóa này.
 
-## 9. Những thứ không cần học sâu ngay
+## 11. Những thứ không cần học sâu ngay
 
 - Template trong `json_writer.hpp`: hiểu rằng đây là hàm dùng được với nhiều kiểu; chưa cần tự viết template.
 - Iterator của `map`: chỉ cần hiểu `find`, `end`, `->first`, `->second`.
@@ -811,17 +870,20 @@ Node 2 ---------------- Node 3
            Edge 3
 ```
 
-Danh sách kề nội bộ lưu ID cạnh. Hàm `getIncidentEdges()` trả về một `vector<Edge>` để Dijkstra lấy cạnh và node tiếp theo trực tiếp bằng `edge.other(currentNode)`.
+Danh sách kề nội bộ lưu ID cạnh. Hàm `getIncidentEdges()` trả về một `vector<Edge>` để Dijkstra lấy cạnh và node tiếp theo trực tiếp bằng `canh.other(dinhHienTai)`.
 
 Ví dụ:
 
 ```cpp
-for (auto edge : graph.getIncidentEdges(currentNode)) {
-    int nextNode = edge.other(currentNode);
+vector<Edge> danhSachCanhKe = doThi.getIncidentEdges(dinhHienTai);
+
+for (int chiSoCanh = 0; chiSoCanh < danhSachCanhKe.size(); chiSoCanh++) {
+    Edge canh = danhSachCanhKe[chiSoCanh];
+    int dinhKeTiep = canh.other(dinhHienTai);
 }
 ```
 
-Đây là mẫu duyệt kề sẽ xuất hiện trong Dijkstra và các phép duyệt đồ thị khác.
+Đây là cách duyệt kề đang được dùng trong Dijkstra: kiểu dữ liệu và từng bước đều được thể hiện rõ.
 
 ## 4. Vì sao dùng ID thay vì vị trí mảng?
 
@@ -1313,10 +1375,10 @@ Thuật toán gọi hàm của Graph thay vì tự sửa các map nội bộ.
 `Node` gồm ID, label, tọa độ và cờ giao lộ. `Edge` gồm ID, hai node đầu cuối, loại đường, tốc độ, độ dài, giờ và phút.
 
 ```cpp
-int nextNode = edge.other(currentNode);
+int dinhKeTiep = canh.other(dinhHienTai);
 ```
 
-Nếu `currentNode` là `edge.u`, hàm trả `edge.v`, ngược lại trả `edge.u`. Cạnh vô hướng nên một cạnh phục vụ cả hai hướng.
+Nếu `dinhHienTai` là `canh.u`, hàm trả `canh.v`, ngược lại trả `canh.u`. Cạnh vô hướng nên một cạnh phục vụ cả hai hướng.
 
 ### 4. Danh sách kề `adj_`
 
@@ -1576,15 +1638,17 @@ include/ambulance/shortest_path.hpp
 src/shortest_path.cpp
 ```
 
-Các hàm chính:
+Các hàm chính (tên hàm và kiểu dữ liệu giữ tiếng Anh; tên tham số đã chuyển sang tiếng Việt không dấu):
 
 ```cpp
-bool dijkstra(const Graph& graph, int source, ShortestPathTree& result);
-bool pathFromTree(const Graph& graph, const ShortestPathTree& tree, int target,
-                  PathResult& result);
-PathResult reversePath(const PathResult& path);
-bool findShortestPath(const Graph& graph, int source, int target, PathResult& result);
-bool allPairsDijkstra(const Graph& graph, DistanceMatrix& result);
+bool dijkstra(const Graph& doThi, int dinhNguon,
+              ShortestPathTree& ketQua);
+bool pathFromTree(const Graph& doThi, const ShortestPathTree& cayDuongDi,
+                  int dinhDich, PathResult& ketQua);
+PathResult reversePath(const PathResult& duongDi);
+bool findShortestPath(const Graph& doThi, int dinhNguon, int dinhDich,
+                      PathResult& ketQua);
+bool allPairsDijkstra(const Graph& doThi, DistanceMatrix& maTranKetQua);
 ```
 
 `findShortestPath()` là hàm thuật toán C++. `CoreApi::shortestPath()` là hàm nhận ID từ Web, gọi thuật toán rồi tạo JSON. Hai hàm có tên gần nhau nhưng nhiệm vụ khác nhau.
@@ -1594,157 +1658,189 @@ bool allPairsDijkstra(const Graph& graph, DistanceMatrix& result);
 ```cpp
 struct ShortestPathTree {
     int source = -1;
-    map<int, double> dist;
-    map<int, int> parentNode;
+    std::map<int, double> dist;
+    std::map<int, int> parentNode;
 };
 ```
 
-- `source`: node bắt đầu.
-- `dist[nodeId]`: thời gian ngắn nhất từ nguồn đến node đó.
-- `parentNode[nodeId]`: node đứng ngay trước node đó trên đường đi tốt nhất.
+- `source`: ID đỉnh bắt đầu.
+- `dist[maDinh]`: thời gian ngắn nhất từ nguồn đến đỉnh đó.
+- `parentNode[maDinh]`: ID đỉnh đứng ngay trước đỉnh đó trên đường đi tốt nhất.
 
-`parentNode` giống mảng `trade[]` trong bài Dijkstra bạn gửi. Khi tìm được đường tốt hơn đến node `v`, thuật toán lưu node vừa đi từ đó vào `parentNode[v]`.
+`parentNode` giống mảng `trade[]` trong bài Dijkstra bạn học. Khi tìm được đường tốt hơn đến một đỉnh, thuật toán lưu đỉnh vừa đi từ đó vào `parentNode`.
 
-### 3. `1e15` có nghĩa là gì?
+### 3. `INFINITE_TIME` có nghĩa là gì?
 
-Trong file Dijkstra mẫu, bạn gán `d[i] = 1e15` để biểu diễn node chưa tới được. Dự án dùng cùng quy ước. `1e15` là một số rất lớn, không phải từ khóa C++.
-
-Trong `dijkstra()`, tất cả node được gán `1e15` trước; riêng node bắt đầu được gán `0`. Khi kết quả đưa ra JSON, CoreApi đổi giá trị rất lớn này thành `null`, không gửi con số `1e15` sang JavaScript.
-
-### 4. Thuật toán Dijkstra
-
-Đây là phần cốt lõi của file. Cách viết được giữ gần với bài thực hành của bạn: khởi tạo, tạo hàng đợi ưu tiên, rồi lặp lấy node có thời gian nhỏ nhất.
-
-**Bước 1: Khởi tạo khoảng cách.**
+Trong bài Dijkstra mẫu, bạn có thể gán `d[i]` bằng một số rất lớn để biểu diễn đỉnh chưa tới được. Bản này gom quy ước đó thành một hằng có tên:
 
 ```cpp
-result = ShortestPathTree();
+const double INFINITE_TIME = 1e15;
+```
 
-vector<int> nodeIds = graph.nodeIds();
-int nodeCount = graph.nodeCount();
+Hằng được khai báo một lần trong `shortest_path.hpp`. Các module khác chỉ dùng tên `INFINITE_TIME`, không cần ghi lại con số dài. Trong `dijkstra()`, mọi đỉnh được gán `INFINITE_TIME`; riêng đỉnh nguồn được gán `0.0`. Khi trả kết quả JSON, CoreApi đổi trường hợp không có đường thành `null`.
 
-for (int i = 0; i < nodeCount; i++) {
-    result.dist[nodeIds[i]] = 1e15;
+### 4. Thuật toán Dijkstra trong source hiện tại
+
+Bản này dùng cách tìm đỉnh chưa xét có thời gian nhỏ nhất bằng một vòng `for` lồng bên trong. Vì đồ thị HCMUE có 26 đỉnh, cách viết này đủ nhanh và dễ giải thích hơn `priority_queue`.
+
+**Bước 1: Khởi tạo.**
+
+```cpp
+ketQua = ShortestPathTree();
+
+vector<int> danhSachMaDinh = doThi.nodeIds();
+int soLuongDinh = doThi.nodeCount();
+vector<bool> daXet(soLuongDinh, false);
+
+for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
+    int maDinh = danhSachMaDinh[chiSoDinh];
+    ketQua.dist[maDinh] = INFINITE_TIME;
+    ketQua.parentNode[maDinh] = -1;
 }
 
-result.source = source;
-result.dist[source] = 0.0;
+ketQua.source = dinhNguon;
+ketQua.dist[dinhNguon] = 0.0;
 ```
 
-Khác với bài thực hành dùng mảng `d[100]`, dự án lưu khoảng cách bằng `map<int, double>` vì ID node do Graph quản lý. Ý tưởng vẫn như nhau: ban đầu xem mọi node là chưa tới được, sau đó đặt nguồn bằng 0.
+Giải thích:
 
-**Bước 2: Tạo hàng đợi ưu tiên.**
+- `danhSachMaDinh` lưu các ID thật của Graph.
+- `daXet[i]` cho biết đỉnh ở vị trí `i` đã được chọn chưa.
+- `dist` lưu thời gian; lúc đầu mọi đỉnh đều chưa tới được.
+- Đỉnh nguồn có thời gian bằng 0.
 
-```cpp
-priority_queue<pair<double, int>, vector<pair<double, int>>, greater<pair<double, int>>> pq;
-pq.push({0.0, source});
-```
+Khác với bài thực hành dùng mảng `d[100]`, dự án lưu khoảng cách bằng `map<int, double>` vì ID node do Graph quản lý và có thể không liên tục.
 
-Đây là cách viết trực tiếp theo file mẫu của bạn, không tạo bí danh `QueueItem`:
-
-- `pair.first`: tổng thời gian đang biết.
-- `pair.second`: ID node.
-- `greater<pair<double, int>>`: lấy cặp có thời gian nhỏ nhất ra trước.
-
-Dùng `double` cho thời gian vì thời gian có thể là số thập phân. ID node vẫn là `int`.
-
-**Bước 3: Lấy node gần nhất và duyệt các cạnh kề.**
+**Bước 2: Chọn đỉnh chưa xét có thời gian nhỏ nhất.**
 
 ```cpp
-while (!pq.empty()) {
-    pair<double, int> current = pq.top();
-    pq.pop();
+for (int buoc = 0; buoc < soLuongDinh; buoc++) {
+    int viTriDinhNhoNhat = -1;
+    double thoiGianNhoNhat = INFINITE_TIME;
 
-    int currentNode = current.second;
-    double currentTime = current.first;
+    for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
+        int maDinh = danhSachMaDinh[chiSoDinh];
 
-    for (auto edge : graph.getIncidentEdges(currentNode)) {
-        int nextNode = edge.other(currentNode);
-        double newTime = currentTime + edge.timeH;
-
-        if (newTime < result.dist[nextNode]) {
-            result.dist[nextNode] = newTime;
-            result.parentNode[nextNode] = currentNode;
-            pq.push({newTime, nextNode});
+        if (daXet[chiSoDinh] == false &&
+            ketQua.dist[maDinh] < thoiGianNhoNhat) {
+            thoiGianNhoNhat = ketQua.dist[maDinh];
+            viTriDinhNhoNhat = chiSoDinh;
         }
+    }
+
+    if (viTriDinhNhoNhat == -1) {
+        break;
+    }
+
+    daXet[viTriDinhNhoNhat] = true;
+    int dinhHienTai = danhSachMaDinh[viTriDinhNhoNhat];
+```
+
+Đọc đoạn này theo thứ tự:
+
+1. Ban đầu chưa chọn được đỉnh nào nên `viTriDinhNhoNhat = -1`.
+2. Duyệt tất cả đỉnh bằng `chiSoDinh`.
+3. Chỉ xét đỉnh chưa có trong `daXet`.
+4. Nếu thời gian đến đỉnh nhỏ hơn giá trị tốt nhất đang giữ, lưu lại vị trí đó.
+5. Nếu vẫn không có vị trí hợp lệ, không còn đỉnh nào đi tới được và vòng lặp kết thúc.
+6. Đánh dấu đỉnh vừa chọn và lấy ID thật của nó vào `dinhHienTai`.
+
+**Bước 3: Duyệt cạnh kề và cập nhật thời gian.**
+
+```cpp
+vector<Edge> danhSachCanhKe = doThi.getIncidentEdges(dinhHienTai);
+int soLuongCanhKe = danhSachCanhKe.size();
+
+for (int chiSoCanh = 0; chiSoCanh < soLuongCanhKe; chiSoCanh++) {
+    Edge canh = danhSachCanhKe[chiSoCanh];
+    int dinhKeTiep = canh.other(dinhHienTai);
+
+    double thoiGianMoi = ketQua.dist[dinhHienTai] + canh.timeH;
+
+    if (thoiGianMoi < ketQua.dist[dinhKeTiep]) {
+        ketQua.dist[dinhKeTiep] = thoiGianMoi;
+        ketQua.parentNode[dinhKeTiep] = dinhHienTai;
     }
 }
 ```
 
-Đọc vòng lặp theo thứ tự:
+Ý nghĩa:
 
-1. Lấy node có thời gian nhỏ nhất trong hàng đợi.
-2. Duyệt từng cạnh nối với node đó.
-3. Lấy node ở đầu còn lại của cạnh bằng `edge.other(currentNode)`.
-4. Cộng thời gian hiện tại với thời gian cạnh.
-5. Nếu tìm được thời gian nhỏ hơn, cập nhật `dist` và `parentNode`.
-6. Đưa kết quả mới vào hàng đợi.
+1. `getIncidentEdges()` lấy các cạnh nối trực tiếp với đỉnh hiện tại.
+2. `canh.other(dinhHienTai)` lấy ID đỉnh ở đầu còn lại của cạnh.
+3. `thoiGianMoi` bằng thời gian tới đỉnh hiện tại cộng thời gian đi qua cạnh.
+4. Nếu thời gian mới tốt hơn thời gian cũ, cập nhật `dist` và lưu đỉnh cha trong `parentNode`.
 
-Trước khi vào vòng lặp, tất cả node đã có trong `dist` với giá trị `1e15`. Vì vậy điều kiện chỉ cần `newTime < result.dist[nextNode]`; không cần thêm bước kiểm tra node đã có trong map hay chưa.
-
-`getIncidentEdges()` trả trực tiếp danh sách `Edge`, nên không cần lấy ID cạnh rồi gọi `getEdge()` lần nữa trong vòng lặp Dijkstra.
+Sau khi duyệt xong các cạnh kề, quay lại bước chọn đỉnh nhỏ nhất. Mỗi đỉnh được chọn tối đa một lần.
 
 ### 5. So sánh với bài Dijkstra mẫu
 
 | Bài Dijkstra mẫu | Dự án |
 |---|---|
-| `g[u]` | `graph.getIncidentEdges(currentNode)` |
-| `v.first` là trọng số | `edge.timeH` là thời gian cạnh |
-| `v.second` là node kế | `edge.other(currentNode)` |
-| `d[u]` | `result.dist[nextNode]` |
-| `trade[u]` | `result.parentNode[nextNode]` |
-| `pq.push({d[u], u})` | `pq.push({newTime, nextNode})` |
+| `g[u]` | `doThi.getIncidentEdges(dinhHienTai)` |
+| Trọng số cạnh | `canh.timeH` là thời gian cạnh |
+| Đỉnh kế tiếp `v` | `canh.other(dinhHienTai)` |
+| `d[u]` - thời gian tới đỉnh đang xét | `ketQua.dist[dinhHienTai]` |
+| `d[v]` - thời gian tới đỉnh kế tiếp | `ketQua.dist[dinhKeTiep]` |
+| `trade[v]` - đỉnh trước `v` | `ketQua.parentNode[dinhKeTiep]` |
+| Chọn node có `d` nhỏ nhất | Hai vòng `for` tìm `viTriDinhNhoNhat` |
 
-Bài thực hành dùng mảng `g[200001]` vì ID node trong bài được tổ chức như chỉ số mảng. Dự án dùng `Graph` vì node có thể thêm/xóa và ID không nhất thiết liên tục. Ý tưởng Dijkstra vẫn giống bài bạn học.
+Bài thực hành có thể dùng mảng vì ID node thường là các số liên tiếp. Dự án dùng `Graph` và `map` vì node có thể thêm/xóa. Ý tưởng Dijkstra vẫn giống bài bạn học.
 
-### 6. Truy vết đường đi bằng `parentNode`
+### 6. Độ phức tạp của phiên bản hiện tại
+
+Mỗi lượt, vòng lặp trong quét tối đa `V` đỉnh để chọn đỉnh nhỏ nhất. Quá trình này lặp tối đa `V` lần, nên phần chọn đỉnh tốn `O(V^2)`. Tổng số cạnh được duyệt qua các đỉnh đã chọn là `O(E)`. Độ phức tạp tổng quát là:
+
+$$O(V^2 + E)$$
+
+Đây là lựa chọn có chủ đích cho mạng HCMUE nhỏ (26 đỉnh). Phiên bản dùng `priority_queue` có thể phù hợp hơn với đồ thị rất lớn, nhưng không cần thiết cho quy mô hiện tại và khó đọc hơn với người mới học.
+
+### 7. Truy vết đường đi bằng `parentNode`
 
 Sau khi Dijkstra kết thúc, ta lần ngược từ đích về nguồn:
 
 ```cpp
-int currentNode = target;
-result.nodes.push_back(currentNode);
+int dinhHienTai = dinhDich;
+ketQua.nodes.push_back(dinhHienTai);
 
-while (currentNode != tree.source) {
-    int parentNode = tree.parentNode.at(currentNode);
-    int edgeId = graph.findEdge(currentNode, parentNode);
+while (dinhHienTai != cayDuongDi.source) {
+    int dinhCha = cayDuongDi.parentNode.at(dinhHienTai);
+    int maCanh = doThi.findEdge(dinhHienTai, dinhCha);
 
-    Edge edge;
-    if (!graph.getEdge(edgeId, edge)) {
+    Edge canh;
+    if (!doThi.getEdge(maCanh, canh)) {
         return false;
     }
 
-    result.edges.push_back(edgeId);
-    result.lengthKm += edge.lengthKm;
-    currentNode = parentNode;
-    result.nodes.push_back(currentNode);
+    ketQua.edges.push_back(maCanh);
+    ketQua.lengthKm += canh.lengthKm;
+    dinhHienTai = dinhCha;
+    ketQua.nodes.push_back(dinhHienTai);
 }
 
-reverse(result.nodes.begin(), result.nodes.end());
-reverse(result.edges.begin(), result.edges.end());
+reverse(ketQua.nodes.begin(), ketQua.nodes.end());
+reverse(ketQua.edges.begin(), ketQua.edges.end());
 ```
 
 Ví dụ khi lần ngược:
 
 ```text
-Đích <- node 4 <- node 2 <- Nguồn
+Đích <- đỉnh 4 <- đỉnh 2 <- Nguồn
 ```
 
 Sau khi đảo danh sách:
 
 ```text
-Nguồn -> node 2 -> node 4 -> Đích
+Nguồn -> đỉnh 2 -> đỉnh 4 -> Đích
 ```
 
-`parentNode.at(currentNode)` lấy node cha đã được Dijkstra lưu trước đó. `.at()` được dùng ở đây vì `pathFromTree()` chỉ đọc cây kết quả, không thay đổi nó.
+`parentNode.at(dinhHienTai)` lấy đỉnh cha đã được Dijkstra lưu trước đó. `.at()` được dùng vì `pathFromTree()` chỉ đọc cây kết quả, không thay đổi nó.
 
-### 7. Đường đi không tồn tại
+### 8. Đường đi không tồn tại
 
-Nếu giá trị `tree.dist[target]` vẫn là `1e15`, Dijkstra không tìm thấy đường tới node đó. `pathFromTree()` để `reachable = false`, `timeMin` vẫn là `1e15`; CoreApi chuyển thời gian này thành `null` khi tạo JSON.
+Nếu `cayDuongDi.dist[dinhDich]` vẫn lớn hơn hoặc bằng `INFINITE_TIME`, Dijkstra không tìm thấy đường. `pathFromTree()` trả về thành công về mặt xử lý nhưng để `reachable = false`; phía CoreApi chuyển thời gian không hữu hạn thành `null` trong JSON. Đây là trường hợp đồ thị không có đường nối, không phải lỗi cú pháp.
 
-Đây là trường hợp đồ thị không có đường nối, không phải lỗi cú pháp.
-
-### 8. `reversePath()` - tuyến quay về trạm gốc
+### 9. `reversePath()` - tuyến quay về trạm gốc
 
 Đồ thị của đồ án là vô hướng. Nếu xe đi:
 
@@ -1760,34 +1856,38 @@ A -> J2 -> J1 -> S
 
 `reversePath()` sao chép kết quả rồi đảo danh sách node và cạnh. Không cần chạy Dijkstra lần thứ hai để quay về vì đường là hai chiều.
 
-### 9. `findShortestPath()`
+### 10. `findShortestPath()` và `allPairsDijkstra()`
 
-Hàm này gộp hai bước: chạy Dijkstra từ `source`, sau đó dùng `pathFromTree()` để lấy đường đến `target`.
+`findShortestPath()` gộp hai bước: chạy Dijkstra từ `dinhNguon`, sau đó dùng `pathFromTree()` để lấy đường đến `dinhDich`.
 
-### 10. `allPairsDijkstra()` - không phải Floyd-Warshall
-
-Hàm này tạo ma trận thời gian giữa mọi cặp node bằng cách chạy Dijkstra từ từng node:
+`allPairsDijkstra()` tạo ma trận thời gian giữa mọi cặp node bằng cách chạy Dijkstra từ từng đỉnh:
 
 ```cpp
-for (int i = 0; i < count; i++) {
-    ShortestPathTree tree;
-    dijkstra(graph, result.nodeIds[i], tree);
+for (int chiSoNguon = 0; chiSoNguon < soLuongDinh; chiSoNguon++) {
+    ShortestPathTree cayDuongDi;
+    int maDinhNguon = maTranKetQua.nodeIds[chiSoNguon];
+    dijkstra(doThi, maDinhNguon, cayDuongDi);
 
-    for (int j = 0; j < count; j++) {
-        result.time[i][j] = tree.dist[result.nodeIds[j]];
+    for (int chiSoDich = 0; chiSoDich < soLuongDinh; chiSoDich++) {
+        int maDinhDich = maTranKetQua.nodeIds[chiSoDich];
+        maTranKetQua.time[chiSoNguon][chiSoDich] =
+            cayDuongDi.dist[maDinhDich];
     }
 }
 ```
 
-Nếu có `n` node thì chạy Dijkstra `n` lần. Đây không phải Floyd-Warshall; dự án không có hàm Floyd-Warshall.
+Nếu có `n` node thì chạy Dijkstra `n` lần. Đây không phải Floyd-Warshall; dự án không có hàm Floyd-Warshall. `maTranKetQua.nodeIds[i]` cho biết hàng/cột `i` ứng với ID node nào; không được mặc định chỉ số vector chính là ID node.
 
 ### 11. Bài tập tự kiểm tra
 
 1. Vì sao Dijkstra dùng `timeH`, không dùng `lengthKm` trực tiếp?
-2. `current.first` và `current.second` trong `pair` là gì?
-3. `parentNode` lưu thông tin gì?
-4. Vì sao phải đảo danh sách node và cạnh sau khi truy vết?
-5. `allPairsDijkstra()` khác Floyd-Warshall ở điểm nào?
+2. `daXet[i]` có ý nghĩa gì?
+3. Vì sao cần cả `viTriDinhNhoNhat` và `dinhHienTai`?
+4. `thoiGianMoi` được tính như thế nào?
+5. `parentNode` lưu thông tin gì?
+6. Vì sao phải đảo danh sách node và cạnh sau khi truy vết?
+7. Độ phức tạp phiên bản Dijkstra hiện tại là bao nhiêu?
+8. `allPairsDijkstra()` khác Floyd-Warshall ở điểm nào?
 
 **Checkpoint:** chạy `test_phase3_paths_stations`. Kiểm tra đường ưu tiên, đường không tồn tại, `nodes.size() == edges.size() + 1`, ma trận đối xứng và K-Center Exact từ ma trận này.
 
@@ -1819,7 +1919,7 @@ $$
 C(n,k)=\frac{n!}{k!(n-k)!}
 $$
 
-Ví dụ n=10, k=2 thì có 45 tổ hợp. Với 26 node, k=2 có 325 tổ hợp; vẫn nhỏ. Nhưng nếu n lớn và k gần n/2, số tổ hợp tăng rất nhanh.
+Ví dụ `n=10`, `k=2` thì có 45 tổ hợp. Với 26 node, `k=2` có 325 tổ hợp; vẫn nhỏ. Nhưng nếu `n` lớn và `k` gần `n/2`, số tổ hợp tăng rất nhanh.
 
 ### 3. Dữ liệu kết quả
 
@@ -1831,82 +1931,99 @@ struct StationAssignment {
 };
 
 struct ExactPlacementResult {
-    vector<int> stationNodeIds;
+    std::vector<int> stationNodeIds;
     double maxTimeMin = 0.0;
     bool exact = true;
-    vector<StationAssignment> assignments;
+    std::vector<StationAssignment> assignments;
 };
 ```
 
-`stationNodeIds` là đúng k node được chọn. `assignments` ghi mỗi node được phục vụ bởi trạm nào và mất bao nhiêu phút.
+Tên struct và các trường dữ liệu giữ tiếng Anh để thống nhất giữa các module. Tên biến cục bộ trong thuật toán dùng tiếng Việt không dấu.
 
 ### 4. Vì sao K-Center cần ma trận khoảng cách?
 
-Nếu mỗi tổ hợp lại chạy Dijkstra nhiều lần, công việc bị lặp lại. `allPairsDijkstra()` tính trước thời gian từ mọi node đến mọi node. K-Center chỉ cần tra `matrix.time[i][j]`.
+Nếu mỗi tổ hợp lại chạy Dijkstra nhiều lần, công việc bị lặp lại. `allPairsDijkstra()` tính trước thời gian từ mọi node đến mọi node. K-Center chỉ cần tra `maTranThoiGian.time[i][j]`.
 
-`matrix.nodeIds[i]` cho biết hàng/cột i tương ứng node ID nào. Không được mặc định index i chính là node ID.
+`maTranThoiGian.nodeIds[i]` cho biết hàng/cột `i` tương ứng node ID nào. Không được mặc định index `i` chính là node ID.
 
-### 5. Hàm đệ quy `searchStations()`
+### 5. Các biến chính trong `searchStations()`
 
-Đây là phần chính của thuật toán vét cạn. Ý tưởng giống quay lui/tìm tổ hợp:
+`searchStations()` dùng đệ quy để thử các tổ hợp. Các tham số có ý nghĩa:
 
-- `current`: các vị trí trạm đang chọn.
-- `start`: index tiếp theo được phép chọn, để không tạo tổ hợp lặp thứ tự.
-- `nearest[depth][i]`: khoảng cách tốt nhất hiện biết từ node i đến các trạm đã chọn ở độ sâu hiện tại.
-- `best`: tổ hợp tốt nhất.
-- `bestMax`: thời gian phục vụ tệ nhất nhỏ nhất đã tìm được.
+| Tên biến | Ý nghĩa |
+|---|---|
+| `maTranThoiGian` | Ma trận thời gian giữa mọi cặp đỉnh |
+| `soTramCanDat` | Số trạm cần chọn, tức `k` |
+| `viTriBatDau` | Vị trí bắt đầu thử trong vector ID đỉnh |
+| `cacViTriTramDangChon` | Các chỉ số trạm đang chọn |
+| `thoiGianDenTramGanNhat` | Thời gian tốt nhất hiện có từ mỗi đỉnh đến nhóm trạm đã chọn |
+| `phuongAnTotNhat` | Tổ hợp trạm tốt nhất đã tìm được |
+| `thoiGianXaNhatTotNhat` | Giá trị minimax tốt nhất hiện có |
+
+Lưu ý: `cacViTriTramDangChon` chứa **chỉ số** trong `maTranThoiGian.nodeIds`, chưa phải node ID thật. Sau khi chọn xong mới đổi chỉ số về node ID.
 
 ### 6. Trường hợp đã chọn đủ k trạm
 
 ```cpp
-if (depth == k) {
-    double currentMax = 0.0;
-    for (int i = 0; i < count; i++) {
-        currentMax = max(currentMax, nearest[depth][i]);
+if (soTramDaChon == soTramCanDat) {
+    double thoiGianXaNhatHienTai = 0.0;
+
+    for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
+        thoiGianXaNhatHienTai = max(
+            thoiGianXaNhatHienTai,
+            thoiGianDenTramGanNhat[soTramDaChon][chiSoDinh]
+        );
     }
 
-    if (best.empty() || currentMax < bestMax - TIE) {
-        bestMax = currentMax;
-        best = current;
+    if (phuongAnTotNhat.empty() ||
+        thoiGianXaNhatHienTai < thoiGianXaNhatTotNhat - SAI_SO_SO_SANH) {
+        thoiGianXaNhatTotNhat = thoiGianXaNhatHienTai;
+        phuongAnTotNhat = cacViTriTramDangChon;
     }
     return;
 }
 ```
 
-Khi đã có đủ k trạm:
+Khi đã có đủ `k` trạm:
 
-1. Duyệt mọi node.
-2. `nearest[depth][i]` là thời gian từ node i đến trạm gần nhất trong nhóm hiện tại.
+1. Duyệt mọi đỉnh.
+2. `thoiGianDenTramGanNhat[soTramDaChon][chiSoDinh]` là thời gian từ đỉnh đang xét đến trạm gần nhất trong nhóm hiện tại.
 3. Tìm giá trị lớn nhất.
-4. Nếu tốt hơn `bestMax`, lưu tổ hợp hiện tại.
+4. Nếu tốt hơn `thoiGianXaNhatTotNhat`, lưu tổ hợp hiện tại.
 5. Kết thúc nhánh đệ quy này.
 
 ### 7. Chọn trạm tiếp theo
 
 ```cpp
-for (int center = start; center <= count - (k - depth); center++) {
-    for (int i = 0; i < count; i++) {
-        nearest[depth + 1][i] =
-            min(nearest[depth][i], matrix.time[center][i]);
+for (int chiSoTram = viTriBatDau;
+     chiSoTram <= soLuongDinh - (soTramCanDat - soTramDaChon);
+     chiSoTram++) {
+
+    for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
+        thoiGianDenTramGanNhat[soTramDaChon + 1][chiSoDinh] = min(
+            thoiGianDenTramGanNhat[soTramDaChon][chiSoDinh],
+            maTranThoiGian.time[chiSoTram][chiSoDinh]
+        );
     }
 
-    current.push_back(center);
-    searchStations(matrix, k, center + 1, current,
-                   nearest, best, bestMax);
-    current.pop_back();
+    cacViTriTramDangChon.push_back(chiSoTram);
+    searchStations(maTranThoiGian, soTramCanDat, chiSoTram + 1,
+                   cacViTriTramDangChon, thoiGianDenTramGanNhat,
+                   phuongAnTotNhat, thoiGianXaNhatTotNhat);
+    cacViTriTramDangChon.pop_back();
 }
 ```
 
 Giải thích:
 
-- Vòng `center` thử node làm trạm tiếp theo.
-- Điều kiện cuối vòng tránh chọn thiếu số node còn lại.
-- `min()` chọn thời gian gần hơn giữa trạm mới và các trạm đã chọn.
+- Vòng `chiSoTram` thử một vị trí làm trạm tiếp theo.
+- Điều kiện cuối vòng tránh chọn thiếu số đỉnh còn lại.
+- `min()` chọn thời gian tốt hơn giữa trạm mới và nhóm trạm đã chọn.
 - `push_back()` thêm lựa chọn vào tổ hợp.
 - Gọi đệ quy để chọn trạm tiếp theo.
-- `pop_back()` bỏ lựa chọn khi quay lui để thử node khác.
+- `pop_back()` bỏ lựa chọn khi quay lui để thử đỉnh khác.
 
-Đây là một cách viết backtracking dễ nhìn: thêm lựa chọn -> đi sâu -> bỏ lựa chọn.
+Đây là cách viết backtracking dễ nhìn: **thêm lựa chọn -> đi sâu -> bỏ lựa chọn**.
 
 ### 8. Hàm `calculateStationPlacement()` trong C++
 
@@ -1915,17 +2032,17 @@ Lưu ý: hàm thuật toán C++ tên `calculateStationPlacement()`. `CoreApi::pl
 Các bước:
 
 1. Xóa kết quả cũ.
-2. Kiểm tra Graph có node và k nằm trong 1..nodeCount.
+2. Kiểm tra Graph có node và `soTramCanDat` nằm trong `1..soLuongDinh`.
 3. Gọi `allPairsDijkstra()`.
-4. Tạo vector `current`, `best` và bảng `nearest`.
-5. Gọi `searchStations()` bắt đầu từ index 0.
-6. Nếu không tìm được nghiệm hữu hạn, trả false.
-7. Chuyển index được chọn về node ID thật.
+4. Tạo `cacViTriTramDangChon`, `phuongAnTotNhat` và bảng `thoiGianDenTramGanNhat`.
+5. Gọi `searchStations()` bắt đầu từ chỉ số 0.
+6. Nếu không tìm được nghiệm hữu hạn (`INFINITE_TIME`), trả `false`.
+7. Chuyển các chỉ số trạm được chọn về node ID thật.
 8. Với từng node, tìm trạm gần nhất và tạo `StationAssignment`.
 
 ### 9. Tại sao kiểm tra nghiệm hữu hạn?
 
-Nếu Graph bị chia thành các thành phần không liên thông và k không đủ trạm để phủ tất cả thành phần, một số node có khoảng cách vô cực đến mọi trạm. Nghiệm minimax khi đó không hữu hạn. Hàm từ chối thay vì trả về một kết quả không thể phục vụ.
+Nếu Graph bị chia thành các thành phần không liên thông và `k` không đủ trạm để phủ tất cả thành phần, một số node có khoảng cách `INFINITE_TIME` đến mọi trạm. Nghiệm minimax khi đó không hữu hạn. Hàm từ chối thay vì trả về một kết quả không thể phục vụ.
 
 Mạng HCMUE được thiết kế liên thông nên tình huống này không xảy ra với dữ liệu chuẩn.
 
@@ -1959,6 +2076,8 @@ Các thao tác chính:
 - `resetAvailability()`: đưa số xe sẵn sàng về capacity.
 - `syncWithGraph()`: loại trạm nếu node của nó không còn trong Graph.
 
+Trong `stations.cpp`, các biến cục bộ cũng dùng tên tiếng Việt như `maDinh`, `soLuongXe`, `tramMoi`, `viTriTram`, `tongSoXe`. Thuộc tính `nodeId`, `capacity`, `available` được giữ tiếng Anh vì là trường dữ liệu của `Station`.
+
 ### 11. Phân biệt đặt trạm tự động và trạm người dùng chỉnh
 
 - Đặt trạm tự động: C++ tính vị trí theo K-Center Exact.
@@ -1968,13 +2087,13 @@ Không nhầm thuật toán K-Center với phần tạo danh sách xe. K-Center 
 
 ### 12. Bài tập tự kiểm tra
 
-1. Nếu k=1 thì thuật toán phải thử bao nhiêu tổ hợp?
-2. Vì sao `current.pop_back()` phải chạy sau lời gọi đệ quy?
-3. `nearest` khác `matrix.time` như thế nào?
+1. Nếu `soTramCanDat = 1` thì thuật toán phải thử bao nhiêu tổ hợp?
+2. Vì sao `cacViTriTramDangChon.pop_back()` phải chạy sau lời gọi đệ quy?
+3. `thoiGianDenTramGanNhat` khác `maTranThoiGian.time` như thế nào?
 4. `capacity` khác `available` như thế nào?
 5. Tại sao Graph không liên thông có thể khiến K-Center không có nghiệm hữu hạn?
 
-**Checkpoint:** chạy `test_phase3_paths_stations`. Với cùng Graph và k, kết quả stationNodeIds phải cố định; mỗi node có đúng một assignment; `maxTimeMin` phải bằng giá trị lớn nhất trong các assignment.
+**Checkpoint:** chạy `test_phase3_paths_stations`. Với cùng Graph và `k`, kết quả `stationNodeIds` phải cố định; mỗi node có đúng một assignment; `maxTimeMin` phải bằng giá trị lớn nhất trong các assignment.
 
 ## Bước 7: `dispatch` - điều phối Greedy một lượt
 
@@ -2030,11 +2149,24 @@ Thuật toán tạo các cặp `(trạm, tai nạn)` có đường đi được.
 
 Comparator `compareDispatchPair()` sắp theo:
 
-1. `arrivalTime` tăng dần.
+1. `arrivalTimeMin` tăng dần.
 2. Nếu bằng nhau, `stationIndex` nhỏ hơn trước.
 3. Nếu vẫn bằng, `accidentIndex` nhỏ hơn trước.
 
-Tie-break này giúp kết quả xác định, tránh thay đổi ngẫu nhiên giữa các lần chạy khi thời gian bằng nhau.
+Ba tên này là **trường dữ liệu** của `DispatchPair`, nên vẫn giữ tiếng Anh. Các biến dùng để tính toán trong `dispatch.cpp` đã đổi sang tiếng Việt, ví dụ:
+
+| Tên biến | Ý nghĩa |
+|---|---|
+| `maTranThoiGian` | Thời gian từ từng trạm đến từng tai nạn |
+| `soXeConLai` | Số xe còn lại ở từng trạm |
+| `soXeCan` | Số xe còn cần cho từng tai nạn |
+| `phanCongXe` | Ma trận số xe được phân công |
+| `danhSachTram` | Danh sách trạm sau khi lấy từ `StationRegistry` |
+| `danhSachChiSoTaiNanHoatDong` | Các vị trí tai nạn đang hoạt động trong vector đầu vào |
+| `thoiGianDenNoi` | Thời gian xe đi từ trạm tới hiện trường |
+| `loTrinh` | Kết quả tuyến đường của một xe |
+
+Tie-break giúp kết quả xác định, tránh thay đổi ngẫu nhiên giữa các lần chạy khi thời gian bằng nhau.
 
 ### 5. Kết quả `DispatchPlan`
 
@@ -3461,26 +3593,38 @@ Khi deploy, đặt base path phù hợp với hosting. Nếu app chạy dưới 
 
 Chương này dùng để chuẩn bị giải thích với giảng viên. Không cần thuộc lòng từng dòng; hãy giải thích được vì sao đoạn code tồn tại và dữ liệu đi qua nó như thế nào.
 
-## 1. Vì sao Dijkstra dùng `priority_queue`?
+## 1. Vì sao Dijkstra dùng hai vòng `for` thay vì `priority_queue`?
 
-Dijkstra luôn muốn xử lý node có tổng thời gian tạm thời nhỏ nhất. `priority_queue` cho phép lấy phần tử nhỏ nhất nhanh. Nếu dùng mảng/vector rồi tìm min bằng vòng lặp mỗi lần, code có thể ngắn hơn ở đồ thị nhỏ nhưng thao tác lấy min sẽ tốn nhiều thời gian hơn.
+Dijkstra luôn muốn xử lý đỉnh chưa xét có tổng thời gian tạm thời nhỏ nhất. Có nhiều cách để tìm đỉnh đó. `priority_queue` phù hợp với đồ thị lớn vì lấy phần tử ưu tiên nhanh, nhưng kiểu khai báo `priority_queue<pair<...>, vector<...>, greater<...>>` khá khó đọc khi mới học C++.
 
-Dự án dùng:
+Đồ thị HCMUE trong dự án chỉ có 26 đỉnh. Bản hiện tại dùng một vòng `for` để quét các đỉnh và chọn đỉnh có thời gian nhỏ nhất. Ta lặp việc chọn này tối đa `V` lần:
 
 ```cpp
-priority_queue<pair<double, int>, vector<pair<double, int>>,
-                   greater<pair<double, int>>> pending;
+int viTriDinhNhoNhat = -1;
+double thoiGianNhoNhat = INFINITE_TIME;
+
+for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
+    int maDinh = danhSachMaDinh[chiSoDinh];
+
+    if (daXet[chiSoDinh] == false &&
+        ketQua.dist[maDinh] < thoiGianNhoNhat) {
+        thoiGianNhoNhat = ketQua.dist[maDinh];
+        viTriDinhNhoNhat = chiSoDinh;
+    }
+}
 ```
 
-`pair<double,int>` lưu `{time, nodeId}`. `greater` đảo thứ tự mặc định thành min-heap.
+Cách này có độ phức tạp `O(V^2 + E)`. Với 26 đỉnh, sự khác biệt thời gian không đáng kể trong mô hình; đổi lại, từng bước thuật toán nhìn thấy rõ và dễ trình bày.
 
-## 2. Dijkstra và stale entry (trạng thái cũ)
+## 2. Vì sao Dijkstra không cần stale entry?
 
-Một node có thể được đưa vào priority queue nhiều lần nếu tìm được nhiều đường đi tốt dần. Phiên bản hiện tại giữ cách viết gần với bài thực hành: lấy từng cặp ra rồi duyệt cạnh kề; không thêm nhánh kiểm tra trạng thái cũ để code ngắn và dễ theo dõi. Với mạng HCMUE 26 node, cách trình bày này phù hợp quy mô mô phỏng của đồ án.
+Ở phiên bản dùng `priority_queue`, một đỉnh có thể được đưa vào hàng đợi nhiều lần nếu tìm được nhiều đường đi tốt dần. Khi lấy trạng thái cũ ra, phải so sánh để bỏ qua nếu nó không còn là thời gian tốt nhất.
 
-## 3. Vì sao `parentNode` lưu node cha chứ không lưu node cha?
+Phiên bản hiện tại không đưa các cặp trạng thái vào hàng đợi. Mỗi lượt quét `daXet`, chọn đúng một đỉnh chưa xét có thời gian nhỏ nhất, đánh dấu nó rồi duyệt các cạnh kề. Vì vậy không có stale entry cần loại bỏ.
 
-Graph lưu adjacency bằng edge ID. Từ current node và edge, có thể tìm node kế tiếp/đứng trước bằng `edge.other(nodeId)`. Lưu parent edge còn cho phép khi truy vết lấy luôn `lengthKm` và thông tin cạnh.
+## 3. Vì sao `parentNode` lưu đỉnh cha thay vì lưu cạnh cha?
+
+`parentNode` lưu ID đỉnh đứng ngay trước đỉnh hiện tại. Khi truy vết, Graph có thể tìm cạnh nối hai đỉnh bằng `findEdge(dinhHienTai, dinhCha)`, sau đó lấy `lengthKm` và thông tin cạnh. Như vậy cấu trúc kết quả chỉ cần lưu ID đỉnh cha.
 
 ## 4. Vì sao truy vết đi từ đích về nguồn rồi mới reverse?
 
@@ -3492,7 +3636,7 @@ Dijkstra cập nhật cha khi một đường đến node được cải thiện
 
 ## 6. K-Center Exact và quay lui
 
-`searchStations()` thử tổ hợp. Mỗi lần chọn một node làm trạm, hàm cập nhật `nearest` để lưu khoảng cách nhỏ nhất hiện có từ từng node đến các trạm đã chọn. Khi đủ k trạm, lấy giá trị lớn nhất rồi so với nghiệm tốt nhất.
+`searchStations()` thử tổ hợp. Mỗi lần chọn một node làm trạm, hàm cập nhật `thoiGianDenTramGanNhat` để lưu thời gian nhỏ nhất từ từng node đến các trạm đã chọn. Khi đủ `k` trạm, lấy giá trị lớn nhất rồi so với `thoiGianXaNhatTotNhat`.
 
 Câu giải thích ngắn:
 
@@ -4011,7 +4155,7 @@ Số tổ hợp sẽ lớn và vét cạn có thể không khả thi. Khi đó c
 ## 2. Thuật toán
 
 - [ ] Giải thích được Graph và danh sách kề.
-- [ ] Giải thích được Dijkstra, priority queue, dist và parentNode.
+- [ ] Giải thích được Dijkstra, cách chọn đỉnh nhỏ nhất bằng vòng `for`, `dist`, `daXet`, `parentNode` và `INFINITE_TIME`.
 - [ ] Giải thích được `allPairsDijkstra()` và khẳng định đây không phải Floyd-Warshall.
 - [ ] Giải thích được công thức K-Center Exact và vì sao dùng vét cạn.
 - [ ] Giải thích được Greedy Dispatch và giới hạn không tối ưu toàn cục.

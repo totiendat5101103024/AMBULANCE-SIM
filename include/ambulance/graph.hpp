@@ -9,13 +9,9 @@
 
 #include "ambulance/geometry.hpp"
 #include "ambulance/road_type.hpp"
-
-using namespace std;
-
-
 struct Node {
     int id = -1;
-    string label;
+    std::string label;
     double x = 0.0;
     double y = 0.0;
     bool isIntersection = false;
@@ -33,71 +29,72 @@ struct Edge {
     double timeH = 0.0;
     double timeMin = 0.0;
 
-    int other(int nodeId) const { return nodeId == u ? v : u; }
+    int other(int maDinh) const { return maDinh == u ? v : u; }
 };
 
 struct AddRoadResult {
-    vector<int> createdEdges;
-    vector<int> createdNodes;
-    vector<int> mergedNodes;
-    vector<int> removedEdges;
+    std::vector<int> createdEdges;
+    std::vector<int> createdNodes;
+    std::vector<int> mergedNodes;
+    std::vector<int> removedEdges;
 };
 
 class Graph {
 public:
     // Cac ham thay doi do thi tra ve true neu thanh cong, false neu that bai.
-    bool addNode(double x, double y, int& newNodeId);
-    bool addNode(double x, double y, const string& label, bool isIntersection,
-                 int& newNodeId);
-    bool moveNode(int nodeId, double x, double y, bool recalcEdges);
-    bool removeNode(int nodeId);
+    bool addNode(double toaDoX, double toaDoY, int& maDinhMoi);
+    bool addNode(double toaDoX, double toaDoY, const std::string& nhan, bool laGiaoLo,
+                 int& maDinhMoi);
+    bool moveNode(int maDinh, double toaDoX, double toaDoY, bool tinhLaiCanh);
+    bool removeNode(int maDinh);
 
-    bool addEdge(int u, int v, RoadType type, double lengthKm, double speedKmh,
-                 int& newEdgeId);
+    bool addEdge(int dinhDau, int dinhCuoi, RoadType loaiDuong,
+                 double chieuDaiKm, double tocDoKmH, int& maCanhMoi);
 
     // Dùng cho dữ liệu đã có timeMin (ví dụ HCMUE). Không kiểm tra dải vận tốc
     // của loại đường; speedKmh được suy ra từ length/timeMin để giữ invariant
     // t = s/v và trọng số thuật toán đúng bằng timeMin được cung cấp.
-    bool addEdgeWithTime(int u, int v, RoadType type, double lengthKm, double timeMin,
-                         int& newEdgeId);
-    bool removeEdge(int edgeId);
+    bool addEdgeWithTime(int dinhDau, int dinhCuoi, RoadType loaiDuong,
+                         double chieuDaiKm, double thoiGianPhut, int& maCanhMoi);
+    bool removeEdge(int maCanh);
 
-    bool addRoad(int a, int b, RoadType type, double lengthKm, double speedKmh,
-                 double mergeRadius, AddRoadResult& result);
+    bool addRoad(int dinhDau, int dinhCuoi, RoadType loaiDuong,
+                 double chieuDaiKm, double tocDoKmH, double banKinhGop,
+                 AddRoadResult& ketQua);
 
     // Cac ham doc du lieu cung tra ve bool de tranh truy cap phan tu khong ton tai.
-    bool getNode(int nodeId, Node& result) const;
-    bool getEdge(int edgeId, Edge& result) const;
+    bool getNode(int maDinh, Node& ketQua) const;
+    bool getEdge(int maCanh, Edge& ketQua) const;
     // Lay danh sach cac canh noi truc tiep voi mot node (dung trong Dijkstra).
-    vector<Edge> getIncidentEdges(int nodeId) const;
+    std::vector<Edge> getIncidentEdges(int maDinh) const;
 
-    bool hasNode(int nodeId) const;
-    bool hasEdge(int edgeId) const;
-    int findEdge(int u, int v) const;
+    bool hasNode(int maDinh) const;
+    bool hasEdge(int maCanh) const;
+    int findEdge(int dinhDau, int dinhCuoi) const;
 
-    vector<int> nodeIds() const;
-    vector<int> edgeIds() const;
+    std::vector<int> nodeIds() const;
+    std::vector<int> edgeIds() const;
     int nodeCount() const { return nodes_.size(); }
     int edgeCount() const { return edges_.size(); }
 
-    int findNodeNear(Point p, double radius) const;
-    bool splitEdgeAt(int edgeId, int nodeId, pair<int, int>& newEdges,
-                     bool recalcFromCoords);
-    string nextIntersectionLabel();
+    int findNodeNear(Point diem, double banKinh) const;
+    bool splitEdgeAt(int maCanh, int maDinh, std::pair<int, int>& cacCanhMoi,
+                     bool tinhLaiTuToaDo);
+    std::string nextIntersectionLabel();
 
     bool checkInvariants() const;
     void clear();
 
 private:
-    string nextAutoLabel();
+    std::string nextAutoLabel();
 
-    map<int, Node> nodes_;
-    map<int, Edge> edges_;
-    map<int, set<int>> adj_;
+    std::map<int, Node> nodes_;
+    std::map<int, Edge> edges_;
+    std::map<int, std::set<int>> adj_;
     int nextNodeId_ = 0;
     int nextEdgeId_ = 0;
     int autoLabelCounter_ = 0;
     int intersectionCounter_ = 0;
 };
 
-string excelStyleLabel(int index);
+std::string excelStyleLabel(int chiSo);

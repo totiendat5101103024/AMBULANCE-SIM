@@ -6,7 +6,7 @@ Mọi tuyến đường là hai chiều, có thể rẽ tại mọi nút giao đ
 
 ## Tài liệu
 
-Hướng dẫn v2.9 phản ánh source hiện tại: thuật toán viết theo từng bước, dùng `using namespace std;`, không dùng `namespace amb`, ưu tiên `int` và trình bày thuật toán theo từng bước. CoreApi chỉ trả mã vị trí khi dữ liệu Web không hợp lệ.
+Hai tài liệu trong `docs/` được cập nhật theo đúng source đi kèm và cách viết C++ dễ học: biến cục bộ trong các thuật toán chính dùng tiếng Việt không dấu; `.cpp` dùng `using namespace std;`, còn `.hpp` không dùng directive này và ghi rõ `std::`; Dijkstra dùng hai vòng `for` để chọn đỉnh chưa xét có thời gian nhỏ nhất. Tên class, struct, hàm, thuộc tính và khóa JSON vẫn giữ tiếng Anh để không làm thay đổi giao diện giữa các module.
 
 - PDF: [docs/HUONG_DAN_AMBULANCE_v2.9.pdf](docs/HUONG_DAN_AMBULANCE_v2.9.pdf)
 - Markdown: [docs/HUONG_DAN_AMBULANCE_v2.9.md](docs/HUONG_DAN_AMBULANCE_v2.9.md)
@@ -72,11 +72,13 @@ cmake --build build-wasm --parallel 2
 
 Sau đó kiểm tra hai artifact và chạy lại toàn bộ test.
 
-## Quy ước code C++ của v2.9
+## Quy ước code C++ của bản Beginner C++
 
-- Dùng `using namespace std;` và không dùng `namespace amb`.
+- Các file `.cpp` dùng `using namespace std;`; các file `.hpp` không dùng directive này và ghi rõ `std::vector`, `std::string`, `std::map`... khi cần.
+- Không dùng `namespace amb`; các class, struct và hàm của đồ án giữ tên tiếng Anh.
+- Tên biến cục bộ và tham số trong các thuật toán chính dùng tiếng Việt không dấu theo camelCase, ví dụ `dinhHienTai`, `thoiGianMoi`, `soLuongTram`.
 - Dùng `int` cho ID, chỉ số và biến đếm; dùng `double` cho thời gian/khoảng cách có phần thập phân.
-- Dijkstra viết trực tiếp `priority_queue<pair<double, int>, vector<pair<double, int>>, greater<pair<double, int>>>`.
-- Dùng `1e15` để biểu diễn chưa tìm thấy đường đi; CoreApi chuyển giá trị này thành `null` trong JSON.
+- Dijkstra chọn đỉnh chưa xét có thời gian nhỏ nhất bằng vòng `for`, không dùng `priority_queue`; độ phức tạp là `O(V^2 + E)`.
+- Dùng hằng `INFINITE_TIME` được khai báo một lần trong `shortest_path.hpp` để biểu diễn chưa tìm thấy đường đi; CoreApi chuyển trường hợp này thành `null` trong JSON.
 - Phép toán điểm dùng các hàm `addPoints()`, `subtractPoints()`, `multiplyPoint()` thay vì nạp chồng toán tử.
 - Giữ kiểm tra dữ liệu ở ranh giới JSON/CoreApi và giữ điều kiện cần thiết để bảo vệ Graph; không lặp lại cùng kiểm tra bên trong thuật toán.

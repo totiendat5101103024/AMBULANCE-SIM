@@ -346,7 +346,7 @@ string CoreApi::distanceMatrix() const {
     for (const auto& row : matrix.time) {
         writer.beginArray();
         for (double hours : row) {
-            if (hours >= 1e15) {
+            if (hours >= INFINITE_TIME) {
                 writer.null();
             } else {
                 writer.value(hours * MINUTES_PER_HOUR);

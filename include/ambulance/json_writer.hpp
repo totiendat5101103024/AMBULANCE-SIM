@@ -3,19 +3,15 @@
 
 #include <string>
 #include <vector>
-
-using namespace std;
-
-
 class JsonWriter {
 public:
     JsonWriter& beginObject();
     JsonWriter& endObject();
     JsonWriter& beginArray();
     JsonWriter& endArray();
-    JsonWriter& key(const string& k);
+    JsonWriter& key(const std::string& k);
 
-    JsonWriter& value(const string& v);
+    JsonWriter& value(const std::string& v);
     JsonWriter& value(const char* v);
     JsonWriter& value(double v);
     JsonWriter& value(int v);
@@ -23,17 +19,17 @@ public:
     JsonWriter& null();
 
     template <typename T>
-    JsonWriter& field(const string& k, const T& v) {
+    JsonWriter& field(const std::string& k, const T& v) {
         key(k);
         return value(v);
     }
 
-    const string& str() const { return out_; }
-    static string escape(const string& s);
+    const std::string& str() const { return out_; }
+    static std::string escape(const std::string& s);
 
 private:
     void beforeValue();
-    string out_;
-    vector<bool> first_;
+    std::string out_;
+    std::vector<bool> first_;
     bool afterKey_ = false;
 };

@@ -9,10 +9,6 @@
 #include <vector>
 
 #include "ambulance/graph.hpp"
-
-using namespace std;
-
-
 struct StationAssignment {
     int nodeId = -1;         // đỉnh được gán
     int stationNodeId = -1;  // trạm gần nhất
@@ -20,11 +16,12 @@ struct StationAssignment {
 };
 
 struct ExactPlacementResult {
-    vector<int> stationNodeIds;  // đúng k ID, tăng dần (lexicographic)
+    std::vector<int> stationNodeIds;  // đúng k ID, tăng dần (lexicographic)
     double maxTimeMin = 0.0;          // objective minimax (phút)
     bool exact = true;
-    vector<StationAssignment> assignments;  // mỗi node đúng một assignment
+    std::vector<StationAssignment> assignments;  // mỗi node đúng một assignment
 };
 
 // Trả false nếu k không hợp lệ hoặc không có nghiệm hữu hạn.
-bool calculateStationPlacement(const Graph& graph, int k, ExactPlacementResult& result);
+bool calculateStationPlacement(const Graph& doThi, int soTramCanDat,
+                               ExactPlacementResult& ketQua);

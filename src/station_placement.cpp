@@ -7,102 +7,122 @@
 
 using namespace std;
 
-
-
-const double TIE = 1e-12;
+const double SAI_SO_SO_SANH = 1e-12;
 
 // Thu cac to hop k dinh lam tram bang de quy.
-void searchStations(const DistanceMatrix& matrix, int k, int start,
-                    vector<int>& current,
-                    vector<vector<double>>& nearest,
-                    vector<int>& best, double& bestMax) {
-    const int count = matrix.size();
-    const int depth = current.size();
+void searchStations(const DistanceMatrix& maTranThoiGian, int soTramCanDat,
+                    int viTriBatDau, vector<int>& cacViTriTramDangChon,
+                    vector<vector<double>>& thoiGianDenTramGanNhat,
+                    vector<int>& phuongAnTotNhat, double& thoiGianXaNhatTotNhat) {
+    const int soLuongDinh = maTranThoiGian.size();
+    const int soTramDaChon = cacViTriTramDangChon.size();
 
     // Da chon du k tram: tinh thoi gian xa nhat den tram gan nhat.
-    if (depth == k) {
-        double currentMax = 0.0;
-        for (int i = 0; i < count; i++) {
-            currentMax = max(currentMax, nearest[depth][i]);
+    if (soTramDaChon == soTramCanDat) {
+        double thoiGianXaNhatHienTai = 0.0;
+
+        for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
+            thoiGianXaNhatHienTai = max(
+                thoiGianXaNhatHienTai,
+                thoiGianDenTramGanNhat[soTramDaChon][chiSoDinh]
+            );
         }
 
-        if (best.empty() || currentMax < bestMax - TIE) {
-            bestMax = currentMax;
-            best = current;
+        if (phuongAnTotNhat.empty() ||
+            thoiGianXaNhatHienTai < thoiGianXaNhatTotNhat - SAI_SO_SO_SANH) {
+            thoiGianXaNhatTotNhat = thoiGianXaNhatHienTai;
+            phuongAnTotNhat = cacViTriTramDangChon;
         }
         return;
     }
 
     // Thu tung dinh lam tram tiep theo. Chi chon index lon hon tram truoc.
-    for (int center = start; center <= count - (k - depth); center++) {
-        for (int i = 0; i < count; i++) {
-            nearest[depth + 1][i] =
-                min(nearest[depth][i], matrix.time[center][i]);
+    for (int chiSoTram = viTriBatDau;
+         chiSoTram <= soLuongDinh - (soTramCanDat - soTramDaChon);
+         chiSoTram++) {
+
+        for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
+            thoiGianDenTramGanNhat[soTramDaChon + 1][chiSoDinh] = min(
+                thoiGianDenTramGanNhat[soTramDaChon][chiSoDinh],
+                maTranThoiGian.time[chiSoTram][chiSoDinh]
+            );
         }
 
-        current.push_back(center);
-        searchStations(matrix, k, center + 1, current, nearest, best, bestMax);
-        current.pop_back();
+        cacViTriTramDangChon.push_back(chiSoTram);
+
+        searchStations(
+            maTranThoiGian, soTramCanDat, chiSoTram + 1,
+            cacViTriTramDangChon, thoiGianDenTramGanNhat,
+            phuongAnTotNhat, thoiGianXaNhatTotNhat
+        );
+
+        cacViTriTramDangChon.pop_back();
     }
 }
 
 
+bool calculateStationPlacement(const Graph& doThi, int soTramCanDat,
+                               ExactPlacementResult& ketQua) {
+    ketQua = ExactPlacementResult();
 
-bool calculateStationPlacement(const Graph& graph, int k, ExactPlacementResult& result) {
-    result = ExactPlacementResult();
-
-    const int nodeCount = graph.nodeCount();
-    if (nodeCount == 0) {
+    const int soLuongDinh = doThi.nodeCount();
+    if (soLuongDinh == 0) {
         return false;
     }
-    if (k < 1 || k > nodeCount) {
-        return false;
-    }
-
-    DistanceMatrix matrix;
-    if (!allPairsDijkstra(graph, matrix)) {
+    if (soTramCanDat < 1 || soTramCanDat > soLuongDinh) {
         return false;
     }
 
-    vector<int> current;
-    vector<int> best;
-    vector<vector<double>> nearest(
-        k + 1, vector<double>(matrix.size(), 1e15));
-    double bestMax = 1e15;
-
-    searchStations(matrix, k, 0, current, nearest, best, bestMax);
-
-    if (best.empty() || bestMax >= 1e15) {
-        // Chính sách đã chốt: từ chối nếu không tồn tại nghiệm hữu hạn phủ mọi
-        // node. Không bỏ qua node bị cô lập và không coi 1e15 là nghiệm hợp lệ.
+    DistanceMatrix maTranThoiGian;
+    if (!allPairsDijkstra(doThi, maTranThoiGian)) {
         return false;
     }
 
-    result.exact = true;
-    result.maxTimeMin = bestMax * MINUTES_PER_HOUR;
+    vector<int> cacViTriTramDangChon;
+    vector<int> phuongAnTotNhat;
+    vector<vector<double>> thoiGianDenTramGanNhat(
+        soTramCanDat + 1,
+        vector<double>(maTranThoiGian.size(), INFINITE_TIME)
+    );
+    double thoiGianXaNhatTotNhat = INFINITE_TIME;
 
-    for (int centerIndex : best) {
-        result.stationNodeIds.push_back(
-            matrix.nodeIds[centerIndex]);
+    searchStations(
+        maTranThoiGian, soTramCanDat, 0, cacViTriTramDangChon,
+        thoiGianDenTramGanNhat, phuongAnTotNhat, thoiGianXaNhatTotNhat
+    );
+
+    if (phuongAnTotNhat.empty() || thoiGianXaNhatTotNhat >= INFINITE_TIME) {
+        // Tu choi neu khong co nghiem huu han phu moi node.
+        // Khong bo qua node bi co lap va khong coi INFINITE_TIME la nghiem hop le.
+        return false;
     }
 
-    for (int i = 0; i < matrix.size(); ++i) {
-        int bestStationNodeId = -1;
-        double bestHours = 1e15;
-        // centers đã theo thứ tự tăng dần; dùng '<' để tie-break node ID nhỏ hơn.
-        for (int centerIndex : best) {
-            const double hours = matrix.time[centerIndex][i];
-            if (hours < bestHours) {
-                bestHours = hours;
-                bestStationNodeId = matrix.nodeIds[centerIndex];
+    ketQua.exact = true;
+    ketQua.maxTimeMin = thoiGianXaNhatTotNhat * MINUTES_PER_HOUR;
+
+    for (int chiSoTram : phuongAnTotNhat) {
+        ketQua.stationNodeIds.push_back(maTranThoiGian.nodeIds[chiSoTram]);
+    }
+
+    for (int chiSoDinh = 0; chiSoDinh < maTranThoiGian.size(); chiSoDinh++) {
+        int maTramGanNhat = -1;
+        double thoiGianGanNhat = INFINITE_TIME;
+
+        // Cac tram da theo thu tu tang dan; dung '<' de uu tien node ID nho hon.
+        for (int chiSoTram : phuongAnTotNhat) {
+            double thoiGian = maTranThoiGian.time[chiSoTram][chiSoDinh];
+
+            if (thoiGian < thoiGianGanNhat) {
+                thoiGianGanNhat = thoiGian;
+                maTramGanNhat = maTranThoiGian.nodeIds[chiSoTram];
             }
         }
 
-        StationAssignment assignment;
-        assignment.nodeId = matrix.nodeIds[i];
-        assignment.stationNodeId = bestStationNodeId;
-        assignment.timeMin = bestHours * MINUTES_PER_HOUR;
-        result.assignments.push_back(assignment);
+        StationAssignment phanCong;
+        phanCong.nodeId = maTranThoiGian.nodeIds[chiSoDinh];
+        phanCong.stationNodeId = maTramGanNhat;
+        phanCong.timeMin = thoiGianGanNhat * MINUTES_PER_HOUR;
+        ketQua.assignments.push_back(phanCong);
     }
 
     return true;

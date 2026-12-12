@@ -6,37 +6,37 @@
 using namespace std;
 
 
-string excelStyleLabel(int index) {
-    string label;
-    int number = index + 1;
+string excelStyleLabel(int chiSo) {
+    string nhan;
+    int soDuong = chiSo + 1;
 
-    while (number > 0) {
-        const int remainder = (number - 1) % 26;
-        label.push_back('A' + remainder);
-        number = (number - 1) / 26;
+    while (soDuong > 0) {
+        const int phanDu = (soDuong - 1) % 26;
+        nhan.push_back('A' + phanDu);
+        soDuong = (soDuong - 1) / 26;
     }
 
-    reverse(label.begin(), label.end());
-    return label;
+    reverse(nhan.begin(), nhan.end());
+    return nhan;
 }
 
 string Graph::nextAutoLabel() {
     while (true) {
-        const string label = excelStyleLabel(autoLabelCounter_++);
-        if (label == "I") {
+        const string nhan = excelStyleLabel(autoLabelCounter_++);
+        if (nhan == "I") {
             continue;
         }
 
-        bool labelIsUsed = false;
-        for (const auto& item : nodes_) {
-            if (item.second.label == label) {
-                labelIsUsed = true;
+        bool nhanDaDuocSuDung = false;
+        for (const auto& phanTu : nodes_) {
+            if (phanTu.second.label == nhan) {
+                nhanDaDuocSuDung = true;
                 break;
             }
         }
 
-        if (!labelIsUsed) {
-            return label;
+        if (!nhanDaDuocSuDung) {
+            return nhan;
         }
     }
 }
@@ -46,271 +46,271 @@ string Graph::nextIntersectionLabel() {
     return "I" + to_string(intersectionCounter_);
 }
 
-bool Graph::addNode(double x, double y, int& newNodeId) {
-    return addNode(x, y, nextAutoLabel(), false, newNodeId);
+bool Graph::addNode(double toaDoX, double toaDoY, int& maDinhMoi) {
+    return addNode(toaDoX, toaDoY, nextAutoLabel(), false, maDinhMoi);
 }
 
-bool Graph::addNode(double x, double y, const string& label, bool isIntersection,
-                    int& newNodeId) {
-    newNodeId = -1;
+bool Graph::addNode(double toaDoX, double toaDoY, const string& nhan, bool laGiaoLo,
+                    int& maDinhMoi) {
+    maDinhMoi = -1;
 
-    if (!isfinite(x) || !isfinite(y)) {
+    if (!isfinite(toaDoX) || !isfinite(toaDoY)) {
         return false;
     }
 
-    const Point newPosition{x, y};
-    for (const auto& item : nodes_) {
-        if (samePoint(item.second.pos(), newPosition)) {
+    const Point viTriMoi{toaDoX, toaDoY};
+    for (const auto& phanTu : nodes_) {
+        if (samePoint(phanTu.second.pos(), viTriMoi)) {
             return false;
         }
     }
 
-    Node newNode;
-    newNode.id = nextNodeId_;
-    newNode.label = label;
-    newNode.x = x;
-    newNode.y = y;
-    newNode.isIntersection = isIntersection;
+    Node dinhMoi;
+    dinhMoi.id = nextNodeId_;
+    dinhMoi.label = nhan;
+    dinhMoi.x = toaDoX;
+    dinhMoi.y = toaDoY;
+    dinhMoi.isIntersection = laGiaoLo;
 
-    nodes_[newNode.id] = newNode;
-    adj_[newNode.id] = set<int>();
+    nodes_[dinhMoi.id] = dinhMoi;
+    adj_[dinhMoi.id] = set<int>();
 
-    newNodeId = nextNodeId_;
+    maDinhMoi = nextNodeId_;
     ++nextNodeId_;
     return true;
 }
 
-bool Graph::moveNode(int nodeId, double x, double y, bool recalcEdges) {
-    if (!isfinite(x) || !isfinite(y)) {
+bool Graph::moveNode(int maDinh, double toaDoX, double toaDoY, bool tinhLaiCanh) {
+    if (!isfinite(toaDoX) || !isfinite(toaDoY)) {
         return false;
     }
 
-    auto nodeIt = nodes_.find(nodeId);
-    auto adjacentIt = adj_.find(nodeId);
-    if (nodeIt == nodes_.end() || adjacentIt == adj_.end()) {
+    auto viTriDinh = nodes_.find(maDinh);
+    auto viTriDanhSachKe = adj_.find(maDinh);
+    if (viTriDinh == nodes_.end() || viTriDanhSachKe == adj_.end()) {
         return false;
     }
 
-    const Point newPosition{x, y};
-    for (const auto& item : nodes_) {
-        if (item.first != nodeId && samePoint(item.second.pos(), newPosition)) {
+    const Point viTriMoi{toaDoX, toaDoY};
+    for (const auto& phanTu : nodes_) {
+        if (phanTu.first != maDinh && samePoint(phanTu.second.pos(), viTriMoi)) {
             return false;
         }
     }
 
-    nodeIt->second.x = x;
-    nodeIt->second.y = y;
+    viTriDinh->second.x = toaDoX;
+    viTriDinh->second.y = toaDoY;
 
-    if (recalcEdges) {
-        for (int edgeId : adjacentIt->second) {
-            Edge& edge = edges_.find(edgeId)->second;
-            const Node& fromNode = nodes_.find(edge.u)->second;
-            const Node& toNode = nodes_.find(edge.v)->second;
-            const double distancePx = distance(fromNode.pos(), toNode.pos());
+    if (tinhLaiCanh) {
+        for (int maCanh : viTriDanhSachKe->second) {
+            Edge& canh = edges_.find(maCanh)->second;
+            const Node& dinhDau = nodes_.find(canh.u)->second;
+            const Node& dinhCuoi = nodes_.find(canh.v)->second;
+            const double khoangCachPixel = distance(dinhDau.pos(), dinhCuoi.pos());
 
-            edge.lengthKm = max(1e-4, pixelsToKm(distancePx));
-            edge.timeH = travelTimeHours(edge.lengthKm, edge.speedKmh);
-            edge.timeMin = travelTimeMinutes(edge.lengthKm, edge.speedKmh);
+            canh.lengthKm = max(1e-4, pixelsToKm(khoangCachPixel));
+            canh.timeH = travelTimeHours(canh.lengthKm, canh.speedKmh);
+            canh.timeMin = travelTimeMinutes(canh.lengthKm, canh.speedKmh);
         }
     }
 
     return true;
 }
 
-bool Graph::removeNode(int nodeId) {
-    auto adjacentIt = adj_.find(nodeId);
-    if (adjacentIt == adj_.end()) {
+bool Graph::removeNode(int maDinh) {
+    auto viTriDanhSachKe = adj_.find(maDinh);
+    if (viTriDanhSachKe == adj_.end()) {
         return false;
     }
 
     // Copy danh sach canh truoc vi removeEdge se thay doi adj_.
-    const vector<int> connectedEdges(adjacentIt->second.begin(), adjacentIt->second.end());
-    for (int edgeId : connectedEdges) {
-        removeEdge(edgeId);
+    const vector<int> danhSachCanhLienQuan(viTriDanhSachKe->second.begin(), viTriDanhSachKe->second.end());
+    for (int maCanh : danhSachCanhLienQuan) {
+        removeEdge(maCanh);
     }
 
-    adj_.erase(nodeId);
-    nodes_.erase(nodeId);
+    adj_.erase(maDinh);
+    nodes_.erase(maDinh);
     return true;
 }
 
-bool Graph::addEdge(int u, int v, RoadType type, double lengthKm, double speedKmh,
-                    int& newEdgeId) {
-    newEdgeId = -1;
+bool Graph::addEdge(int dinhDau, int dinhCuoi, RoadType loaiDuong, double chieuDaiKm, double tocDoKmH,
+                    int& maCanhMoi) {
+    maCanhMoi = -1;
 
-    auto fromIt = nodes_.find(u);
-    auto toIt = nodes_.find(v);
-    if (fromIt == nodes_.end() || toIt == nodes_.end() || u == v) {
+    auto viTriDinhDau = nodes_.find(dinhDau);
+    auto viTriDinhCuoi = nodes_.find(dinhCuoi);
+    if (viTriDinhDau == nodes_.end() || viTriDinhCuoi == nodes_.end() || dinhDau == dinhCuoi) {
         return false;
     }
 
-    const double defaultSpeed = defaultSpeedKmh(type);
-    if (defaultSpeed <= 0.0) {
+    const double tocDoMacDinh = defaultSpeedKmh(loaiDuong);
+    if (tocDoMacDinh <= 0.0) {
         return false;
     }
 
-    if (!isfinite(speedKmh)) {
+    if (!isfinite(tocDoKmH)) {
         return false;
     }
 
-    if (speedKmh <= 0.0) {
-        speedKmh = defaultSpeed;
+    if (tocDoKmH <= 0.0) {
+        tocDoKmH = tocDoMacDinh;
     }
 
-    if (lengthKm <= 0.0) {
-        const double distancePx = distance(fromIt->second.pos(), toIt->second.pos());
-        lengthKm = pixelsToKm(distancePx);
+    if (chieuDaiKm <= 0.0) {
+        const double khoangCachPixel = distance(viTriDinhDau->second.pos(), viTriDinhCuoi->second.pos());
+        chieuDaiKm = pixelsToKm(khoangCachPixel);
     }
 
-    if (!isfinite(lengthKm) || lengthKm <= 0.0) {
+    if (!isfinite(chieuDaiKm) || chieuDaiKm <= 0.0) {
         return false;
     }
 
-    if (findEdge(u, v) != -1) {
+    if (findEdge(dinhDau, dinhCuoi) != -1) {
         return false;
     }
 
-    Edge newEdge;
-    newEdge.id = nextEdgeId_;
-    newEdge.u = u;
-    newEdge.v = v;
-    newEdge.type = type;
-    newEdge.speedKmh = speedKmh;
-    newEdge.lengthKm = lengthKm;
-    newEdge.timeH = travelTimeHours(lengthKm, speedKmh);
-    newEdge.timeMin = travelTimeMinutes(lengthKm, speedKmh);
+    Edge canhMoi;
+    canhMoi.id = nextEdgeId_;
+    canhMoi.u = dinhDau;
+    canhMoi.v = dinhCuoi;
+    canhMoi.type = loaiDuong;
+    canhMoi.speedKmh = tocDoKmH;
+    canhMoi.lengthKm = chieuDaiKm;
+    canhMoi.timeH = travelTimeHours(chieuDaiKm, tocDoKmH);
+    canhMoi.timeMin = travelTimeMinutes(chieuDaiKm, tocDoKmH);
 
-    edges_[newEdge.id] = newEdge;
-    adj_[u].insert(newEdge.id);
-    adj_[v].insert(newEdge.id);
+    edges_[canhMoi.id] = canhMoi;
+    adj_[dinhDau].insert(canhMoi.id);
+    adj_[dinhCuoi].insert(canhMoi.id);
 
-    newEdgeId = nextEdgeId_;
+    maCanhMoi = nextEdgeId_;
     ++nextEdgeId_;
     return true;
 }
 
-bool Graph::addEdgeWithTime(int u, int v, RoadType type, double lengthKm, double timeMin,
-                            int& newEdgeId) {
-    newEdgeId = -1;
+bool Graph::addEdgeWithTime(int dinhDau, int dinhCuoi, RoadType loaiDuong, double chieuDaiKm, double thoiGianPhut,
+                            int& maCanhMoi) {
+    maCanhMoi = -1;
 
-    auto fromIt = nodes_.find(u);
-    auto toIt = nodes_.find(v);
-    if (fromIt == nodes_.end() || toIt == nodes_.end() || u == v) {
+    auto viTriDinhDau = nodes_.find(dinhDau);
+    auto viTriDinhCuoi = nodes_.find(dinhCuoi);
+    if (viTriDinhDau == nodes_.end() || viTriDinhCuoi == nodes_.end() || dinhDau == dinhCuoi) {
         return false;
     }
-    if (!isfinite(lengthKm) || lengthKm <= 0.0) {
+    if (!isfinite(chieuDaiKm) || chieuDaiKm <= 0.0) {
         return false;
     }
-    if (!isfinite(timeMin) || timeMin <= 0.0) {
-        return false;
-    }
-
-    if (findEdge(u, v) != -1) {
+    if (!isfinite(thoiGianPhut) || thoiGianPhut <= 0.0) {
         return false;
     }
 
-    const double timeH = timeMin / MINUTES_PER_HOUR;
-    const double speedKmh = lengthKm / timeH;
-    if (!isfinite(speedKmh) || speedKmh <= 0.0) {
+    if (findEdge(dinhDau, dinhCuoi) != -1) {
         return false;
     }
 
-    Edge newEdge;
-    newEdge.id = nextEdgeId_;
-    newEdge.u = u;
-    newEdge.v = v;
-    newEdge.type = type;
-    newEdge.speedKmh = speedKmh;
-    newEdge.lengthKm = lengthKm;
-    newEdge.timeH = timeH;
-    newEdge.timeMin = timeMin;
+    const double thoiGianGio = thoiGianPhut / MINUTES_PER_HOUR;
+    const double tocDoKmH = chieuDaiKm / thoiGianGio;
+    if (!isfinite(tocDoKmH) || tocDoKmH <= 0.0) {
+        return false;
+    }
 
-    edges_[newEdge.id] = newEdge;
-    adj_[u].insert(newEdge.id);
-    adj_[v].insert(newEdge.id);
+    Edge canhMoi;
+    canhMoi.id = nextEdgeId_;
+    canhMoi.u = dinhDau;
+    canhMoi.v = dinhCuoi;
+    canhMoi.type = loaiDuong;
+    canhMoi.speedKmh = tocDoKmH;
+    canhMoi.lengthKm = chieuDaiKm;
+    canhMoi.timeH = thoiGianGio;
+    canhMoi.timeMin = thoiGianPhut;
 
-    newEdgeId = nextEdgeId_;
+    edges_[canhMoi.id] = canhMoi;
+    adj_[dinhDau].insert(canhMoi.id);
+    adj_[dinhCuoi].insert(canhMoi.id);
+
+    maCanhMoi = nextEdgeId_;
     ++nextEdgeId_;
     return true;
 }
 
-bool Graph::removeEdge(int edgeId) {
+bool Graph::removeEdge(int maCanh) {
 
-    auto edgeIt = edges_.find(edgeId);
-    if (edgeIt == edges_.end()) {
+    auto viTriCanh = edges_.find(maCanh);
+    if (viTriCanh == edges_.end()) {
         return false;
     }
 
-    auto fromIt = adj_.find(edgeIt->second.u);
-    auto toIt = adj_.find(edgeIt->second.v);
-    if (fromIt == adj_.end() || toIt == adj_.end()) {
+    auto viTriDinhDau = adj_.find(viTriCanh->second.u);
+    auto viTriDinhCuoi = adj_.find(viTriCanh->second.v);
+    if (viTriDinhDau == adj_.end() || viTriDinhCuoi == adj_.end()) {
         return false;
     }
 
-    fromIt->second.erase(edgeId);
-    toIt->second.erase(edgeId);
-    edges_.erase(edgeIt);
+    viTriDinhDau->second.erase(maCanh);
+    viTriDinhCuoi->second.erase(maCanh);
+    edges_.erase(viTriCanh);
     return true;
 }
 
-bool Graph::getNode(int nodeId, Node& result) const {
-    result = Node();
-    auto it = nodes_.find(nodeId);
-    if (it == nodes_.end()) {
+bool Graph::getNode(int maDinh, Node& ketQua) const {
+    ketQua = Node();
+    auto viTriDinh = nodes_.find(maDinh);
+    if (viTriDinh == nodes_.end()) {
         return false;
     }
 
-    result = it->second;
+    ketQua = viTriDinh->second;
     return true;
 }
 
-bool Graph::getEdge(int edgeId, Edge& result) const {
-    result = Edge();
-    auto it = edges_.find(edgeId);
-    if (it == edges_.end()) {
+bool Graph::getEdge(int maCanh, Edge& ketQua) const {
+    ketQua = Edge();
+    auto viTriCanh = edges_.find(maCanh);
+    if (viTriCanh == edges_.end()) {
         return false;
     }
 
-    result = it->second;
+    ketQua = viTriCanh->second;
     return true;
 }
 
-vector<Edge> Graph::getIncidentEdges(int nodeId) const {
-    vector<Edge> result;
+vector<Edge> Graph::getIncidentEdges(int maDinh) const {
+    vector<Edge> ketQua;
 
-    auto it = adj_.find(nodeId);
-    if (it == adj_.end()) {
-        return result;
+    auto viTriDanhSachKe = adj_.find(maDinh);
+    if (viTriDanhSachKe == adj_.end()) {
+        return ketQua;
     }
 
-    for (int edgeId : it->second) {
-        auto edgeIt = edges_.find(edgeId);
-        if (edgeIt != edges_.end()) {
-            result.push_back(edgeIt->second);
+    for (int maCanh : viTriDanhSachKe->second) {
+        auto viTriCanh = edges_.find(maCanh);
+        if (viTriCanh != edges_.end()) {
+            ketQua.push_back(viTriCanh->second);
         }
     }
 
-    return result;
+    return ketQua;
 }
 
-bool Graph::hasNode(int nodeId) const {
-    return nodes_.count(nodeId) > 0;
+bool Graph::hasNode(int maDinh) const {
+    return nodes_.count(maDinh) > 0;
 }
 
-bool Graph::hasEdge(int edgeId) const {
-    return edges_.count(edgeId) > 0;
+bool Graph::hasEdge(int maCanh) const {
+    return edges_.count(maCanh) > 0;
 }
 
-int Graph::findEdge(int u, int v) const {
-    auto adjacentIt = adj_.find(u);
-    if (adjacentIt == adj_.end()) {
+int Graph::findEdge(int dinhDau, int dinhCuoi) const {
+    auto viTriDanhSachKe = adj_.find(dinhDau);
+    if (viTriDanhSachKe == adj_.end()) {
         return -1;
     }
 
-    for (int edgeId : adjacentIt->second) {
-        auto edgeIt = edges_.find(edgeId);
-        if (edgeIt != edges_.end() && edgeIt->second.other(u) == v) {
-            return edgeId;
+    for (int maCanh : viTriDanhSachKe->second) {
+        auto viTriCanh = edges_.find(maCanh);
+        if (viTriCanh != edges_.end() && viTriCanh->second.other(dinhDau) == dinhCuoi) {
+            return maCanh;
         }
     }
 
@@ -318,36 +318,36 @@ int Graph::findEdge(int u, int v) const {
 }
 
 vector<int> Graph::nodeIds() const {
-    vector<int> ids;
-    ids.reserve(nodes_.size());
-    for (const auto& item : nodes_) {
-        ids.push_back(item.first);
+    vector<int> danhSachMa;
+    danhSachMa.reserve(nodes_.size());
+    for (const auto& phanTu : nodes_) {
+        danhSachMa.push_back(phanTu.first);
     }
-    return ids;
+    return danhSachMa;
 }
 
 vector<int> Graph::edgeIds() const {
-    vector<int> ids;
-    ids.reserve(edges_.size());
-    for (const auto& item : edges_) {
-        ids.push_back(item.first);
+    vector<int> danhSachMa;
+    danhSachMa.reserve(edges_.size());
+    for (const auto& phanTu : edges_) {
+        danhSachMa.push_back(phanTu.first);
     }
-    return ids;
+    return danhSachMa;
 }
 
-int Graph::findNodeNear(Point point, double radius) const {
-    int bestId = -1;
-    double bestDistance = radius;
+int Graph::findNodeNear(Point diem, double banKinh) const {
+    int maDinhGanNhat = -1;
+    double khoangCachGanNhat = banKinh;
 
-    for (const auto& item : nodes_) {
-        const double currentDistance = distance(item.second.pos(), point);
-        if (currentDistance <= bestDistance) {
-            bestDistance = currentDistance;
-            bestId = item.first;
+    for (const auto& phanTu : nodes_) {
+        const double khoangCachHienTai = distance(phanTu.second.pos(), diem);
+        if (khoangCachHienTai <= khoangCachGanNhat) {
+            khoangCachGanNhat = khoangCachHienTai;
+            maDinhGanNhat = phanTu.first;
         }
     }
 
-    return bestId;
+    return maDinhGanNhat;
 }
 
 bool Graph::checkInvariants() const {
@@ -355,49 +355,49 @@ bool Graph::checkInvariants() const {
         return false;
     }
 
-    set<pair<int, int>> seenPairs;
-    for (const auto& item : edges_) {
-        const Edge& currentEdge = item.second;
-        if (currentEdge.id != item.first) {
+    set<pair<int, int>> cacCapDinhDaKiemTra;
+    for (const auto& phanTu : edges_) {
+        const Edge& canhHienTai = phanTu.second;
+        if (canhHienTai.id != phanTu.first) {
             return false;
         }
-        if (!hasNode(currentEdge.u) || !hasNode(currentEdge.v)) {
+        if (!hasNode(canhHienTai.u) || !hasNode(canhHienTai.v)) {
             return false;
         }
-        if (currentEdge.u == currentEdge.v) {
-            return false;
-        }
-
-        auto fromIt = adj_.find(currentEdge.u);
-        auto toIt = adj_.find(currentEdge.v);
-        if (fromIt == adj_.end() || toIt == adj_.end() ||
-            !fromIt->second.count(currentEdge.id) || !toIt->second.count(currentEdge.id)) {
+        if (canhHienTai.u == canhHienTai.v) {
             return false;
         }
 
-        const auto key = make_pair(min(currentEdge.u, currentEdge.v),
-                                        max(currentEdge.u, currentEdge.v));
-        if (!seenPairs.insert(key).second) {
+        auto viTriDinhDau = adj_.find(canhHienTai.u);
+        auto viTriDinhCuoi = adj_.find(canhHienTai.v);
+        if (viTriDinhDau == adj_.end() || viTriDinhCuoi == adj_.end() ||
+            !viTriDinhDau->second.count(canhHienTai.id) || !viTriDinhCuoi->second.count(canhHienTai.id)) {
             return false;
         }
-        if (!(currentEdge.lengthKm > 0.0) || !(currentEdge.timeH > 0.0)) {
+
+        const auto capDinh = make_pair(min(canhHienTai.u, canhHienTai.v),
+                                        max(canhHienTai.u, canhHienTai.v));
+        if (!cacCapDinhDaKiemTra.insert(capDinh).second) {
             return false;
         }
-        if (fabs(currentEdge.timeH - currentEdge.lengthKm / currentEdge.speedKmh) > 1e-12) {
+        if (!(canhHienTai.lengthKm > 0.0) || !(canhHienTai.timeH > 0.0)) {
+            return false;
+        }
+        if (fabs(canhHienTai.timeH - canhHienTai.lengthKm / canhHienTai.speedKmh) > 1e-12) {
             return false;
         }
     }
 
-    for (const auto& item : adj_) {
-        if (!hasNode(item.first)) {
+    for (const auto& phanTu : adj_) {
+        if (!hasNode(phanTu.first)) {
             return false;
         }
-        for (int edgeId : item.second) {
-            auto edgeIt = edges_.find(edgeId);
-            if (edgeIt == edges_.end()) {
+        for (int maCanh : phanTu.second) {
+            auto viTriCanh = edges_.find(maCanh);
+            if (viTriCanh == edges_.end()) {
                 return false;
             }
-            if (edgeIt->second.u != item.first && edgeIt->second.v != item.first) {
+            if (viTriCanh->second.u != phanTu.first && viTriCanh->second.v != phanTu.first) {
                 return false;
             }
         }

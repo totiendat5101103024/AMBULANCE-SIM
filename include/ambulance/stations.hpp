@@ -6,18 +6,14 @@
 #include <vector>
 
 #include "ambulance/graph.hpp"
-
-using namespace std;
-
-
 struct Station {
     int nodeId = -1;
     int number = 0;
     int capacity = 2;
     int available = 2;
 
-    string code() const { return "S" + to_string(number); }
-    string name() const { return "Trạm " + to_string(number); }
+    std::string code() const { return "S" + std::to_string(number); }
+    std::string name() const { return "Trạm " + std::to_string(number); }
 };
 
 class StationRegistry {
@@ -26,24 +22,24 @@ public:
     static const int MAX_VEHICLES = 2;
     static const int DEFAULT_VEHICLES = 2;
 
-    bool addStation(const Graph& graph, int nodeId, int vehicles);
-    bool removeStation(int nodeId);
-    bool setVehicles(int nodeId, int vehicles);
+    bool addStation(const Graph& doThi, int maDinh, int soLuongXe);
+    bool removeStation(int maDinh);
+    bool setVehicles(int maDinh, int soLuongXe);
 
-    bool has(int nodeId) const { return stations_.count(nodeId) > 0; }
-    vector<Station> list() const;
+    bool has(int maDinh) const { return stations_.count(maDinh) > 0; }
+    std::vector<Station> list() const;
     int size() const { return stations_.size(); }
 
     int totalCapacity() const;
     int totalAvailable() const;
-    bool consume(int nodeId, int count);
+    bool consume(int maDinh, int soLuong);
     void resetAvailability();
-    void syncWithGraph(const Graph& graph);
+    void syncWithGraph(const Graph& doThi);
     void clear();
 
 private:
-    bool validateVehicles(int vehicles) const;
+    bool validateVehicles(int soLuongXe) const;
 
-    map<int, Station> stations_;
+    std::map<int, Station> stations_;
     int nextNumber_ = 1;
 };

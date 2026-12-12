@@ -6,126 +6,126 @@ using namespace std;
 
 
 
-bool compareStationByNumber(const Station& left, const Station& right) {
-    return left.number < right.number;
+bool compareStationByNumber(const Station& tramBenTrai, const Station& tramBenPhai) {
+    return tramBenTrai.number < tramBenPhai.number;
 }
 
 
-bool StationRegistry::validateVehicles(int vehicles) const {
-    if (vehicles < MIN_VEHICLES || vehicles > MAX_VEHICLES) {
+bool StationRegistry::validateVehicles(int soLuongXe) const {
+    if (soLuongXe < MIN_VEHICLES || soLuongXe > MAX_VEHICLES) {
         return false;
     }
 
     return true;
 }
 
-bool StationRegistry::addStation(const Graph& graph, int nodeId, int vehicles) {
+bool StationRegistry::addStation(const Graph& doThi, int maDinh, int soLuongXe) {
 
-    if (!graph.hasNode(nodeId)) {
+    if (!doThi.hasNode(maDinh)) {
         return false;
     }
 
-    if (has(nodeId)) {
+    if (has(maDinh)) {
         return false;
     }
 
-    if (!validateVehicles(vehicles)) {
+    if (!validateVehicles(soLuongXe)) {
         return false;
     }
 
-    Station newStation;
-    newStation.nodeId = nodeId;
-    newStation.number = nextNumber_;
-    newStation.capacity = vehicles;
-    newStation.available = vehicles;
+    Station tramMoi;
+    tramMoi.nodeId = maDinh;
+    tramMoi.number = nextNumber_;
+    tramMoi.capacity = soLuongXe;
+    tramMoi.available = soLuongXe;
 
-    stations_[nodeId] = newStation;
+    stations_[maDinh] = tramMoi;
     ++nextNumber_;
     return true;
 }
 
-bool StationRegistry::removeStation(int nodeId) {
+bool StationRegistry::removeStation(int maDinh) {
 
-    auto stationIt = stations_.find(nodeId);
-    if (stationIt == stations_.end()) {
+    auto viTriTram = stations_.find(maDinh);
+    if (viTriTram == stations_.end()) {
         return false;
     }
 
-    stations_.erase(stationIt);
+    stations_.erase(viTriTram);
     return true;
 }
 
-bool StationRegistry::setVehicles(int nodeId, int vehicles) {
+bool StationRegistry::setVehicles(int maDinh, int soLuongXe) {
 
-    if (!validateVehicles(vehicles)) {
+    if (!validateVehicles(soLuongXe)) {
         return false;
     }
 
-    auto stationIt = stations_.find(nodeId);
-    if (stationIt == stations_.end()) {
+    auto viTriTram = stations_.find(maDinh);
+    if (viTriTram == stations_.end()) {
         return false;
     }
 
-    stationIt->second.capacity = vehicles;
-    stationIt->second.available = vehicles;
+    viTriTram->second.capacity = soLuongXe;
+    viTriTram->second.available = soLuongXe;
     return true;
 }
 
 
 vector<Station> StationRegistry::list() const {
-    vector<Station> result;
-    for (const auto& item : stations_) {
-        result.push_back(item.second);
+    vector<Station> ketQua;
+    for (const auto& phanTu : stations_) {
+        ketQua.push_back(phanTu.second);
     }
 
-    sort(result.begin(), result.end(), compareStationByNumber);
-    return result;
+    sort(ketQua.begin(), ketQua.end(), compareStationByNumber);
+    return ketQua;
 }
 
 int StationRegistry::totalCapacity() const {
-    int total = 0;
-    for (const auto& item : stations_) {
-        total += item.second.capacity;
+    int tongSoXe = 0;
+    for (const auto& phanTu : stations_) {
+        tongSoXe += phanTu.second.capacity;
     }
-    return total;
+    return tongSoXe;
 }
 
 int StationRegistry::totalAvailable() const {
-    int total = 0;
-    for (const auto& item : stations_) {
-        total += item.second.available;
+    int tongSoXe = 0;
+    for (const auto& phanTu : stations_) {
+        tongSoXe += phanTu.second.available;
     }
-    return total;
+    return tongSoXe;
 }
 
-bool StationRegistry::consume(int nodeId, int count) {
+bool StationRegistry::consume(int maDinh, int soLuong) {
 
-    auto stationIt = stations_.find(nodeId);
-    if (stationIt == stations_.end()) {
+    auto viTriTram = stations_.find(maDinh);
+    if (viTriTram == stations_.end()) {
         return false;
     }
 
-    if (count < 0 || count > stationIt->second.available) {
+    if (soLuong < 0 || soLuong > viTriTram->second.available) {
         return false;
     }
 
-    stationIt->second.available -= count;
+    viTriTram->second.available -= soLuong;
     return true;
 }
 
 
 void StationRegistry::resetAvailability() {
-    for (auto& item : stations_) {
-        item.second.available = item.second.capacity;
+    for (auto& phanTu : stations_) {
+        phanTu.second.available = phanTu.second.capacity;
     }
 }
 
-void StationRegistry::syncWithGraph(const Graph& graph) {
-    for (auto stationIt = stations_.begin(); stationIt != stations_.end();) {
-        if (!graph.hasNode(stationIt->first)) {
-            stationIt = stations_.erase(stationIt);
+void StationRegistry::syncWithGraph(const Graph& doThi) {
+    for (auto viTriTram = stations_.begin(); viTriTram != stations_.end();) {
+        if (!doThi.hasNode(viTriTram->first)) {
+            viTriTram = stations_.erase(viTriTram);
         } else {
-            ++stationIt;
+            ++viTriTram;
         }
     }
 }

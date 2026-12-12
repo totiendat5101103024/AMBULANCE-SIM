@@ -2,10 +2,6 @@
 #pragma once
 
 #include <string>
-
-using namespace std;
-
-
 const double PX_PER_KM = 60.0;
 const double KM_PER_PX = 1.0 / PX_PER_KM;
 const double MINUTES_PER_HOUR = 60.0;
@@ -17,7 +13,7 @@ enum class RoadType {
 };
 
 double defaultSpeedKmh(RoadType type);
-bool roadTypeFromString(const string& name, RoadType& out);
+bool roadTypeFromString(const std::string& name, RoadType& out);
 
 double pixelsToKm(double distPx);
 double travelTimeHours(double lengthKm, double speedKmh);
