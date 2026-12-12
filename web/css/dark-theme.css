@@ -208,13 +208,6 @@ html[data-theme="dark"] .euler-eq,
 html[data-theme="dark"] .adj-head { color: #93c5fd; }
 html[data-theme="dark"] .adj-neighbors { color: #bac8da; }
 
-html[data-theme="dark"] .toast-item {
-  color: #e6edf7; background: #172338; border-color: #3a4b63;
-  box-shadow: 0 8px 26px rgba(0, 0, 0, .34);
-}
-html[data-theme="dark"] .toast-item.toast-error { border-color: #9f4455; }
-html[data-theme="dark"] .toast-item.toast-success { border-color: #287a62; }
-html[data-theme="dark"] .toast-item.toast-warn { border-color: #8a682b; }
 html[data-theme="dark"] .drop-overlay { background: rgba(11, 18, 32, .84); }
 html[data-theme="dark"] .drop-card { color: #dce7f5; background: #172338; border-color: #465873; }
 html[data-theme="dark"] .drop-icon { color: #93c5fd; }
@@ -254,8 +247,5 @@ html[data-theme="dark"] .shortcut-grid > div { color: #d4deeb; background: #1929
 
 html[data-theme="dark"] .core-backend-badge { color: #fcd34d; background: #3b2f14; border-color: #6b5320; }
 html[data-theme="dark"] .core-backend-badge.ready { color: #6ee7b7; background: #14322a; border-color: #1f5f4b; }
-html[data-theme="dark"] .core-status-banner.is-loading { color: #fcd34d; background: #2a2410; border-color: #6b5320; }
-html[data-theme="dark"] .core-status-banner.is-ready { color: #6ee7b7; background: #122b23; border-color: #1f5f4b; }
-html[data-theme="dark"] .core-status-banner.is-error { color: #fca5a5; background: #2c1518; border-color: #7f2b33; }
 html[data-theme="dark"] .core-note { color: #a7b7cb; }
 html[data-theme="dark"] .core-note strong { color: #e0e9f5; }

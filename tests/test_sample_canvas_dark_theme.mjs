@@ -17,7 +17,7 @@ assert.match(renderer, /themeAwareLabelColors\(textColor, bgColor, borderColor\)
   'nhãn và tooltip cần dùng màu tương thích với theme');
 assert.match(renderer, /backgroundColor: 'rgba\(23, 35, 56, 0\.97\)'/,
   'nhãn sáng phải chuyển thành bề mặt tối khi dark mode');
-assert.match(main, /renderer\.js\?v=20261208sampledark1/,
+assert.match(main, /renderer\.js\?v=20261212schematic-houses-no-toast/,
   'renderer cần cache-buster mới để Vercel/browser tải bản đã sửa');
 
 // Exercise the shared canvas-label palette rather than only checking source text.
@@ -90,7 +90,7 @@ function renderSampleGraph(theme) {
   };
   sampleRenderer.bgManager = null;
   for (const method of [
-    '_drawFullViewportGrid', '_drawClosedFaces', '_drawVoronoiHalos', '_drawEdges',
+    '_drawFullViewportGrid', '_drawClosedFaces', '_drawRoadsideBuildings', '_drawVoronoiHalos', '_drawEdges',
     '_drawShortestPathHighlight', '_drawActiveVehicleRoutes', '_drawInteractivePreview',
     '_drawNodes', '_drawEdgeIncidents', '_drawHighlightRings', '_drawFleet',
     '_drawScreenEdgeRulers',
@@ -117,6 +117,72 @@ assert.ok(renderSampleGraph('dark').includes('#101827'),
   'render branch của đồ thị mẫu phải thật sự tô nền tối');
 assert.ok(renderSampleGraph('light').includes('#f3f5f7'),
   'render branch của đồ thị mẫu phải giữ nền sáng ở light mode');
+
+
+// HCMUE must use houses along roads and must not draw straight polygon chords.
+let roadsideCalls = 0;
+let faceCalls = 0;
+const schematicRenderer = Object.create(CanvasRenderer.prototype);
+schematicRenderer.canvas = { width: 800, height: 600 };
+schematicRenderer.ctx = makeRenderContext();
+schematicRenderer.camera = {
+  dpr: 1,
+  scale: 1,
+  offsetX: 0,
+  offsetY: 0,
+  viewportWidth: 800,
+  viewportHeight: 600,
+};
+schematicRenderer.bgManager = null;
+for (const method of [
+  '_drawFullViewportGrid', '_drawDatasetCenter', '_drawVoronoiHalos', '_drawEdges',
+  '_drawShortestPathHighlight', '_drawActiveVehicleRoutes', '_drawInteractivePreview',
+  '_drawNodes', '_drawEdgeIncidents', '_drawHighlightRings', '_drawFleet',
+  '_drawScreenEdgeRulers',
+]) schematicRenderer[method] = () => {};
+schematicRenderer._drawRoadsideBuildings = () => { roadsideCalls += 1; };
+schematicRenderer._drawClosedFaces = () => { faceCalls += 1; };
+schematicRenderer.render({
+  mapData: { mapType: 'schematic' },
+  showVoronoi: false,
+  placementResult: null,
+  stations: [],
+  graph: { edges: new Map(), nodes: new Map() },
+  selectedEdgeId: -1,
+  hoveredEdgeId: -1,
+  pathQuery: { result: null },
+  tool: 'select',
+  cursorInside: false,
+  highlightRings: [],
+  fleet: [],
+  marquee: null,
+}, 0);
+assert.equal(roadsideCalls, 1, 'HCMUE must draw roadside buildings');
+assert.equal(faceCalls, 0, 'HCMUE must not draw straight face diagonals');
+
+// The roadside placement method must actually create building footprints for a route.
+const drawOperations = { fills: 0 };
+const buildingContext = {
+  save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, moveTo() {},
+  lineTo() {}, closePath() {}, stroke() {},
+  fill() { drawOperations.fills += 1; },
+  set fillStyle(value) {}, set strokeStyle(value) {}, set lineWidth(value) {},
+};
+const roadsideGraph = {
+  nodes: new Map([
+    [0, { id: 0, x: 25, y: 300 }],
+    [1, { id: 1, x: 575, y: 300 }],
+  ]),
+  edges: new Map([
+    [0, { id: 0, u: 0, v: 1, geometry: [{ x: 25, y: 300 }, { x: 575, y: 300 }] }],
+  ]),
+  node(id) { return this.nodes.get(id); },
+};
+rendererInstance._drawRoadsideBuildings(buildingContext, {
+  graph: roadsideGraph,
+  mapData: { mapBounds: { minX: 0, minY: 0, maxX: 600, maxY: 600 } },
+});
+assert.ok(drawOperations.fills > 0, 'roadside placement must draw building shapes');
 
 globalThis.document = undefined;
 console.log('SAMPLE CANVAS DARK THEME TESTS: PASS');

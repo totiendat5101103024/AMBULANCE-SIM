@@ -12,7 +12,7 @@ import { tickSingleShotFrame, MAX_ACTIVE_PATIENTS_PER_BATCH } from './core/dispa
 import { AppState, ACCIDENT_EDIT_LOCK_MESSAGE } from './state.js';
 import { Camera } from './canvas/camera.js';
 import { BackgroundMapManager } from './canvas/bg_image.js';
-import { CanvasRenderer } from './canvas/renderer.js?v=20261208sampledark1';
+import { CanvasRenderer } from './canvas/renderer.js?v=20261212schematic-houses-no-toast';
 import { ToolbarUI } from './ui/toolbar.js';
 import { PanelsUI } from './ui/panels.js?v=20261208startupfix1';
 
@@ -70,31 +70,16 @@ class AmbulanceSimApp {
   }
 
   async _boot() {
-    this._setCoreStatus('loading', 'Đang nạp lõi WASM (Dijkstra · K-Center Exact · Greedy)…');
     try {
       await initAmbulanceCore();
-      this._setCoreStatus('ready', 'Lõi WASM đã sẵn sàng · backend wasm-cpp');
       await this.state.loadDemoScenario(true);
       this.camera.fitToNodes(this.state.graph.nodeList(), 95);
       this._updateZoomHud();
       this.refreshUI();
       await this._loadHCMUESample();
     } catch (error) {
-      this._setCoreStatus('error', `Không nạp được WASM: ${error.message}`);
-      this.showToast(`❌ Lõi WASM không nạp được: ${error.message}`, 'error');
       this.state.coreError = error.message;
       this.refreshUI();
-    }
-  }
-
-  _setCoreStatus(status, message) {
-    const banner = document.getElementById('coreStatusBanner');
-    if (!banner) return;
-    banner.classList.remove('hidden', 'is-loading', 'is-error', 'is-ready');
-    banner.classList.add(`is-${status}`);
-    banner.textContent = message;
-    if (status === 'ready') {
-      setTimeout(() => banner.classList.add('hidden'), 2400);
     }
   }
 
@@ -184,18 +169,8 @@ class AmbulanceSimApp {
     }
   }
 
-  showToast(message, type = 'info') {
-    const container = document.getElementById('toastContainer');
-    if (!container) return;
-    const item = document.createElement('div');
-    item.className = `toast-item toast-${type}`;
-    item.textContent = message;
-    container.appendChild(item);
-    setTimeout(() => {
-      item.style.opacity = '0';
-      item.style.transition = 'opacity 0.25s ease';
-      setTimeout(() => item.remove(), 260);
-    }, 2900);
+  showToast() {
+    // Popup notifications were removed to keep the map unobstructed.
   }
 
   _updateZoomHud() {

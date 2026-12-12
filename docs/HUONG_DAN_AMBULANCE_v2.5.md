@@ -1,7 +1,7 @@
 ---
 title: "Hướng dẫn tự code lại: Quy hoạch vị trí trạm cấp cứu"
 subtitle: "Đồ án Lý thuyết đồ thị và ứng dụng — C++17, WebAssembly & JavaScript (AMBULANCE-SIM LITE · WASM)"
-date: "Bản 2.4 chính thức — ngày 12/12/2026 (HCMUE schematic; road_type tinh gọn; C++ dùng int; xe quay về bệnh viện gốc)"
+date: "Bản 2.5 — ngày 12/12/2026 (nhà dọc đường HCMUE; bỏ đường chéo face; bỏ popup thông báo)"
 toc-title: "Mục lục"
 header-includes:
   - \usepackage{fvextra}
@@ -12,37 +12,39 @@ header-includes:
 
 # Giới thiệu và cách dùng tài liệu
 
-> **Phạm vi cập nhật v2.4.** Đây là hướng dẫn chính thức cho bản AMBULANCE-SIM LITE · WASM
+> **Phạm vi cập nhật v2.5.** Đây là hướng dẫn chính thức cho bản AMBULANCE-SIM LITE · WASM
 > dùng sơ đồ HCMUE giản lược. Tài liệu giữ lộ trình học và thứ tự các chương, nhưng ví dụ đã
 > được đồng bộ với source hiện tại: `int` cho ID/chỉ số/biến đếm; `road_type` chỉ giữ loại đường,
 > tốc độ mặc định và công thức thời gian; HCMUE có 10 nút, 18 tuyến; xe quay về đúng bệnh viện
 > gốc; giao diện không còn khung “Tùy chọn nâng cao”.
 
 Bản đồ HCMUE hiện tại là **sơ đồ vector giản lược** tại
-`web/data/hcmue_schematic_10nodes.json`: nền lưới nhẹ, 10 giao lộ và 18 tuyến đường. Không có
-lớp nền đường chi tiết hoặc footprint công trình. Hình học tuyến được rút gọn từ dữ liệu
-OpenStreetMap; metadata vẫn giữ attribution và giấy phép ODbL.
+`web/data/hcmue_schematic_10nodes.json`: nền lưới nhẹ, 10 giao lộ và 18 tuyến đường. Renderer
+tự đặt các footprint nhà nhỏ dọc hai bên polyline đường để tạo cảm giác có khu dân cư; không cần
+lưu dữ liệu nhà riêng trong JSON. Sơ đồ HCMUE không tô các miền `face` bằng cách nối thẳng hai
+đỉnh vì các đường chéo đó chỉ là dây cung của đồ thị, không phải đường giao thông thật. Hình học
+tuyến được rút gọn từ dữ liệu OpenStreetMap; metadata vẫn giữ attribution và giấy phép ODbL.
 
 > **Đọc trước khi gõ.** Bản này mô tả kiến trúc **Lite · WASM**: lõi C++17 (`include/ambulance/`,
 > `src/`) giữ Dijkstra, K-Center Exact và Greedy Dispatch một lượt. Trang Web gọi lõi qua adapter
 > `web/js/adapters/ambulance_wasm.js`, không có fallback JavaScript cho các thuật toán này.
 > JavaScript phụ trách giao diện, hình học chỉnh sửa, sơ đồ, đỉnh ảo cho tai nạn giữa đường và hoạt ảnh.
 >
-> **Trạng thái artifact trong ZIP v2.4:** môi trường đóng gói không có Emscripten, vì vậy hai file
-> `web/wasm/ambulance.js` và `web/wasm/ambulance.wasm` được giữ nguyên từ bản v2.3. Source C++ v2.4
-> đã được build/test native; 8 bài test Node tiếp tục xác nhận hợp đồng tích hợp với artifact WASM
-> hiện có. Khi có Emscripten, hãy build lại WASM từ source v2.4 theo Bước 15 trước khi phát hành
-> bản deploy mới.
+> **Trạng thái artifact trong ZIP v2.5:** môi trường đóng gói không có Emscripten, vì vậy hai file
+> `web/wasm/ambulance.js` và `web/wasm/ambulance.wasm` được giữ nguyên từ baseline v2.4 (artifact
+> trước đó được kế thừa từ v2.3). Source C++ không đổi so với v2.4; 8 bài test Node tiếp tục xác nhận
+> hợp đồng tích hợp với artifact WASM hiện có. Thay đổi v2.5 tập trung vào renderer và UI Web. Khi
+> có Emscripten, hãy build lại WASM từ source chính thức hiện tại theo Bước 15 trước khi deploy.
 
 Tài liệu hướng dẫn tự gõ lại đồ án **“Ứng dụng lý thuyết đồ thị trong quy hoạch vị trí trạm cấp
 cứu”** theo từng file và checkpoint. Mục tiêu là hiểu cấu trúc dữ liệu, thuật toán và lý do thiết
 kế, để bạn có thể tự sửa và trình bày với giảng viên.
 
-## Những gì đã thay đổi so với bản 1.0 (cập nhật hướng dẫn 2.4 chính thức)
+## Những gì đã thay đổi so với bản 1.0 (cập nhật hướng dẫn 2.5)
 
 Nếu bạn đã đọc bản cũ, đây là danh sách phải nhớ trước tiên:
 
-| Chủ đề | Bản 1.0 (code cũ) | Bản 2.4 (code hiện tại) |
+| Chủ đề | Bản 1.0 (code cũ) | Bản 2.5 (code hiện tại) |
 |---|---|---|
 | Xử lý lỗi C++ | `throw GraphError` | Hàm trả `bool`, lỗi ghi vào `std::string& errorMessage` |
 | Facade | `Engine` (23 hàm, trả JSON) | `CoreApi` (7 hàm, nhận/trả chuỗi JSON) |
@@ -238,7 +240,7 @@ vậy Dijkstra và Greedy không cần biết gì về “điểm giữa cạnh�
 chuỗi JSON và trả một chuỗi JSON. Lõi không include thư viện giao diện nào, nên test được bằng
 CTest và biên dịch sang WebAssembly mà không sửa.
 
-**Sơ đồ HCMUE chính là đồ thị tham chiếu.** File HCMUE chỉ có **10 đỉnh và 18 cạnh**; không tải mạng đường nền hoặc footprint công trình. Sơ đồ là lớp tham chiếu chỉ đọc: vẫn đặt trạm, đặt tai nạn và chạy điều phối được, nhưng không thêm/xóa đỉnh.
+**Sơ đồ HCMUE chính là đồ thị tham chiếu.** File HCMUE chỉ có **10 đỉnh và 18 cạnh**; không tải mạng đường nền hoặc lưu footprint công trình riêng. Renderer tự tạo các nhà giản lược dọc hai bên tuyến đường. Các đường chéo nối thẳng đỉnh không được vẽ trên HCMUE vì chúng chỉ là ranh giới `face` suy ra từ topology, không phải đường thật. Sơ đồ là lớp tham chiếu chỉ đọc: vẫn đặt trạm, đặt tai nạn và chạy điều phối được, nhưng không thêm/xóa đỉnh.
 
 ## Kiến trúc module
 
@@ -331,8 +333,8 @@ gửi đồ thị có id riêng, `CoreApi` phải giữ hai bảng ánh xạ id 
 |   |-- test_phase1_graph.cpp ... test_core_api.cpp
 |   `-- 8 file test_*.mjs
 |-- docs/
-|   |-- HUONG_DAN_AMBULANCE_v2.4.md
-|   `-- HUONG_DAN_AMBULANCE_v2.4.pdf
+|   |-- HUONG_DAN_AMBULANCE_v2.5.md
+|   `-- HUONG_DAN_AMBULANCE_v2.5.pdf
 `-- web/
     |-- index.html
     |-- css/ styles.css, light-map-theme.css, dark-theme.css
@@ -752,7 +754,7 @@ kịch bản, chương trình gọi **C++ qua WASM** đặt 2 trạm K-Center (*
 | `edges` | **18** tuyến đường, mỗi tuyến có một polyline đã giản lược |
 | `geometry` | Tổng cộng **110 điểm polyline**, đầu/cuối khớp với hai đỉnh của cạnh |
 | `timeMin` | Thời gian đã tính sẵn cho từng cạnh; được giữ nguyên khi nạp HCMUE |
-| `basemapRoads` / `buildings` | Không có — không tải nền đường hoặc footprint công trình |
+| `basemapRoads` / `buildings` | Không có trong JSON — nền đường không tải; renderer tự vẽ nhà dọc hai bên đường |
 | `editable` | `false` — sơ đồ HCMUE chỉ đọc |
 | `source` / `license` | OpenStreetMap contributors / ODbL 1.0; hình học đã giản lược và tái trình bày |
 
@@ -4793,8 +4795,11 @@ module thống kê JavaScript. Phần vẽ các miền hữu hạn của đồ t
 
 ### Tìm các miền của đồ thị phẳng (`planar_faces.js`)
 
-`extractClosedFaces` tìm mọi **miền hữu hạn** để tô màu nền như các khối nhà — một ứng dụng trực
-quan của khái niệm *face* trong công thức Euler.
+`extractClosedFaces` tìm mọi **miền hữu hạn** của đồ thị phẳng để minh họa khái niệm *face* trong
+công thức Euler. Bản đồ mẫu có thể tô các miền này như block phố. Riêng HCMUE dùng polyline cong
+được giản lược; nếu nối trực tiếp các đỉnh của một face bằng đoạn thẳng, renderer tạo ra các
+đường chéo không phải đường giao thông. Vì vậy HCMUE không gọi lớp vẽ `extractClosedFaces`, mà
+vẽ footprint nhà nhỏ dọc hai bên các polyline đường.
 
 ```javascript
 export function extractClosedFaces(graph) {
@@ -5656,7 +5661,11 @@ $\text{world} = (\text{screen} - \text{offset}) / s$. `zoomAt` giữ **điểm d
       this.bgManager.draw(ctx, cam);
     }
     this._drawFullViewportGrid(ctx, cam);
-    this._drawClosedFaces(ctx, state);
+    if (state.mapData?.mapType === 'schematic') {
+      this._drawRoadsideBuildings(ctx, state);
+    } else {
+      this._drawClosedFaces(ctx, state);
+    }
     if (state.mapData?.centerWorld) {
       this._drawDatasetCenter(ctx, state);
     }
@@ -5708,7 +5717,7 @@ $\text{world} = (\text{screen} - \text{offset}) / s$. `zoomAt` giữ **điểm d
 
 ```
 
-Renderer luôn vẽ nền theo theme, ảnh nền thủ công nếu người dùng nạp, lưới, miền phẳng, đồ thị, tuyến đường, tai nạn và đội xe. Không còn nhánh renderer riêng hoặc bộ đệm Canvas cho nền lưới. Quầng sáng phân vùng phục vụ (Voronoi trên đồ thị) dùng dữ liệu do C++ tính.
+Renderer luôn vẽ nền theo theme, ảnh nền thủ công nếu người dùng nạp, lưới, đồ thị, tuyến đường, tai nạn và đội xe. Với bản đồ HCMUE, `_drawRoadsideBuildings()` đặt footprint nhà đơn giản dọc hai bên polyline; không vẽ đường chéo từ các miền face. Với bản đồ mẫu có thể chỉnh sửa, `_drawClosedFaces()` vẫn tô block phố như trước. Quầng sáng phân vùng phục vụ (Voronoi trên đồ thị) dùng dữ liệu do C++ tính.
 
 ## Bước 14: `main.js`, giao diện và `index.html`
 
@@ -5717,8 +5726,8 @@ Renderer luôn vẽ nền theo theme, ảnh nền thủ công nếu người dù
 `index.html` gồm: thanh chỉ số `header.topbar` (|V|, |E|, số trạm, xe sẵn sàng, đang cứu, hoàn
 tất, chờ xe; huy hiệu backend `WASM · đang nạp`; nút Đổi giao diện sáng/tối), cột trái
 `aside#leftSidebar` (ba bước: **Bản đồ & Đường** → **Trạm cứu thương** → **Điều phối cứu hộ**, và
-các nhóm thao tác chính, vùng bản đồ `main#mapViewport` chứa `<canvas id="mapCanvas">`, dải
-trạng thái `#coreStatusBanner` và thanh công cụ nổi. **Không còn cột phải** (thẻ Đội xe, Euler,
+các nhóm thao tác chính, vùng bản đồ `main#mapViewport` chứa `<canvas id="mapCanvas">` và thanh
+công cụ nổi. Các popup/toast và dải trạng thái nổi đã được gỡ để không che bản đồ. **Không còn cột phải** (thẻ Đội xe, Euler,
 Danh sách kề, JSON của bản cũ đã bị bỏ). Không còn ngăn “Tùy chọn nâng cao” hay các điều khiển phụ dùng để bật/tắt lớp phân tích hoặc kịch
 bản thứ hai; nút nạp dữ liệu mẫu được đưa lên thanh công cụ nổi để thao tác chính luôn dễ thấy.
 Cuối trang nạp một module duy nhất:
@@ -5728,18 +5737,14 @@ Cuối trang nạp một module duy nhất:
 
 ```javascript
   async _boot() {
-    this._setCoreStatus('loading', 'Đang nạp lõi WASM (Dijkstra · K-Center Exact · Greedy)…');
     try {
       await initAmbulanceCore();
-      this._setCoreStatus('ready', 'Lõi WASM đã sẵn sàng · backend wasm-cpp');
       await this.state.loadDemoScenario(true);
       this.camera.fitToNodes(this.state.graph.nodeList(), 95);
       this._updateZoomHud();
       this.refreshUI();
       await this._loadHCMUESample();
     } catch (error) {
-      this._setCoreStatus('error', `Không nạp được WASM: ${error.message}`);
-      this.showToast(`[x] Lõi WASM không nạp được: ${error.message}`, 'error');
       this.state.coreError = error.message;
       this.refreshUI();
     }
@@ -5747,9 +5752,9 @@ Cuối trang nạp một module duy nhất:
 ```
 
 Thứ tự khởi động quan trọng: **WASM phải sẵn sàng trước** vì `loadDemoScenario(true)` gọi
-`runAutoStationPlacement` (C++). Lỗi nạp WASM được hiện ở dải trạng thái màu đỏ và toast; trang
-vẫn mở nhưng không đặt trạm/điều phối được. Vòng `requestAnimationFrame` được bật **trước**
-`_boot()` để bản đồ vẫn vẽ trong lúc chờ.
+`runAutoStationPlacement` (C++). Nếu lỗi nạp WASM, `coreError` được lưu trong trạng thái và huy
+hiệu backend trên thanh tiêu đề chuyển sang báo lỗi; không tạo popup che bản đồ. Vòng
+`requestAnimationFrame` được bật **trước** `_boot()` để bản đồ vẫn vẽ trong lúc chờ.
 
 ```javascript
   _loop(nowMs) {
@@ -5763,14 +5768,10 @@ vẫn mở nhưng không đặt trạm/điều phối được. Vòng `requestAn
       if (events.length > 0) {
         for (const ev of events) {
           let cat = 'info';
-          if (ev.type === 'vehicle_arrived') {
+          if (ev.type === 'vehicle_arrived' || ev.type === 'patient_loaded') {
             cat = 'dispatch';
-          } else if (ev.type === 'rescue_complete') {
+          } else if (ev.type === 'rescue_complete' || ev.type === 'mission_complete') {
             cat = 'success';
-            this.showToast(ev.message, 'success');
-          } else if (ev.type === 'mission_complete') {
-            cat = 'success';
-            this.showToast(ev.message, 'success');
           }
           this.state.addLog(ev.message, cat);
         }
@@ -5864,7 +5865,8 @@ Phím khác: `F` căn vừa khung nhìn, `Delete`/`Backspace` xóa các đỉnh 
 ```
 
 Mọi lời gọi C++ đều nằm trong `try/catch`: lỗi từ WASM (ví dụ “Số trạm k phải nằm trong [1, 13]”
-hoặc “Đồ thị không liên thông…”) hiện thẳng thành toast màu đỏ. Nút Random được bật/tắt bởi
+hoặc “Đồ thị không liên thông…”) được xử lý tại chỗ; giao diện không tạo popup/toast. Callback
+`showToast()` vẫn tồn tại dưới dạng hàm rỗng để các handler cũ không bị lỗi khi gọi. Nút Random được bật/tắt bởi
 `_syncRandomAccidentControls()`, hàm này hiển thị lý do ngay dưới nút (chưa đủ $k$ trạm, đang kiểm
 tra vùng tiếp cận bằng WASM, Demo đang chạy, còn hiện trường cũ…).
 
@@ -5872,15 +5874,15 @@ tra vùng tiếp cận bằng WASM, Demo đang chạy, còn hiện trường cũ
 liên tiếp, nhập tọa độ nhanh) và thẻ thông tin đỉnh/cạnh (đổi tên đường cho cả tuyến, đổi cấp
 đường, nhập độ dài km).
 
-**Checkpoint 14.** Chạy `python3 -m http.server 8080 --directory web`, mở trình duyệt: dải trạng
-thái chuyển sang “Lõi WASM đã sẵn sàng · backend wasm-cpp”; bản đồ HCMUE hiện ra với huy hiệu
+**Checkpoint 14.** Chạy `python3 -m http.server 8080 --directory web`, mở trình duyệt: huy hiệu backend
+trên thanh tiêu đề chuyển sang “WASM · wasm-cpp”; bản đồ HCMUE hiện ra với huy hiệu
 “HCMUE · SƠ ĐỒ GIẢN LƯỢC · 10 GIAO LỘ · 18 TUYẾN”, 2 trạm và hiện trường mặc định. Bấm Xuất kích:
 xe chạy theo kế hoạch Greedy, đón bệnh nhân rồi quay về đúng bệnh viện/trạm gốc.
 
 ## Bước 15: Build WebAssembly bằng Emscripten
 
 Artifact `web/wasm/ambulance.js` và `ambulance.wasm` **đã có sẵn** trong gói dự án, nhưng được
-kế thừa từ bản nền v2.3 và **chưa được biên dịch lại từ source C++ v2.4** vì môi trường đóng gói
+giữ từ baseline trước và **chưa được biên dịch lại từ source C++ v2.4** vì môi trường đóng gói
 không có Emscripten. Khi bạn sửa/bổ sung C++ bằng môi trường có Emscripten, hãy build lại hai
 artifact này theo các lệnh dưới đây rồi chạy lại Node tests.
 
@@ -6323,9 +6325,9 @@ Kết quả mong đợi (Node 22):
 | `test_hcmue_dataset.mjs` | `HCMUE dataset PASS: 10 nodes, 18 edges, 110 polyline points, no basemap.` | Cấu trúc file dữ liệu HCMUE |
 | `test_random_accidents.mjs` | `RANDOM ACCIDENT TESTS: PASS` + `HCMUE schematic PASS: ... 4 vehicles dispatched.` | Random trên bản đồ mẫu và HCMUE, đỉnh ảo, điều phối qua WASM thật |
 | `test_randomize_accidents_race.mjs` | `RANDOMIZE ACCIDENTS RACE TESTS: PASS` | Hai kịch bản race của `randomizeAccidents` |
-| `test_sample_canvas_dark_theme.mjs` | `SAMPLE CANVAS DARK THEME TESTS: PASS` | Bảng màu nhãn Canvas ở chế độ tối |
+| `test_sample_canvas_dark_theme.mjs` | `SAMPLE CANVAS DARK THEME TESTS: PASS` | Bảng màu, lớp nhà dọc đường HCMUE và không vẽ đường chéo face trên sơ đồ |
 | `test_theme_startup.mjs` | `THEME STARTUP TESTS: PASS` | Khôi phục giao diện sáng/tối khi mở trang |
-| `test_ui_features.mjs` | `UI FEATURES TESTS: PASS` | URL dữ liệu HCMUE resolve theo module; không còn ngăn thiết lập nâng cao |
+| `test_ui_features.mjs` | `UI FEATURES TESTS: PASS` | URL dữ liệu HCMUE; không còn ngăn nâng cao, popup toast hoặc banner nổi |
 | `test_vehicle_return.mjs` | `VEHICLE RETURN TESTS: PASS` | Xe đi hiện trường, nhận bệnh nhân và quay về đúng bệnh viện/trạm gốc; chỉ tính cứu sau khi về |
 
 Các test dùng `AppState` gọi **thật** vào `web/wasm/ambulance.wasm` (nhờ
@@ -6351,7 +6353,7 @@ Mở Web, bấm nút nạp dữ liệu mẫu, chọn “Mạng lưới mô phỏ
 | STT | Thao tác | Dữ liệu | Kết quả mong đợi |
 |--|-------|--------|----------|
 | G1 | Thêm điểm | Phím N, bấm 3 chỗ trống | Đỉnh A, B, C; KPI \|V\| tăng |
-| G2 | Bấm gần đỉnh có sẵn | Bấm cách A khoảng 6 px | Không tạo đỉnh mới, toast “Đã chọn đỉnh A gần vị trí bấm” |
+| G2 | Bấm gần đỉnh có sẵn | Bấm cách A khoảng 6 px | Không tạo đỉnh mới; KPI và trạng thái đồ thị cập nhật, không hiện popup |
 | G3 | Nối đường | Phím E, bấm A rồi B | Cạnh A–B, khi rê chuột hiện km và phút dự kiến |
 | G4 | Chữ X | Vẽ A(0,0)–B(200,200) rồi C(0,200)–D(200,0) | Giao lộ I1 tại (100,100), vòng sáng vàng, \|E\| = 4 |
 | G5 | Nối lại đoạn đã có | A rồi I1 lần nữa | Lỗi “Đã có đoạn đường nối A – I1” |
@@ -6367,10 +6369,10 @@ Mở Web, bấm nút nạp dữ liệu mẫu, chọn “Mạng lưới mô phỏ
 
 | STT | Thao tác | Dữ liệu | Kết quả mong đợi |
 |--|-------|--------|----------|
-| T1 | Đặt trạm tự động | Mẫu Web, $k = 2$ | S1 = C, S2 = I1, toast “K-Center Exact: 2 trạm · xa nhất 7.01 phút (WASM)” |
+| T1 | Đặt trạm tự động | Mẫu Web, $k = 2$ | S1 = C, S2 = I1, KPI trạm và vùng phục vụ cập nhật; không hiện popup |
 | T2 | $k = 1$ (tâm đồ thị) | Mẫu Web | Trạm tại E, xa nhất 11,73 phút |
-| T3 | $k$ quá lớn | Mẫu Web, $k = 14$ | Toast lỗi “Số trạm k phải nằm trong [1, 13]” (thông báo đến từ C++) |
-| T4 | Đồ thị không liên thông | Thêm 1 đỉnh lẻ ở xa, $k = 1$ | Toast “Đồ thị không liên thông: không tồn tại nghiệm hữu hạn với k=1…” |
+| T3 | $k$ quá lớn | Mẫu Web, $k = 14$ | Thao tác bị từ chối, không thay đổi trạm; không hiện popup |
+| T4 | Đồ thị không liên thông | Thêm 1 đỉnh lẻ ở xa, $k = 1$ | Thao tác bị từ chối, không tạo nghiệm; không hiện popup |
 | T5 | HCMUE, $k = 2$ | Bản đồ HCMUE | HCMUE-06 và HCMUE-07, xa nhất 1,18 phút |
 | T6 | Số xe vượt giới hạn | Ô “xe / trạm” nhập 5 | Bị kẹp về 2 |
 | T7 | Đặt/gỡ trạm tay | Phím S, bấm một đỉnh hai lần | Lần 1 thêm trạm, lần 2 gỡ; số hiệu trạm đánh lại |
@@ -6531,7 +6533,7 @@ và sai số vẫn được liệt kê trong bảng trên.
 
 | File | Nội dung sai | Sự thật |
 |---|---|---|
-| `README.md` | Liên kết đến tài liệu cũ | Đã cập nhật để chỉ trỏ tới PDF/MD v2.4 hiện hành |
+| `README.md` | Liên kết đến tài liệu v2.4 | Đã cập nhật để chỉ trỏ tới PDF/MD v2.5 hiện hành |
 | `Makefile` | Tên test API trước đây trỏ tới `test_engine_api` | Đã sửa thành `test_core_api`; `make test` chạy đủ 5 bộ C++ |
 | `docs/` | Có nhiều bản hướng dẫn và phụ lục trùng/lỗi thời | Đã dọn; chỉ giữ PDF và Markdown hướng dẫn chính thức |
 | `web/index.html` | Huy hiệu mặc định từng ghi tên bản đồ Quận 5 cũ | Đã đổi thành “BẢN ĐỒ MẪU”; khi nạp HCMUE, `main.js` đặt huy hiệu sơ đồ HCMUE |
@@ -6766,7 +6768,7 @@ phẳng; số này không phải số miền nhìn thấy.
 - [ ] Bản build AddressSanitizer + UBSan chạy test sạch.
 - [ ] Cả 8 file `node tests/*.mjs` PASS.
 - [ ] Khi có môi trường Emscripten, build lại WASM từ source C++ cuối cùng và cập nhật **cả**
-      `ambulance.js` lẫn `ambulance.wasm`. ZIP v2.4 giữ artifact WASM từ bản nền vì môi trường
+      `ambulance.js` lẫn `ambulance.wasm`. ZIP v2.5 giữ artifact WASM từ bản nền vì môi trường
       đóng gói không cài Emscripten; native C++ đã được build/test riêng.
 - [x] Makefile trỏ tới `test_core_api`; `make test` chạy đủ 5 bộ test C++.
 - [ ] Mỗi hàm thuật toán có comment ý tưởng + độ phức tạp.
@@ -6775,7 +6777,7 @@ phẳng; số này không phải số miền nhìn thấy.
 
 - [ ] `web/data/hcmue_schematic_10nodes.json` có `schemaVersion` 1, 10 đỉnh, 18 cạnh.
 - [ ] Giữ dòng ghi nguồn “© OpenStreetMap contributors · ODbL 1.0” trên giao diện và trong báo cáo.
-- [ ] `README.md` chỉ liên kết tới PDF/MD v2.4; `docs/` không còn tài liệu cũ/trùng.
+- [ ] `README.md` chỉ liên kết tới PDF/MD v2.5; `docs/` không còn tài liệu cũ/trùng.
 
 ## Chức năng
 
@@ -6793,7 +6795,7 @@ phẳng; số này không phải số miền nhìn thấy.
 
 1. Mở Web (đã chạy sẵn server). Chỉ vào dải “Lõi WASM đã sẵn sàng · backend wasm-cpp”: thuật toán
    chạy bằng C++ ngay trong trình duyệt.
-2. Bản đồ HCMUE hiện ra theo dạng sơ đồ lưới, gồm 10 đỉnh và 18 tuyến giản lược. Giải thích đây là đồ thị tham chiếu chỉ đọc. Đặt 2 trạm
+2. Bản đồ HCMUE hiện ra theo dạng sơ đồ lưới, gồm 10 đỉnh, 18 tuyến và các nhà nhỏ dọc hai bên đường; không còn đường chéo face. Giải thích đây là đồ thị tham chiếu chỉ đọc. Đặt 2 trạm
    K-Center Exact: HCMUE-06 và HCMUE-07, xa nhất 1,18 phút; bật vùng phục vụ.
 3. Bấm “Xóa” (nút có biểu tượng chổi) (bỏ hiện trường mặc định tại HCMUE-01), rồi Random 3 điểm, 5 người; xe xuất phát từ hai trạm tới các hiện trường **giữa đường**; chỉ vào log
    (trạm, lộ trình, phút, “Greedy, C++”).
@@ -6809,5 +6811,5 @@ phẳng; số này không phải số miền nhìn thấy.
 > “Nhóm mô hình hóa mạng giao thông thành đồ thị phẳng vô hướng có trọng số thời gian. Vị trí trạm
 > dùng K-Center Exact trên ma trận Dijkstra; điều phối dùng Greedy, mỗi xe chở một bệnh nhân và
 > quay về bệnh viện gốc. Lõi C++ v2.4 đạt 41 test case, 319 phép kiểm tra trong native build. Web
-> gọi lõi qua adapter WASM; artifact hiện tại kế thừa từ v2.3 và cần build lại từ source v2.4 bằng
+> gọi lõi qua adapter WASM; artifact hiện tại kế thừa từ baseline v2.4 và cần build lại từ source chính thức hiện tại bằng
 > Emscripten trước khi phát hành.”

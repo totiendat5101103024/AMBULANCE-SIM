@@ -106,7 +106,13 @@ export class CanvasRenderer {
       this.bgManager.draw(ctx, cam);
     }
     this._drawFullViewportGrid(ctx, cam);
-    this._drawClosedFaces(ctx, state);
+    if (state.mapData?.mapType === 'schematic') {
+      // Sơ đồ HCMUE dùng nhà giản lược dọc hai bên đường; không vẽ face bằng dây cung thẳng.
+      this._drawRoadsideBuildings(ctx, state);
+    } else {
+      // Bản đồ mẫu vẫn dùng các miền khép kín để minh họa block phố.
+      this._drawClosedFaces(ctx, state);
+    }
     if (state.mapData?.centerWorld) {
       this._drawDatasetCenter(ctx, state);
     }
@@ -400,6 +406,116 @@ export class CanvasRenderer {
         darkTheme ? 'rgba(132, 154, 181, 0.58)' : 'rgba(155, 166, 173, 0.55)',
         0.45,
       );
+    }
+  }
+
+  _drawRoadsideBuildings(ctx, state) {
+    const graph = state.graph;
+    if (!graph || graph.edges.size === 0) return;
+
+    const darkTheme = document.documentElement.dataset.theme === 'dark';
+    const mapBounds = state.mapData?.mapBounds || {
+      minX: 0,
+      minY: 0,
+      maxX: 600,
+      maxY: 600,
+    };
+    const roadEdges = [...graph.edges.values()];
+    const roadSegments = [];
+
+    for (const edge of roadEdges) {
+      const points = edgePoints(edge, graph);
+      for (let i = 1; i < points.length; i++) {
+        roadSegments.push({ a: points[i - 1], b: points[i] });
+      }
+    }
+
+    const distanceToSegment = (point, a, b) => {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const lengthSquared = dx * dx + dy * dy;
+      const t = lengthSquared > 0
+        ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared))
+        : 0;
+      return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
+    };
+
+    const placed = [];
+    const spacing = 64;
+    let buildingSeed = 1;
+
+    for (const edge of roadEdges) {
+      const points = edgePoints(edge, graph);
+      if (points.length < 2) continue;
+
+      let totalLength = 0;
+      const segmentLengths = [];
+      for (let i = 1; i < points.length; i++) {
+        const length = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+        segmentLengths.push(length);
+        totalLength += length;
+      }
+      if (totalLength < 90) continue;
+
+      for (let distance = 30; distance < totalLength - 24; distance += spacing) {
+        let remaining = distance;
+        let segmentIndex = 0;
+        while (segmentIndex < segmentLengths.length - 1 && remaining > segmentLengths[segmentIndex]) {
+          remaining -= segmentLengths[segmentIndex];
+          segmentIndex++;
+        }
+
+        const segmentLength = segmentLengths[segmentIndex];
+        if (segmentLength < 1) continue;
+        const a = points[segmentIndex];
+        const b = points[segmentIndex + 1];
+        const t = remaining / segmentLength;
+        const x = a.x + (b.x - a.x) * t;
+        const y = a.y + (b.y - a.y) * t;
+        const angle = Math.atan2(b.y - a.y, b.x - a.x);
+        const normalX = -(b.y - a.y) / segmentLength;
+        const normalY = (b.x - a.x) / segmentLength;
+
+        for (const side of [-1, 1]) {
+          const seed = edge.id * 1009 + Math.round(distance) * 7 + (side < 0 ? 13 : 29);
+          buildingSeed++;
+          // Tạo khoảng trống ngẫu nhiên nhưng ổn định để nhà không xếp thành hàng quá dày.
+          if (Math.abs(seed) % 7 === 0) continue;
+
+          const width = 10 + (Math.abs(seed) % 4);
+          const height = 7 + (Math.abs(seed * 3) % 3);
+          const offset = 16 + (Math.abs(seed) % 3);
+          const center = {
+            x: x + normalX * offset * side,
+            y: y + normalY * offset * side,
+          };
+
+          const margin = Math.max(width, height) * 0.6 + 2;
+          if (center.x < mapBounds.minX + margin || center.x > mapBounds.maxX - margin ||
+              center.y < mapBounds.minY + margin || center.y > mapBounds.maxY - margin) {
+            continue;
+          }
+
+          // Không đặt nhà sát giao lộ hoặc chồng lên một tuyến đường khác.
+          const nearIntersection = [...graph.nodes.values()].some((node) =>
+            Math.hypot(center.x - node.x, center.y - node.y) < 22
+          );
+          if (nearIntersection) continue;
+
+          const nearestRoad = roadSegments.reduce((best, segment) =>
+            Math.min(best, distanceToSegment(center, segment.a, segment.b)), Infinity);
+          if (nearestRoad < height * 0.5 + 5) continue;
+
+          const radius = Math.hypot(width * 0.5, height * 0.5);
+          const overlapsBuilding = placed.some((building) =>
+            Math.hypot(center.x - building.x, center.y - building.y) < radius + building.radius + 3
+          );
+          if (overlapsBuilding) continue;
+
+          this._drawBuilding(ctx, center, width, height, angle, buildingSeed, 1, darkTheme);
+          placed.push({ x: center.x, y: center.y, radius });
+        }
+      }
     }
   }
 

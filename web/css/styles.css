@@ -1292,45 +1292,6 @@ select:focus-visible {
   font-size: 36px;
 }
 
-/* Toast */
-.toast-container {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  z-index: 40;
-  pointer-events: none;
-}
-
-.toast-item {
-  padding: 7px 14px;
-  border-radius: 7px;
-  background: rgba(15, 23, 42, 0.95);
-  border: 1px solid var(--border-strong);
-  color: #f8fafc;
-  font-size: 12px;
-  font-weight: 500;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-}
-
-.toast-item.toast-error {
-  border-color: var(--rose);
-  color: #fecdd3;
-}
-
-.toast-item.toast-success {
-  border-color: var(--emerald);
-  color: #a7f3d0;
-}
-
-.toast-item.toast-warn {
-  border-color: var(--amber);
-  color: #fde68a;
-}
-
 /* ==================== BẢNG PHÂN TÍCH BÊN PHẢI ==================== */
 .tab-bar {
   display: grid;
@@ -1737,41 +1698,6 @@ select:focus-visible {
   color: #065f46;
   background: #d1fae5;
   border-color: #6ee7b7;
-}
-
-.core-status-banner {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 40;
-  max-width: min(680px, calc(100% - 32px));
-  padding: 8px 16px;
-  border-radius: 9px;
-  font-size: 12.5px;
-  font-weight: 600;
-  text-align: center;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, .16);
-  pointer-events: none;
-}
-
-.core-status-banner.is-loading {
-  color: #78350f;
-  background: #fffbeb;
-  border: 1px solid #fcd34d;
-}
-
-.core-status-banner.is-ready {
-  color: #065f46;
-  background: #ecfdf5;
-  border: 1px solid #6ee7b7;
-}
-
-.core-status-banner.is-error {
-  color: #7f1d1d;
-  background: #fef2f2;
-  border: 1px solid #fca5a5;
-  pointer-events: auto;
 }
 
 .core-note {

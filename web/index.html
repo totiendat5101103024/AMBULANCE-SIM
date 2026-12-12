@@ -18,9 +18,9 @@
     href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23dc2626'/%3E%3Cpath d='M14 6h4v8h8v4h-8v8h-4v-8H6v-4h8z' fill='white'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./css/styles.css?v=20261208randomaccident" />
-  <link rel="stylesheet" href="./css/light-map-theme.css?v=20261207a" />
-  <link rel="stylesheet" href="./css/dark-theme.css?v=20261208startupfix1" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261212schematic-houses-no-toast" />
+  <link rel="stylesheet" href="./css/light-map-theme.css?v=20261212schematic-houses-no-toast" />
+  <link rel="stylesheet" href="./css/dark-theme.css?v=20261212schematic-houses-no-toast" />
 </head>
 
 <body>
@@ -213,9 +213,6 @@
       <!-- KHUNG BẢN ĐỒ CHÍNH (CHIẾM > 80% DIỆN TÍCH MÀN HÌNH) -->
       <main id="mapViewport" class="map-viewport">
         <canvas id="mapCanvas"></canvas>
-        <div id="coreStatusBanner" class="core-status-banner is-loading">
-          Đang nạp lõi WASM (Dijkstra · K-Center Exact · Greedy)…
-        </div>
         <div id="mapDatasetBadge" class="map-dataset-badge hidden">BẢN ĐỒ MẪU</div>
         <div id="mapAttribution" class="map-attribution hidden">Sơ đồ giản lược từ dữ liệu © OpenStreetMap contributors · ODbL 1.0</div>
 
@@ -329,9 +326,6 @@
           <span id="lblZoomPct">100%</span>
           <button id="btnZoomIn" class="zoom-step" title="Phóng to">+</button>
         </div>
-
-        <!-- THÔNG BÁO TOAST NỔI -->
-        <div id="toastContainer" class="toast-container" aria-live="polite"></div>
       </main>
 
     </div>

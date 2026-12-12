@@ -138,10 +138,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline-color:
 .adj-neighbors { color: #475569; }
 .json-box { background: #f8fafc; border-color: #dbe2e9; color: #334155; }
 
-.toast-item { background: #fff; border-color: #dbe2e9; color: #1f2937; box-shadow: 0 8px 26px rgba(15,23,42,.14); }
-.toast-item.toast-error { border-color: #fecaca; }
-.toast-item.toast-success { border-color: #a7f3d0; }
-.toast-item.toast-warn { border-color: #fed7aa; }
 .modal-backdrop { background: rgba(15,23,42,.36); backdrop-filter: blur(4px); }
 .modal-panel { background: #fff; border-color: #dbe2e9; box-shadow: 0 24px 60px rgba(15,23,42,.2); }
 .modal-header { background: #f8fafc; border-color: #e2e7ed; }

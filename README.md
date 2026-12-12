@@ -1,6 +1,6 @@
 # AMBULANCE-SIM LITE · WASM — Đồ án cuối kỳ Lý thuyết Đồ thị
 
-Bản chính thức **v2.4 · HCMUE Schematic**. Ứng dụng mô phỏng mạng lưới giao thông, quy hoạch vị trí
+Bản chính thức **v2.5 · HCMUE Schematic**. Ứng dụng mô phỏng mạng lưới giao thông, quy hoạch vị trí
 trạm cấp cứu bằng K-Center Exact và điều phối xe cứu thương bằng Greedy Dispatch. Lõi thuật toán
 viết bằng C++17, Web gọi lõi qua WebAssembly; JavaScript phụ trách giao diện, hình học bản đồ,
 đỉnh ảo cho tai nạn giữa đường và hoạt ảnh.
@@ -11,8 +11,8 @@ xe đó. Chỉ khi xe về tới nơi, bệnh nhân mới được tính là đ�
 
 ## Tài liệu chính thức
 
-- Hướng dẫn tự code lại (PDF): [docs/HUONG_DAN_AMBULANCE_v2.4.pdf](docs/HUONG_DAN_AMBULANCE_v2.4.pdf)
-- Hướng dẫn tự code lại (Markdown): [docs/HUONG_DAN_AMBULANCE_v2.4.md](docs/HUONG_DAN_AMBULANCE_v2.4.md)
+- Hướng dẫn tự code lại (PDF): [docs/HUONG_DAN_AMBULANCE_v2.5.pdf](docs/HUONG_DAN_AMBULANCE_v2.5.pdf)
+- Hướng dẫn tự code lại (Markdown): [docs/HUONG_DAN_AMBULANCE_v2.5.md](docs/HUONG_DAN_AMBULANCE_v2.5.md)
 
 Thư mục `docs/` chỉ giữ hai định dạng của cùng một hướng dẫn hiện hành.
 
@@ -51,7 +51,8 @@ for file in tests/*.mjs; do node "$file" || exit 1; done
 
 Sơ đồ nằm tại `web/data/hcmue_schematic_10nodes.json`: 10 giao lộ, 18 tuyến và các polyline đã
 giản lược theo bố cục khu vực quanh HCMUE. Bản đồ dùng nền lưới và phong cách hiển thị tối giản;
-không tải mạng đường nền OSM hoặc footprint công trình. Sơ đồ HCMUE là lớp tham chiếu chỉ đọc.
+renderer tự tạo footprint nhà dọc hai bên đường, không tải mạng đường nền hoặc dữ liệu nhà riêng.
+Sơ đồ HCMUE là lớp tham chiếu chỉ đọc.
 
 Mỗi cạnh chỉ lưu một polyline `geometry` cùng `lengthKm`, `speedKmh` và `timeMin`; không lưu bản
 sao hình học theo từng đoạn. Khi đặt tai nạn giữa đường, polyline được chia tại vị trí tai nạn và
@@ -83,3 +84,9 @@ cmake --build build-wasm -j2
 ```
 
 Sau khi build thành công, kiểm tra cả hai artifact trong `web/wasm/` và chạy lại toàn bộ test.
+
+
+### Giao diện HCMUE hiện tại
+
+- Sơ đồ HCMUE vẽ nhà giản lược dọc hai bên polyline đường; không dùng đường chéo nối thẳng các đỉnh để tô miền phố.
+- Các popup/toast và banner trạng thái nổi đã được gỡ khỏi giao diện. Trạng thái backend vẫn thể hiện bằng huy hiệu nhỏ trên thanh tiêu đề.
