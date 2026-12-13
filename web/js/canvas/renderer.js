@@ -147,7 +147,7 @@ export class CanvasRenderer {
       this.veVungChon(nguCanhVe, gocNhin, trangThai.vungChonKeo);
     }
 
-    nguCanhVe.khoiPhucDuLieu();
+    nguCanhVe.restore();
 
     // 13) Thanh thước tọa độ gọn nhẹ sát mép trên & trái khung nhìn + Tooltip cạnh
     this.veThuocCanhManHinh(nguCanhVe, gocNhin);
@@ -155,7 +155,7 @@ export class CanvasRenderer {
       this.veThongTinCanhDangTro(nguCanhVe, gocNhin, trangThai);
     }
 
-    nguCanhVe.khoiPhucDuLieu();
+    nguCanhVe.restore();
   }
 
   veLuoiToanKhung(nguCanhVe, gocNhin) {
@@ -256,7 +256,7 @@ export class CanvasRenderer {
       if (sy < 22 || sy > gocNhin.chieuCaoVungHienThi - 36) continue;
       nguCanhVe.fillText(`${wy}`, 5, sy - 3);
     }
-    nguCanhVe.khoiPhucDuLieu();
+    nguCanhVe.restore();
   }
 
   veVungVoronoi(nguCanhVe, trangThai) {
@@ -283,7 +283,7 @@ export class CanvasRenderer {
       nguCanhVe.arc(n.x, n.y, 58, 0, Math.PI * 2);
       nguCanhVe.fill();
     }
-    nguCanhVe.khoiPhucDuLieu();
+    nguCanhVe.restore();
   }
 
   diemNamTrongDaGiac(diem, daGiac) {
@@ -347,7 +347,7 @@ export class CanvasRenderer {
     nguCanhVe.strokeText('HCMUE', 0, -14);
     nguCanhVe.fillStyle = giaoDienToi ? '#bfdbfe' : '#174ea6';
     nguCanhVe.fillText('HCMUE', 0, -14);
-    nguCanhVe.khoiPhucDuLieu();
+    nguCanhVe.restore();
   }
 
   veToaNha(nguCanhVe, tam, width, height, gocNghieng, chiSoBangMau, tiLeNghich, giaoDienToi = false) {
@@ -626,7 +626,7 @@ export class CanvasRenderer {
         if (this.diemNamTrongDaGiac(tam, danhSachDiem)) this.veToaNha(nguCanhVe, tam, 13, 10, gocNghieng, hatGiongGoc, 1, giaoDienToi);
       }
     }
-    nguCanhVe.khoiPhucDuLieu();
+    nguCanhVe.restore();
   }
 
   veCacCanh(nguCanhVe, gocNhin, trangThai) {
@@ -672,7 +672,7 @@ export class CanvasRenderer {
       nguCanhVe.lineWidth = width + (dangChon || hovered ? 0.45 : 0);
       nguCanhVe.setLineDash([]);
       nguCanhVe.stroke();
-      nguCanhVe.khoiPhucDuLieu();
+      nguCanhVe.restore();
 
       const duLieuNhan = {
         tenDuong: canh.tenDuong || '',
@@ -715,7 +715,7 @@ export class CanvasRenderer {
     nguCanhVe.strokeText(detail, 0, 9, maxWidth);
     nguCanhVe.fillStyle = giaoDienToi ? '#9fb0c6' : '#687789';
     nguCanhVe.fillText(detail, 0, 9, maxWidth);
-    nguCanhVe.khoiPhucDuLieu();
+    nguCanhVe.restore();
   }
 
   veNoiBatDuongDiNganNhat(nguCanhVe, gocNhin, ketQuaDuongDi, nowMs) {
@@ -747,7 +747,7 @@ export class CanvasRenderer {
     nguCanhVe.lineWidth = 5.0 * tiLeNghich;
     nguCanhVe.setLineDash([]);
     nguCanhVe.stroke();
-    nguCanhVe.khoiPhucDuLieu();
+    nguCanhVe.restore();
   }
 
   veLoTrinhXeDangHoatDong(nguCanhVe, gocNhin, trangThai, nowMs) {
@@ -815,9 +815,9 @@ export class CanvasRenderer {
         nguCanhVe.lineTo(-size, size * 0.72);
         nguCanhVe.closePath();
         nguCanhVe.fill();
-        nguCanhVe.khoiPhucDuLieu();
+        nguCanhVe.restore();
       }
-      nguCanhVe.khoiPhucDuLieu();
+      nguCanhVe.restore();
     }
   }
 
@@ -858,7 +858,7 @@ export class CanvasRenderer {
         nguCanhVe.translate(ketQuaBatCanh.diem.x, ketQuaBatCanh.diem.y - 16 * tiLeNghich);
         nguCanhVe.scale(tiLeNghich, tiLeNghich);
         this.veNhanDangVien(nguCanhVe, 'Tách giao lộ', '#92400e', '#fffbeb', '#fbbf24');
-        nguCanhVe.khoiPhucDuLieu();
+        nguCanhVe.restore();
       } else if (trangThai.congCu === 'add_node' && dinhGan === -1) {
         nguCanhVe.save();
         nguCanhVe.beginPath();
@@ -867,7 +867,7 @@ export class CanvasRenderer {
         nguCanhVe.lineWidth = 1.6 * tiLeNghich;
         nguCanhVe.setLineDash([3 * tiLeNghich, 3 * tiLeNghich]);
         nguCanhVe.stroke();
-        nguCanhVe.khoiPhucDuLieu();
+        nguCanhVe.restore();
       }
 
       // Xem trước đoạn đường đang nối từ roadStartNodeId -> con trỏ
@@ -917,7 +917,7 @@ export class CanvasRenderer {
             'rgba(255, 255, 255, 0.98)',
             preview.lyDoBiChan ? '#ef4444' : preview.thongSoDuong.color
           );
-          nguCanhVe.khoiPhucDuLieu();
+          nguCanhVe.restore();
         }
       }
     }
@@ -949,7 +949,7 @@ export class CanvasRenderer {
         nguCanhVe.strokeStyle = resolved ? 'rgba(16, 185, 129, 0.36)' : `rgba(220, 38, 38, ${(0.58 * (1 - pulse * 0.45)).toFixed(3)})`;
         nguCanhVe.lineWidth = 1.5 * tiLeNghich;
         nguCanhVe.stroke();
-        nguCanhVe.khoiPhucDuLieu();
+        nguCanhVe.restore();
       }
 
       if (dangDuocChon || dangDuocTro || laDiemBatDauDuong || laDiemDauDuongDi || laDiemCuoiDuongDi) {
@@ -959,7 +959,7 @@ export class CanvasRenderer {
         nguCanhVe.strokeStyle = laDiemBatDauDuong ? '#0f766e' : laDiemDauDuongDi || laDiemCuoiDuongDi ? '#d97706' : '#2563eb';
         nguCanhVe.lineWidth = 2.2 * tiLeNghich;
         nguCanhVe.stroke();
-        nguCanhVe.khoiPhucDuLieu();
+        nguCanhVe.restore();
       }
 
       // Trạm: vòng định vị xanh và dấu thập y tế, tương tự ký hiệu trên bản đồ.
@@ -996,7 +996,7 @@ export class CanvasRenderer {
           nguCanhVe.fillStyle = i < tram.available ? '#0f766e' : '#cbd5e1';
           nguCanhVe.fill();
         }
-        nguCanhVe.khoiPhucDuLieu();
+        nguCanhVe.restore();
       } else if (taiNan) {
         // Tai nạn: tâm đỏ và hai vòng cảnh báo mảnh để dễ nhận biết trên nền sáng.
         const resolved = taiNan.trangThai === TRANG_THAI_TAI_NAN.DA_GIAI_QUYET;
@@ -1028,7 +1028,7 @@ export class CanvasRenderer {
           nguCanhVe.fillRect(dinh.x - arm, dinh.y - thick * 0.5, arm * 2, thick);
           nguCanhVe.fillRect(dinh.x - thick * 0.5, dinh.y - arm, thick, arm);
         }
-        nguCanhVe.khoiPhucDuLieu();
+        nguCanhVe.restore();
       } else if (dinh.laGiaoLo) {
         const banKinh = 5.7 * tiLeNghich;
         nguCanhVe.save();
@@ -1039,7 +1039,7 @@ export class CanvasRenderer {
         nguCanhVe.strokeStyle = giaoDienToi ? '#9aabc0' : '#64748b';
         nguCanhVe.lineWidth = 1.8 * tiLeNghich;
         nguCanhVe.stroke();
-        nguCanhVe.khoiPhucDuLieu();
+        nguCanhVe.restore();
       } else {
         const banKinh = 5.2 * tiLeNghich;
         nguCanhVe.save();
@@ -1050,7 +1050,7 @@ export class CanvasRenderer {
         nguCanhVe.strokeStyle = dangDuocChon ? '#ffffff' : (giaoDienToi ? '#a8b9cf' : '#475569');
         nguCanhVe.lineWidth = 1.7 * tiLeNghich;
         nguCanhVe.stroke();
-        nguCanhVe.khoiPhucDuLieu();
+        nguCanhVe.restore();
       }
 
       if (gocNhin.scale < 0.34) continue;
@@ -1077,7 +1077,7 @@ export class CanvasRenderer {
         this.veNhanTaiViTri(nguCanhVe, 0, tram ? -43 : taiNan ? -42 : -30,
           laDiemDauDuongDi ? 'ĐIỂM ĐẦU' : 'ĐIỂM ĐÍCH', '#ffffff', '#d97706', '#b45309');
       }
-      nguCanhVe.khoiPhucDuLieu();
+      nguCanhVe.restore();
     }
   }
 
@@ -1117,7 +1117,7 @@ export class CanvasRenderer {
         nguCanhVe.fillRect(x - 4.6 * tiLeNghich, y - 1.1 * tiLeNghich, 9.2 * tiLeNghich, 2.2 * tiLeNghich);
         nguCanhVe.fillRect(x - 1.1 * tiLeNghich, y - 4.6 * tiLeNghich, 2.2 * tiLeNghich, 9.2 * tiLeNghich);
       }
-      nguCanhVe.khoiPhucDuLieu();
+      nguCanhVe.restore();
 
       if (gocNhin.scale < 0.34) continue;
       const label = resolved
@@ -1157,7 +1157,7 @@ export class CanvasRenderer {
       nguCanhVe.arc(ring.x, ring.y, banKinh * 0.55, 0, Math.PI * 2);
       nguCanhVe.fillStyle = `rgba(251, 191, 36, ${(alpha * 0.25).toFixed(3)})`;
       nguCanhVe.fill();
-      nguCanhVe.khoiPhucDuLieu();
+      nguCanhVe.restore();
     }
   }
 
@@ -1240,13 +1240,13 @@ export class CanvasRenderer {
       nguCanhVe.fillStyle = flash ? '#2563eb' : '#ef4444';
       this.veHinhChuNhatGocTron(nguCanhVe, w * 0.10, -h * 0.52, w * 0.18, 2.5 * tiLeNghich, 1 * tiLeNghich);
       nguCanhVe.fill();
-      nguCanhVe.khoiPhucDuLieu();
+      nguCanhVe.restore();
 
       let tag = `${xe.id} → ${xe.nhanTaiNanDich || ''}`;
       if (taiHienTruong) tag = `${xe.id} · TIẾP NHẬN BỆNH NHÂN`;
       if (dangQuayVe) tag = `${xe.id} · VỀ BỆNH VIỆN S${xe.soThuTuTramGoc}`;
       this.veNhanTaiViTri(nguCanhVe, 0, overlap % 2 ? 21 : -20, tag, '#1f2937', 'rgba(255,255,255,0.97)', mauLoTrinh);
-      nguCanhVe.khoiPhucDuLieu();
+      nguCanhVe.restore();
     });
   }
 
@@ -1264,7 +1264,7 @@ export class CanvasRenderer {
     nguCanhVe.setLineDash([5 * tiLeNghich, 4 * tiLeNghich]);
     nguCanhVe.fillRect(x, y, w, h);
     nguCanhVe.strokeRect(x, y, w, h);
-    nguCanhVe.khoiPhucDuLieu();
+    nguCanhVe.restore();
   }
 
   veThongTinCanhDangTro(nguCanhVe, gocNhin, trangThai) {
@@ -1281,7 +1281,7 @@ export class CanvasRenderer {
     nguCanhVe.save();
     nguCanhVe.translate(tamManHinh.x, tamManHinh.y - 22);
     this.veNhanDangVien(nguCanhVe, noiDung, '#1f2937', 'rgba(255,255,255,0.98)', spec.color);
-    nguCanhVe.khoiPhucDuLieu();
+    nguCanhVe.restore();
   }
 
   veNhanDangVien(nguCanhVe, noiDung, mauChu, mauNen, mauVien = 'rgba(148, 163, 184, 0.4)') {
@@ -1328,7 +1328,7 @@ export class CanvasRenderer {
     nguCanhVe.textAlign = 'center';
     nguCanhVe.textBaseline = 'middle';
     nguCanhVe.fillText(noiDung, cx, cy + 0.5);
-    nguCanhVe.khoiPhucDuLieu();
+    nguCanhVe.restore();
   }
 
   veHinhChuNhatGocTron(nguCanhVe, x, y, w, h, r) {

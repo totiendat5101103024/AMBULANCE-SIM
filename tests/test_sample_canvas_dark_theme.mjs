@@ -4,6 +4,20 @@ import { CanvasRenderer } from '../web/js/canvas/renderer.js';
 
 const boVe = readFileSync(new URL('../web/js/canvas/renderer.js', import.meta.url), 'utf8');
 const main = readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+
+assert.match(boVe, /nguCanhVe\.restore\(\)/,
+  'CanvasRenderer phải gọi API Canvas chuẩn restore()');
+assert.doesNotMatch(boVe, /nguCanhVe\.khoiPhucDuLieu\(\)/,
+  'không được Việt hóa nhầm API CanvasRenderingContext2D.restore()');
+assert.match(main, /querySelectorAll\('\[data-sample-map\]'\)/,
+  'bộ chọn bản đồ phải truy vấn đúng data-sample-map trong HTML');
+assert.match(main, /querySelector\('\[data-close-samples\]'\)/,
+  'nút đóng phải truy vấn đúng data-close-samples trong HTML');
+assert.match(main, /nut\.dataset\.sampleMap/,
+  'dataset phải dùng đúng thuộc tính camelCase sampleMap');
+assert.match(html, /data-sample-map=\"hcmue\"/,
+  'HTML phải khai báo tùy chọn dữ liệu HCMUE');
 
 assert.match(boVe, /nguCanhVe\.fillStyle = giaoDienToi \? '#101827' : '#f3f5f7'/,
   'đồ thị mẫu phải dùng nền canvas tối khi theme là dark');
@@ -17,7 +31,7 @@ assert.match(boVe, /layMauNhanTheoGiaoDien\(mauChu, mauNen, mauVien\)/,
   'nhãn và tooltip cần dùng màu tương thích với theme');
 assert.match(boVe, /mauNen: 'rgba\(23, 35, 56, 0\.97\)'/,
   'nhãn sáng phải chuyển thành bề mặt tối khi dark mode');
-assert.match(main, /renderer\.js\?v=20261212hcmue-connected-network/,
+assert.match(main, /renderer\.js\?v=20261214canvasrestorefix1/,
   'renderer cần cache-buster mới để Vercel/browser tải bản đã sửa');
 
 // Exercise the shared canvas-label palette rather than only checking source text.
@@ -32,7 +46,7 @@ const nguCanhGiaLap = {
   lineWidth: 0,
   measureText: () => ({ width: 42 }),
   save() {},
-  khoiPhucDuLieu() {},
+  restore() {},
   beginPath() {},
   moveTo() {},
   arcTo() {},
@@ -65,7 +79,7 @@ function taoNguCanhVe() {
   return {
     fillStyles,
     save() {},
-    khoiPhucDuLieu() {},
+    restore() {},
     setTransform() {},
     fillRect() {},
     translate() {},
@@ -161,7 +175,7 @@ assert.equal(soLanVeMatKhep, 0, 'HCMUE must not draw straight face diagonals');
 // The roadside placement method must actually create building footprints for a route.
 const cacThaoTacVe = { fills: 0 };
 const nguCanhCongTrinh = {
-  save() {}, khoiPhucDuLieu() {}, translate() {}, rotate() {}, beginPath() {}, moveTo() {},
+  save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, moveTo() {},
   lineTo() {}, closePath() {}, stroke() {},
   fill() { cacThaoTacVe.fills += 1; },
   set fillStyle(value) {}, set strokeStyle(value) {}, set lineWidth(value) {},
@@ -181,6 +195,28 @@ rendererInstance.veToaNhaVenDuong(nguCanhCongTrinh, {
   duLieuBanDo: { mapBounds: { minX: 0, minY: 0, maxX: 600, maxY: 600 } },
 });
 assert.ok(cacThaoTacVe.fills > 0, 'roadside placement must draw building shapes');
+
+// The HCMUE render sequence draws its campus marker before the roads.
+// A native Canvas restore() must succeed here so rendering can continue to draw edges.
+let soLanKhoiPhucTrangThaiVe = 0;
+const nguCanhTamDuLieu = {
+  save() {},
+  restore() { soLanKhoiPhucTrangThaiVe += 1; },
+  translate() {},
+  beginPath() {},
+  arc() {},
+  fill() {},
+  stroke() {},
+  strokeText() {},
+  fillText() {},
+  set fillStyle(value) {},
+  set lineWidth(value) {},
+  set strokeStyle(value) {},
+};
+rendererInstance.veTamDuLieu(nguCanhTamDuLieu, {
+  duLieuBanDo: { centerWorld: { x: 300, y: 295 } },
+});
+assert.equal(soLanKhoiPhucTrangThaiVe, 1, 'campus marker must call the native Canvas restore() API');
 
 globalThis.document = undefined;
 console.log('SAMPLE CANVAS DARK THEME TESTS: PASS');

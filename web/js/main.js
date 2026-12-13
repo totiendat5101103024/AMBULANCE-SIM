@@ -11,7 +11,7 @@ import { khoiTaoLoiCuuThuong } from './adapters/ambulance_wasm.js';
 import { capNhatKhungMoPhongMotLuot } from './core/dispatch.js';
 import { TrangThaiUngDung, THONG_BAO_KHOA_CHINH_SUA_TAI_NAN } from './state.js';
 import { GocNhin } from './canvas/camera.js';
-import { CanvasRenderer } from './canvas/renderer.js?v=20261212hcmue-connected-network';
+import { CanvasRenderer } from './canvas/renderer.js?v=20261214canvasrestorefix1';
 import { ToolbarUI } from './ui/toolbar.js';
 import { BangDieuKhien } from './ui/panels.js?v=20261212fleet-patient-limit';
 
@@ -90,9 +90,9 @@ class UngDungMoPhongCapCuu {
   ganSuKienChonBanDoMau() {
     const hopThoai = document.getElementById('sampleMapDialog');
     if (!hopThoai) return;
-    hopThoai.querySelectorAll('[duLieu-sample-map]').forEach((nut) => {
+    hopThoai.querySelectorAll('[data-sample-map]').forEach((nut) => {
       nut.addEventListener('click', async () => {
-        const banDoMau = nut.dataset.banDoMau;
+        const banDoMau = nut.dataset.sampleMap;
         hopThoai.close();
         if (banDoMau === 'demo') {
           await this.trangThai.napKichBanMoPhong(true);
@@ -106,7 +106,7 @@ class UngDungMoPhongCapCuu {
         }
       });
     });
-    hopThoai.querySelector('[duLieu-close-samples]')?.addEventListener('click', () => hopThoai.close());
+    hopThoai.querySelector('[data-close-samples]')?.addEventListener('click', () => hopThoai.close());
     hopThoai.addEventListener('click', (event) => {
       if (event.target === hopThoai) hopThoai.close();
     });
