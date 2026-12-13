@@ -94,7 +94,7 @@ EdgeSnapResult findEdgeSnap(const Graph& graph, Point point, double maxRadius,
             continue;
         }
 
-        const ClosestPointResult closest = closestPointOnSegment(fromNode.pos(), toNode.pos(), point);
+        const ClosestPointResult closest = diemGanNhatTrenDoan(fromNode.pos(), toNode.pos(), point);
         if (closest.dist > maxRadius) {
             continue;
         }
@@ -238,7 +238,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
         }
 
         double lambda = 0.0;
-        if (pointOnSegmentInterior(firstPoint, secondPoint, currentNode.pos(), &lambda, EPS)) {
+        if (diemNamTrongDoan(firstPoint, secondPoint, currentNode.pos(), &lambda, EPS)) {
             SplitPoint splitPoint;
             splitPoint.lambda = lambda;
             splitPoint.nodeId = nodeId;
@@ -259,7 +259,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
 
         const Point pointC = fromNode.pos();
         const Point pointD = toNode.pos();
-        const SegmentIntersection intersection = intersectSegments(firstPoint, secondPoint,
+        const SegmentIntersection intersection = giaoHaiDoanThang(firstPoint, secondPoint,
                                                                    pointC, pointD);
 
         if (intersection.relation == SegmentRelation::CollinearOverlap) {
@@ -292,7 +292,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
                 splitPoint.nodeId = nearNodeId;
                 splitPoint.pos = nearNode.pos();
                 splitPoint.lambda = max(0.0, min(1.0,
-                    projectParam(firstPoint, secondPoint, splitPoint.pos)));
+                    thamSoHinhChieu(firstPoint, secondPoint, splitPoint.pos)));
             } else {
                 splitPoint.nodeId = -1;
                 splitPoint.pos = intersection.point;
@@ -301,10 +301,10 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
             splitPoint.crossedEdges.push_back(edgeId);
             points.push_back(splitPoint);
         } else if (intersection.relation == SegmentRelation::Touch) {
-            if (pointOnSegmentInterior(pointC, pointD, firstPoint, nullptr, EPS)) {
+            if (diemNamTrongDoan(pointC, pointD, firstPoint, nullptr, EPS)) {
                 endpointSplits.push_back({edgeId, a});
             }
-            if (pointOnSegmentInterior(pointC, pointD, secondPoint, nullptr, EPS)) {
+            if (diemNamTrongDoan(pointC, pointD, secondPoint, nullptr, EPS)) {
                 endpointSplits.push_back({edgeId, b});
             }
         }
@@ -328,7 +328,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
             } else if (existingPoint.nodeId == -1 && currentPoint.nodeId == -1) {
                 existingPoint.pos = multiplyPoint(addPoints(existingPoint.pos, currentPoint.pos), 0.5);
                 existingPoint.lambda = max(0.0, min(1.0,
-                    projectParam(firstPoint, secondPoint, existingPoint.pos)));
+                    thamSoHinhChieu(firstPoint, secondPoint, existingPoint.pos)));
             }
 
             existingPoint.crossedEdges.insert(existingPoint.crossedEdges.end(),
@@ -357,7 +357,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
             splitPoint.nodeId = nearNodeId;
             splitPoint.pos = nearNode.pos();
             splitPoint.lambda = max(0.0, min(1.0,
-                projectParam(firstPoint, secondPoint, splitPoint.pos)));
+                thamSoHinhChieu(firstPoint, secondPoint, splitPoint.pos)));
         }
     }
 
@@ -424,7 +424,7 @@ bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm
                 continue;
             }
 
-            const bool recalcFromCoords = !pointOnSegmentInterior(
+            const bool recalcFromCoords = !diemNamTrongDoan(
                 crossedFrom.pos(), crossedTo.pos(), splitPoint.pos, nullptr, 0.5);
             pair<int, int> pieces;
             if (!workingGraph.splitEdgeAt(crossedEdgeId, splitPoint.nodeId,

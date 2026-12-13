@@ -42,7 +42,7 @@ bool isPlanarEmbedding(const Graph& graph, string& reason) {
             const Node fromB = testNode(graph, edgeB.u);
             const Node toB = testNode(graph, edgeB.v);
 
-            const SegmentIntersection result = intersectSegments(
+            const SegmentIntersection result = giaoHaiDoanThang(
                 fromA.pos(), toA.pos(), fromB.pos(), toB.pos());
 
             if (result.relation == SegmentRelation::Proper ||
@@ -55,6 +55,55 @@ bool isPlanarEmbedding(const Graph& graph, string& reason) {
     }
 
     return true;
+}
+
+
+TEST_CASE(vietnamese_geometry_helpers_return_expected_results) {
+    Point diemA;
+    diemA.x = 0.0;
+    diemA.y = 0.0;
+
+    Point diemB;
+    diemB.x = 10.0;
+    diemB.y = 0.0;
+
+    Point diemP;
+    diemP.x = 4.0;
+    diemP.y = 3.0;
+
+    CHECK_NEAR(khoangCachCoDauToiDuongThang(diemA, diemB, diemP), 3.0, 1e-9);
+    CHECK_NEAR(thamSoHinhChieu(diemA, diemB, diemP), 0.4, 1e-9);
+
+    const ClosestPointResult diemGanNhat = diemGanNhatTrenDoan(diemA, diemB, diemP);
+    CHECK_NEAR(diemGanNhat.point.x, 4.0, 1e-9);
+    CHECK_NEAR(diemGanNhat.point.y, 0.0, 1e-9);
+    CHECK_NEAR(diemGanNhat.lambda, 0.4, 1e-9);
+    CHECK_NEAR(diemGanNhat.dist, 3.0, 1e-9);
+
+    Point diemKiemTra;
+    diemKiemTra.x = 4.0;
+    diemKiemTra.y = 0.0;
+
+    double thamSo = -1.0;
+    CHECK(diemNamTrongDoan(diemA, diemB, diemKiemTra, &thamSo, EPS));
+    CHECK_NEAR(thamSo, 0.4, 1e-9);
+    CHECK(diemNamTrenDoan(diemA, diemB, diemA));
+    CHECK(traiDauRoRang(2.0, -2.0));
+    CHECK(!traiDauRoRang(0.0, -2.0));
+
+    Point diemC;
+    diemC.x = 5.0;
+    diemC.y = -2.0;
+
+    Point diemD;
+    diemD.x = 5.0;
+    diemD.y = 2.0;
+
+    const SegmentIntersection giaoDiem =
+        giaoHaiDoanThang(diemA, diemB, diemC, diemD);
+    CHECK(giaoDiem.relation == SegmentRelation::Proper);
+    CHECK_NEAR(giaoDiem.point.x, 5.0, 1e-9);
+    CHECK_NEAR(giaoDiem.point.y, 0.0, 1e-9);
 }
 
 
