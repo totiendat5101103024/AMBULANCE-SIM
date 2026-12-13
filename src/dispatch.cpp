@@ -5,28 +5,32 @@
 using namespace std;
 
 
-string incidentStatusName(IncidentStatus trangThai) {
-    return trangThai == IncidentStatus::Resolved ? "RESOLVED" : "ACTIVE";
+string layTenTrangThaiTaiNan(TrangThaiTaiNan trangThai) {
+    if (trangThai == TrangThaiTaiNan::DaGiaiQuyet) {
+        return "RESOLVED";
+    }
+
+    return "ACTIVE";
 }
 
 
-struct DispatchPair {
-    double arrivalTimeMin;
-    int stationIndex;
-    int accidentIndex;
+struct CapDieuPhoi {
+    double thoiGianDenPhut;
+    int chiSoTram;
+    int chiSoTaiNan;
 };
 
-bool compareDispatchPair(const DispatchPair& capTrai, const DispatchPair& capPhai) {
-    if (capTrai.arrivalTimeMin != capPhai.arrivalTimeMin) {
-        return capTrai.arrivalTimeMin < capPhai.arrivalTimeMin;
+bool soSanhCapDieuPhoi(const CapDieuPhoi& capTrai, const CapDieuPhoi& capPhai) {
+    if (capTrai.thoiGianDenPhut != capPhai.thoiGianDenPhut) {
+        return capTrai.thoiGianDenPhut < capPhai.thoiGianDenPhut;
     }
-    if (capTrai.stationIndex != capPhai.stationIndex) {
-        return capTrai.stationIndex < capPhai.stationIndex;
+    if (capTrai.chiSoTram != capPhai.chiSoTram) {
+        return capTrai.chiSoTram < capPhai.chiSoTram;
     }
-    return capTrai.accidentIndex < capPhai.accidentIndex;
+    return capTrai.chiSoTaiNan < capPhai.chiSoTaiNan;
 }
 
-string formatVehicleCode(int soThuTuToanCuc) {
+string taoMaXe(int soThuTuToanCuc) {
     string chuoiSo = to_string(soThuTuToanCuc);
     if (soThuTuToanCuc < 10) {
         chuoiSo = "0" + chuoiSo;
@@ -37,30 +41,32 @@ string formatVehicleCode(int soThuTuToanCuc) {
 
 // Greedy toàn cục: sắp mọi cặp (trạm, tai nạn) theo thời gian tăng dần, sau đó
 // lấy tối đa số xe còn lại của trạm cho nhu cầu còn lại của tai nạn.
-// Giữ đúng ngữ nghĩa allocateGreedy() của bản gốc.
+// Giữ đúng ngữ nghĩa phanBoThamLam() của bản gốc.
 // Độ phức tạp: O(S*A log(S*A)).
-vector<vector<int>> allocateGreedy(const vector<vector<double>>& maTranThoiGian,
+vector<vector<int>> phanBoThamLam(const vector<vector<double>>& maTranThoiGian,
                                    vector<int> soXeConLai, vector<int> soXeCan) {
     const int soLuongTram = maTranThoiGian.size();
     const int soLuongTaiNan = soXeCan.size();
     vector<vector<int>> phanCongXe(soLuongTram, vector<int>(soLuongTaiNan, 0));
-    vector<DispatchPair> danhSachCapTramTaiNan;
+    vector<CapDieuPhoi> danhSachCapTramTaiNan;
 
     for (int chiSoTram = 0; chiSoTram < soLuongTram; ++chiSoTram) {
         for (int taiNan = 0; taiNan < soLuongTaiNan; ++taiNan) {
-            if (soXeCan[taiNan] > 0 && maTranThoiGian[chiSoTram][taiNan] < INFINITE_TIME) {
+            if (soXeCan[taiNan] > 0 && maTranThoiGian[chiSoTram][taiNan] < THOI_GIAN_VO_CUNG) {
                 danhSachCapTramTaiNan.push_back({maTranThoiGian[chiSoTram][taiNan], chiSoTram, taiNan});
             }
         }
     }
 
-    sort(danhSachCapTramTaiNan.begin(), danhSachCapTramTaiNan.end(), compareDispatchPair);
+    sort(danhSachCapTramTaiNan.begin(), danhSachCapTramTaiNan.end(), soSanhCapDieuPhoi);
 
     for (const auto& capPhanCong : danhSachCapTramTaiNan) {
-        const int chiSoTram = capPhanCong.stationIndex;
-        const int taiNan = capPhanCong.accidentIndex;
+        const int chiSoTram = capPhanCong.chiSoTram;
+        const int taiNan = capPhanCong.chiSoTaiNan;
         const int soXeDuocPhanCong = min(soXeCan[taiNan], soXeConLai[chiSoTram]);
-        if (soXeDuocPhanCong <= 0) continue;
+        if (soXeDuocPhanCong <= 0) {
+            continue;
+        }
 
         phanCongXe[chiSoTram][taiNan] += soXeDuocPhanCong;
         soXeCan[taiNan] -= soXeDuocPhanCong;
@@ -71,7 +77,7 @@ vector<vector<int>> allocateGreedy(const vector<vector<double>>& maTranThoiGian,
 }
 
 
-bool validateAccidents(const Graph& doThi, const vector<Accident>& danhSachTaiNan) {
+bool kiemTraDanhSachTaiNan(const DoThi& doThi, const vector<TaiNan>& danhSachTaiNan) {
     if (danhSachTaiNan.empty()) {
         return false;
     }
@@ -80,125 +86,127 @@ bool validateAccidents(const Graph& doThi, const vector<Accident>& danhSachTaiNa
     const int soLuongTaiNan = danhSachTaiNan.size();
 
     for (int i = 0; i < soLuongTaiNan; i++) {
-        const Accident& taiNan = danhSachTaiNan[i];
+        const TaiNan& taiNan = danhSachTaiNan[i];
 
-        if (!doThi.hasNode(taiNan.nodeId)) {
+        if (!doThi.coDinh(taiNan.maDinh)) {
             return false;
         }
 
         // Khong de hai tai nan cung nam tren mot node.
         for (int j = 0; j < i; j++) {
-            if (danhSachTaiNan[j].nodeId == taiNan.nodeId) {
+            if (danhSachTaiNan[j].maDinh == taiNan.maDinh) {
                 return false;
             }
         }
 
-        if (taiNan.totalPatients < 1) {
+        if (taiNan.tongSoBenhNhan < 1) {
             return false;
         }
-        if (taiNan.rescuedCount < 0 || taiNan.assignedCount < 0) {
+        if (taiNan.soBenhNhanDaCuu < 0 || taiNan.soBenhNhanDaPhanCong < 0) {
             return false;
         }
-        if (taiNan.rescuedCount + taiNan.assignedCount > taiNan.totalPatients) {
+        if (taiNan.soBenhNhanDaCuu + taiNan.soBenhNhanDaPhanCong > taiNan.tongSoBenhNhan) {
             return false;
         }
 
-        tongSoBenhNhanDangCho += taiNan.waitingPatients();
+        tongSoBenhNhanDangCho += taiNan.soBenhNhanDangCho();
     }
 
     return tongSoBenhNhanDangCho > 0;
 }
 
-bool planDispatch(const Graph& doThi, const StationRegistry& quanLyTram,
-                  const vector<Accident>& danhSachTaiNan, DispatchPlan& ketQua) {
-    ketQua = DispatchPlan();
+bool keHoachDieuPhoi(const DoThi& doThi, const quanLyTram& quanLyTram,
+                  const vector<TaiNan>& danhSachTaiNan, KeHoachDieuPhoi& ketQua) {
+    ketQua = KeHoachDieuPhoi();
 
-    if (!validateAccidents(doThi, danhSachTaiNan)) {
+    if (!kiemTraDanhSachTaiNan(doThi, danhSachTaiNan)) {
         return false;
     }
 
     int tongSoBenhNhan = 0;
-    for (const Accident& taiNan : danhSachTaiNan) {
-        tongSoBenhNhan += taiNan.remainingPatients();
+    for (const TaiNan& taiNan : danhSachTaiNan) {
+        tongSoBenhNhan += taiNan.soBenhNhanConLai();
     }
-    if (tongSoBenhNhan > quanLyTram.totalCapacity()) {
+    if (tongSoBenhNhan > quanLyTram.tongSucChua()) {
         return false;
     }
 
     vector<int> danhSachChiSoTaiNanHoatDong;
     const int soLuongTaiNan = danhSachTaiNan.size();
     for (int i = 0; i < soLuongTaiNan; ++i) {
-        if (danhSachTaiNan[i].status() == IncidentStatus::Active &&
-            danhSachTaiNan[i].waitingPatients() > 0) {
+        if (danhSachTaiNan[i].trangThai() == TrangThaiTaiNan::DangHoatDong &&
+            danhSachTaiNan[i].soBenhNhanDangCho() > 0) {
             danhSachChiSoTaiNanHoatDong.push_back(i);
         }
     }
 
-    const vector<Station> danhSachTram = quanLyTram.list();
+    const vector<Tram> danhSachTram = quanLyTram.layDanhSachTram();
     const int soLuongTram = danhSachTram.size();
     const int soLuongTaiNanDangHoatDong = danhSachChiSoTaiNanHoatDong.size();
 
     if (soLuongTram == 0) {
-        ketQua.warnings.push_back("Chưa có trạm cứu thương nào trên bản đồ");
+        ketQua.canhBao.push_back("Chưa có trạm cứu thương nào trên bản đồ");
     }
 
-    vector<ShortestPathTree> cacCayDuongDi;
+    vector<CayDuongDiNganNhat> cacCayDuongDi;
     cacCayDuongDi.reserve(danhSachChiSoTaiNanHoatDong.size());
     for (int chiSo : danhSachChiSoTaiNanHoatDong) {
-        ShortestPathTree cayDuongDi;
-        if (!dijkstra(doThi, danhSachTaiNan[chiSo].nodeId, cayDuongDi)) {
-            ketQua = DispatchPlan();
+        CayDuongDiNganNhat cayDuongDi;
+        if (!dijkstra(doThi, danhSachTaiNan[chiSo].maDinh, cayDuongDi)) {
+            ketQua = KeHoachDieuPhoi();
             return false;
         }
         cacCayDuongDi.push_back(cayDuongDi);
     }
 
-    vector<vector<double>> maTranThoiGian(soLuongTram, vector<double>(soLuongTaiNanDangHoatDong, INFINITE_TIME));
+    vector<vector<double>> maTranThoiGian(soLuongTram, vector<double>(soLuongTaiNanDangHoatDong, THOI_GIAN_VO_CUNG));
     vector<int> soXeConLai(soLuongTram, 0);
     vector<int> soXeCan(soLuongTaiNanDangHoatDong, 0);
 
     for (int chiSoTram = 0; chiSoTram < soLuongTram; ++chiSoTram) {
-        soXeConLai[chiSoTram] = danhSachTram[chiSoTram].available;
+        soXeConLai[chiSoTram] = danhSachTram[chiSoTram].xeSanSang;
         bool coTheDenItNhatMotTaiNan = false;
         for (int taiNan = 0; taiNan < soLuongTaiNanDangHoatDong; ++taiNan) {
-            const double thoiGianGio = cacCayDuongDi[taiNan].dist.at(danhSachTram[chiSoTram].nodeId);
-            maTranThoiGian[chiSoTram][taiNan] = thoiGianGio * MINUTES_PER_HOUR;
-            if (maTranThoiGian[chiSoTram][taiNan] < INFINITE_TIME) coTheDenItNhatMotTaiNan = true;
+            const double thoiGianGio = cacCayDuongDi[taiNan].dist.at(danhSachTram[chiSoTram].maDinh);
+            maTranThoiGian[chiSoTram][taiNan] = thoiGianGio * SO_PHUT_MOI_GIO;
+            if (maTranThoiGian[chiSoTram][taiNan] < THOI_GIAN_VO_CUNG) {
+                coTheDenItNhatMotTaiNan = true;
+            }
         }
 
-        if (!coTheDenItNhatMotTaiNan && danhSachTram[chiSoTram].available > 0) {
-            Node nutTram;
-            doThi.getNode(danhSachTram[chiSoTram].nodeId, nutTram);
-            ketQua.warnings.push_back(danhSachTram[chiSoTram].name() + " (" + nutTram.label +
+        if (!coTheDenItNhatMotTaiNan && danhSachTram[chiSoTram].xeSanSang > 0) {
+            Dinh nutTram;
+            doThi.layDinh(danhSachTram[chiSoTram].maDinh, nutTram);
+            ketQua.canhBao.push_back(danhSachTram[chiSoTram].layTen() + " (" + nutTram.nhan +
                                       ") không có đường tới điểm tai nạn đang hoạt động nào");
         }
     }
 
     for (int taiNan = 0; taiNan < soLuongTaiNanDangHoatDong; ++taiNan) {
-        soXeCan[taiNan] = danhSachTaiNan[danhSachChiSoTaiNanHoatDong[taiNan]].waitingPatients();
-        ketQua.totalVictims += soXeCan[taiNan];
+        soXeCan[taiNan] = danhSachTaiNan[danhSachChiSoTaiNanHoatDong[taiNan]].soBenhNhanDangCho();
+        ketQua.tongSoBenhNhan += soXeCan[taiNan];
     }
 
-    vector<vector<int>> phanCongXe = allocateGreedy(maTranThoiGian, soXeConLai, soXeCan);
+    vector<vector<int>> phanCongXe = phanBoThamLam(maTranThoiGian, soXeConLai, soXeCan);
 
-    for (const Accident& taiNan : danhSachTaiNan) {
-        AccidentOutcome ketQuaTaiNan;
-        ketQuaTaiNan.nodeId = taiNan.nodeId;
-        ketQuaTaiNan.totalPatients = taiNan.totalPatients;
-        ketQuaTaiNan.rescuedBefore = taiNan.rescuedCount;
-        ketQuaTaiNan.status = taiNan.status();
-        ketQua.accidents.push_back(ketQuaTaiNan);
+    for (const TaiNan& taiNan : danhSachTaiNan) {
+        KetQuaTaiNan ketQuaTaiNan;
+        ketQuaTaiNan.maDinh = taiNan.maDinh;
+        ketQuaTaiNan.tongSoBenhNhan = taiNan.tongSoBenhNhan;
+        ketQuaTaiNan.soBenhNhanDaCuuTruocDo = taiNan.soBenhNhanDaCuu;
+        ketQuaTaiNan.trangThai = taiNan.trangThai();
+        ketQua.danhSachKetQuaTaiNan.push_back(ketQuaTaiNan);
     }
 
     vector<int> soXeBatDauCuaMoiTram(soLuongTram, 1);
     int soThuTuXeTiepTheo = 1;
     for (int chiSoTram = 0; chiSoTram < soLuongTram; ++chiSoTram) {
         soXeBatDauCuaMoiTram[chiSoTram] = soThuTuXeTiepTheo;
-        soThuTuXeTiepTheo += danhSachTram[chiSoTram].capacity;
+        soThuTuXeTiepTheo += danhSachTram[chiSoTram].sucChua;
     }
 
     vector<int> soXeDaPhanCongTaiTram(soLuongTram, 0);
-    vector<DispatchPair> thuTuPhanCong;
+    vector<CapDieuPhoi> thuTuPhanCong;
     for (int chiSoTram = 0; chiSoTram < soLuongTram; ++chiSoTram) {
         for (int taiNan = 0; taiNan < soLuongTaiNanDangHoatDong; ++taiNan) {
             if (phanCongXe[chiSoTram][taiNan] > 0) {
@@ -206,85 +214,85 @@ bool planDispatch(const Graph& doThi, const StationRegistry& quanLyTram,
             }
         }
     }
-    sort(thuTuPhanCong.begin(), thuTuPhanCong.end(), compareDispatchPair);
+    sort(thuTuPhanCong.begin(), thuTuPhanCong.end(), soSanhCapDieuPhoi);
 
     for (const auto& capPhanCong : thuTuPhanCong) {
-        const double thoiGianDenNoi = capPhanCong.arrivalTimeMin;
-        const int chiSoTram = capPhanCong.stationIndex;
-        const int chiSoTaiNan = capPhanCong.accidentIndex;
+        const double thoiGianDenNoi = capPhanCong.thoiGianDenPhut;
+        const int chiSoTram = capPhanCong.chiSoTram;
+        const int chiSoTaiNan = capPhanCong.chiSoTaiNan;
         const int chiSoTaiNanGoc = danhSachChiSoTaiNanHoatDong[chiSoTaiNan];
 
-        PathResult duongDiTuTaiNan;
-        if (!pathFromTree(doThi, cacCayDuongDi[chiSoTaiNan], danhSachTram[chiSoTram].nodeId,
+        KetQuaDuongDi duongDiTuTaiNan;
+        if (!truyVetDuongDi(doThi, cacCayDuongDi[chiSoTaiNan], danhSachTram[chiSoTram].maDinh,
                           duongDiTuTaiNan)) {
-            ketQua = DispatchPlan();
+            ketQua = KeHoachDieuPhoi();
             return false;
         }
-        const PathResult duongDiDenTaiNan = reversePath(duongDiTuTaiNan);
+        const KetQuaDuongDi duongDiDenTaiNan = daoNguocDuongDi(duongDiTuTaiNan);
 
         for (int chiSoXe = 0; chiSoXe < phanCongXe[chiSoTram][chiSoTaiNan]; ++chiSoXe) {
             const int chiSoXeTaiTram =
-                (danhSachTram[chiSoTram].capacity - danhSachTram[chiSoTram].available) +
+                (danhSachTram[chiSoTram].sucChua - danhSachTram[chiSoTram].xeSanSang) +
                 (++soXeDaPhanCongTaiTram[chiSoTram]);
 
-            VehicleRoute loTrinh;
-            loTrinh.stationNode = danhSachTram[chiSoTram].nodeId;
-            loTrinh.stationNumber = danhSachTram[chiSoTram].number;
-            loTrinh.vehicleIndex = chiSoXeTaiTram;
-            loTrinh.vehicleId = formatVehicleCode(
+            LoTrinhXe loTrinh;
+            loTrinh.maDinhTram = danhSachTram[chiSoTram].maDinh;
+            loTrinh.soThuTuTram = danhSachTram[chiSoTram].soThuTu;
+            loTrinh.chiSoXe = chiSoXeTaiTram;
+            loTrinh.maXe = taoMaXe(
                 soXeBatDauCuaMoiTram[chiSoTram] + chiSoXeTaiTram - 1);
-            loTrinh.accidentNode = danhSachTaiNan[chiSoTaiNanGoc].nodeId;
-            loTrinh.accidentIndex = chiSoTaiNanGoc;
-            loTrinh.path = duongDiDenTaiNan;
+            loTrinh.maDinhTaiNan = danhSachTaiNan[chiSoTaiNanGoc].maDinh;
+            loTrinh.chiSoTaiNan = chiSoTaiNanGoc;
+            loTrinh.duongDi = duongDiDenTaiNan;
 
-            ketQua.routes.push_back(loTrinh);
-            ketQua.accidents[chiSoTaiNanGoc].assigned += 1;
-            ketQua.totalDispatched += 1;
-            ketQua.totalTimeMin += thoiGianDenNoi;
-            ketQua.maxTimeMin = max(ketQua.maxTimeMin, thoiGianDenNoi);
+            ketQua.danhSachLoTrinh.push_back(loTrinh);
+            ketQua.danhSachKetQuaTaiNan[chiSoTaiNanGoc].soBenhNhanDuocPhanCong += 1;
+            ketQua.tongSoXeDuocDieuPhoi += 1;
+            ketQua.tongThoiGianPhut += thoiGianDenNoi;
+            ketQua.thoiGianLonNhatPhut = max(ketQua.thoiGianLonNhatPhut, thoiGianDenNoi);
         }
     }
 
     for (int taiNan = 0; taiNan < soLuongTaiNanDangHoatDong; ++taiNan) {
         const int chiSoTaiNanGoc = danhSachChiSoTaiNanHoatDong[taiNan];
-        AccidentOutcome& ketQuaTaiNan = ketQua.accidents[chiSoTaiNanGoc];
-        ketQuaTaiNan.unserved = soXeCan[taiNan] - ketQuaTaiNan.assigned;
+        KetQuaTaiNan& ketQuaTaiNan = ketQua.danhSachKetQuaTaiNan[chiSoTaiNanGoc];
+        ketQuaTaiNan.soBenhNhanChuaPhucVu = soXeCan[taiNan] - ketQuaTaiNan.soBenhNhanDuocPhanCong;
 
-        if (ketQuaTaiNan.unserved > 0) {
-            ketQua.shortage = true;
-            Node nutTaiNan;
-            doThi.getNode(ketQuaTaiNan.nodeId, nutTaiNan);
-            ketQua.warnings.push_back("Còn " + to_string(ketQuaTaiNan.unserved) +
-                                      " nạn nhân chưa có xe tại điểm " + nutTaiNan.label);
+        if (ketQuaTaiNan.soBenhNhanChuaPhucVu > 0) {
+            ketQua.thieuXe = true;
+            Dinh nutTaiNan;
+            doThi.layDinh(ketQuaTaiNan.maDinh, nutTaiNan);
+            ketQua.canhBao.push_back("Còn " + to_string(ketQuaTaiNan.soBenhNhanChuaPhucVu) +
+                                      " nạn nhân chưa có xe tại điểm " + nutTaiNan.nhan);
         }
     }
 
     return true;
 }
 
-bool commitDispatch(StationRegistry& danhSachTram, vector<Accident>& danhSachTaiNan,
-                    const DispatchPlan& keHoach) {
+bool xacNhanDieuPhoi(quanLyTram& danhSachTram, vector<TaiNan>& danhSachTaiNan,
+                    const KeHoachDieuPhoi& keHoach) {
     const int soLuongTaiNan = danhSachTaiNan.size();
 
-    for (const VehicleRoute& loTrinh : keHoach.routes) {
-        if (loTrinh.accidentIndex < 0 || loTrinh.accidentIndex >= soLuongTaiNan) {
+    for (const LoTrinhXe& loTrinh : keHoach.danhSachLoTrinh) {
+        if (loTrinh.chiSoTaiNan < 0 || loTrinh.chiSoTaiNan >= soLuongTaiNan) {
             return false;
         }
 
-        if (!danhSachTram.consume(loTrinh.stationNode, 1)) {
+        if (!danhSachTram.suDungXe(loTrinh.maDinhTram, 1)) {
             return false;
         }
 
-        danhSachTaiNan[loTrinh.accidentIndex].assignedCount++;
+        danhSachTaiNan[loTrinh.chiSoTaiNan].soBenhNhanDaPhanCong++;
     }
 
     return true;
 }
 
-bool dispatch(const Graph& doThi, StationRegistry& quanLyTram, vector<Accident>& danhSachTaiNan,
-              DispatchPlan& ketQua) {
-    if (!planDispatch(doThi, quanLyTram, danhSachTaiNan, ketQua)) {
+bool dieuPhoi(const DoThi& doThi, quanLyTram& quanLyTram, vector<TaiNan>& danhSachTaiNan,
+              KeHoachDieuPhoi& ketQua) {
+    if (!keHoachDieuPhoi(doThi, quanLyTram, danhSachTaiNan, ketQua)) {
         return false;
     }
-    return commitDispatch(quanLyTram, danhSachTaiNan, ketQua);
+    return xacNhanDieuPhoi(quanLyTram, danhSachTaiNan, ketQua);
 }

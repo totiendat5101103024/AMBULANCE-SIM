@@ -1,7 +1,7 @@
 // core_api.hpp — Facade nhỏ, ổn định cho Web/WASM.
 //
 // Chỉ expose đúng ba thuật toán của bản rút gọn:
-//   1. Dijkstra / shortest path / distance matrix
+//   1. Dijkstra / shortest duongDi / khoangCach matrix
 //   2. K-Center Exact
 //   3. Greedy Dispatch một lượt
 //
@@ -21,40 +21,40 @@ public:
     // payload: { "nodes":[{id,x,y,label?,isIntersection?}],
     //            "edges":[{id,u,v,lengthKm,speedKmh?,timeMin?,roadType?}] }
     // Giữ nguyên node/edge ID của payload trong mọi kết quả trả về.
-    std::string loadGraph(const std::string& payloadJson);
+    std::string napDoThi(const std::string& duLieuJson);
 
-    std::string graphInfo() const;
+    std::string thongTinDoThi() const;
 
-    std::string shortestPath(int sourceId, int targetId) const;
-    std::string distanceMatrix() const;
+    std::string timDuongDiNganNhat(int maDinhNguon, int maDinhDich) const;
+    std::string maTranKhoangCach() const;
 
-    std::string placeStationsExact(int k) const;
+    std::string datTramChinhXac(int k) const;
 
     // payload: { "stations":[{nodeId,number?,capacity,available}],
     //            "accidents":[{nodeId,totalPatients,rescuedCount?,assignedCount?}] }
-    // Plan-only: không mutate graph; trả stationUpdates/accident assignments để
+    // Plan-only: không mutate graph; trả capNhatTram/accident danhSachPhanCong để
     // tầng trình bày áp dụng đúng kết quả C++ (không tự phân công lại).
-    std::string runGreedyDispatch(const std::string& payloadJson) const;
+    std::string chayDieuPhoiThamLam(const std::string& duLieuJson) const;
 
-    std::string reset();
+    std::string datLai();
 
-    // Nhãn kiểm chứng backend; Web hiển thị/log giá trị này.
-    static std::string backend();
+    // Nhãn kiểm chứng layNenTang; Web hiển thị/log giá trị này.
+    static std::string layNenTang();
 
 private:
-    std::string errorAt(const std::string& location) const;
-    bool requireLoaded() const;
+    std::string loiTaiViTri(const std::string& viTri) const;
+    bool yeuCauDoThiDaNap() const;
 
-    bool toInternalNode(int payloadId, int& internalId) const;
-    int toPayloadNode(int internalId) const;
-    int toPayloadEdge(int internalId) const;
+    bool doiSangMaDinhNoiBo(int maDinhDuLieu, int& maDinhNoiBo) const;
+    int doiSangMaDinhDuLieu(int maDinhNoiBo) const;
+    int doiSangMaCanhDuLieu(int maCanhNoiBo) const;
 
-    Graph graph_;
-    bool loaded_ = false;
+    DoThi doThi_;
+    bool daNap_ = false;
 
-    std::map<int, int> nodePayloadToInternal_;
-    std::map<int, int> nodeInternalToPayload_;
-    std::map<int, int> edgeInternalToPayload_;
-    std::vector<int> nodeIdsPayloadOrder_;
-    std::vector<int> edgeIdsPayloadOrder_;
+    std::map<int, int> maDinhDuLieuSangNoiBo_;
+    std::map<int, int> maDinhNoiBoSangDuLieu_;
+    std::map<int, int> maCanhNoiBoSangDuLieu_;
+    std::vector<int> danhSachMaDinhTheoDuLieu_;
+    std::vector<int> danhSachMaCanhTheoDuLieu_;
 };

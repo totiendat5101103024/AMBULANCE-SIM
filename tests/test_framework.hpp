@@ -9,52 +9,57 @@
 #include <vector>
 namespace testfw {
 
-struct TestCase {
-    std::string name;
+struct CaKiemThu {
+    std::string layTen;
     std::function<void()> fn;
 };
 
-inline std::vector<TestCase>& registry() {
-    static std::vector<TestCase> tests;
+inline std::vector<CaKiemThu>& danhSachKiemThu() {
+    static std::vector<CaKiemThu> tests;
     return tests;
 }
 
-inline int& currentFailures() {
+inline int& soLoiHienTai() {
     static int failures = 0;
     return failures;
 }
 
-inline long long& totalChecks() {
-    static long long checks = 0;
-    return checks;
+inline long long& tongSoLanKiemTra() {
+    static long long soPhepKiemTra = 0;
+    return soPhepKiemTra;
 }
 
-struct Registrar {
-    Registrar(const char* name, std::function<void()> fn) { registry().push_back({name, fn}); }
+struct DangKyKiemThu {
+    DangKyKiemThu(const char* layTen, std::function<void()> fn) {
+        danhSachKiemThu().push_back({layTen, fn});
+    }
 };
 
-inline void reportFailure(const char* file, int line, const std::string& what) {
-    ++currentFailures();
-    std::printf("    [FAIL] %s:%d  %s\n", file, line, what.c_str());
+inline void baoLoiKiemThu(const char* file, int line, const std::string& moTa) {
+    ++soLoiHienTai();
+    std::printf("    [FAIL] %s:%d  %s\n", file, line, moTa.c_str());
 }
 
-inline int runAll(const char* suiteName) {
-    std::printf("=== %s ===\n", suiteName);
-    int failedCases = 0;
-    for (const auto& tc : registry()) {
-        currentFailures() = 0;
+inline int chayTatCaKiemThu(const char* tenNhomKiemThu) {
+    std::printf("=== %s ===\n", tenNhomKiemThu);
+    int soTruongHopThatBai = 0;
+    for (const auto& tc : danhSachKiemThu()) {
+        soLoiHienTai() = 0;
         tc.fn();
-        if (currentFailures() == 0) {
-            std::printf("  [PASS] %s\n", tc.name.c_str());
+        if (soLoiHienTai() == 0) {
+            std::printf("  [PASS] %s\n", tc.layTen.c_str());
         } else {
-            std::printf("  [FAIL] %s (%d lỗi)\n", tc.name.c_str(), currentFailures());
-            ++failedCases;
+            std::printf("  [FAIL] %s (%d lỗi)\n", tc.layTen.c_str(), soLoiHienTai());
+            ++soTruongHopThatBai;
         }
     }
-    const int total = registry().size();
-    std::printf("--- %s: %d/%d test case PASS, %lld phép kiểm tra ---\n", suiteName,
-                total - failedCases, total, totalChecks());
-    return failedCases == 0 ? 0 : 1;
+    const int tong = danhSachKiemThu().size();
+    std::printf("--- %s: %d/%d test case PASS, %lld phép kiểm tra ---\n", tenNhomKiemThu,
+                tong - soTruongHopThatBai, tong, tongSoLanKiemTra());
+    if (soTruongHopThatBai == 0) {
+        return 0;
+    }
+    return 1;
 }
 
 }  // namespace testfw
@@ -62,28 +67,30 @@ inline int runAll(const char* suiteName) {
 #define TF_CONCAT_INNER(a, b) a##b
 #define TF_CONCAT(a, b) TF_CONCAT_INNER(a, b)
 
-#define TEST_CASE(name)                                                       \
-    static void name();                                                       \
-    static testfw::Registrar TF_CONCAT(registrar_, name)(#name, &name);       \
-    static void name()
+#define TEST_CASE(layTen)                                                       \
+    static void layTen();                                                       \
+    static testfw::DangKyKiemThu TF_CONCAT(registrar_, layTen)(#layTen, &layTen);       \
+    static void layTen()
 
 #define CHECK(cond)                                                           \
     do {                                                                      \
-        ++testfw::totalChecks();                                              \
-        if (!(cond)) testfw::reportFailure(__FILE__, __LINE__, "CHECK(" #cond ")"); \
+        ++testfw::tongSoLanKiemTra();                                              \
+        if (!(cond)) testfw::baoLoiKiemThu(__FILE__, __LINE__, "CHECK(" #cond ")"); \
     } while (0)
 
 #define CHECK_NEAR(actual, expected, eps)                                     \
     do {                                                                      \
-        ++testfw::totalChecks();                                              \
+        ++testfw::tongSoLanKiemTra();                                              \
         const double tf_a = actual;                      \
         const double tf_e = expected;                    \
         if (!(std::fabs(tf_a - tf_e) <= (eps))) {                             \
-            testfw::reportFailure(__FILE__, __LINE__,                         \
+            testfw::baoLoiKiemThu(__FILE__, __LINE__,                         \
                 std::string("CHECK_NEAR(" #actual ", " #expected "): ") +     \
                 std::to_string(tf_a) + " != " + std::to_string(tf_e));        \
         }                                                                     \
     } while (0)
 
-#define TEST_MAIN(suite)                                                      \
-    int main() { return testfw::runAll(suite); }
+#define TEST_MAIN(suite)                    \
+    int main() {                             \
+        return testfw::chayTatCaKiemThu(suite); \
+    }

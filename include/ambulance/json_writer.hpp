@@ -5,31 +5,34 @@
 #include <vector>
 class JsonWriter {
 public:
-    JsonWriter& beginObject();
-    JsonWriter& endObject();
-    JsonWriter& beginArray();
-    JsonWriter& endArray();
-    JsonWriter& key(const std::string& k);
+    JsonWriter& batDauDoiTuong();
+    JsonWriter& ketThucDoiTuong();
+    JsonWriter& batDauMang();
+    JsonWriter& ketThucMang();
+    JsonWriter& ghiKhoa(const std::string& k);
 
-    JsonWriter& value(const std::string& v);
-    JsonWriter& value(const char* v);
-    JsonWriter& value(double v);
-    JsonWriter& value(int v);
-    JsonWriter& value(bool v);
-    JsonWriter& null();
+    JsonWriter& ghiGiaTri(const std::string& v);
+    JsonWriter& ghiGiaTri(const char* v);
+    JsonWriter& ghiGiaTri(double v);
+    JsonWriter& ghiGiaTri(int v);
+    JsonWriter& ghiGiaTri(bool v);
+    JsonWriter& ghiRong();
 
     template <typename T>
-    JsonWriter& field(const std::string& k, const T& v) {
-        key(k);
-        return value(v);
+    JsonWriter& ghiTruong(const std::string& khoa, const T& giaTri) {
+        ghiKhoa(khoa);
+        ghiGiaTri(giaTri);
+        return *this;
     }
 
-    const std::string& str() const { return out_; }
-    static std::string escape(const std::string& s);
+    const std::string& layNoiDung() const {
+        return noiDung_;
+    }
+    static std::string thoatKyTu(const std::string& s);
 
 private:
-    void beforeValue();
-    std::string out_;
-    std::vector<bool> first_;
-    bool afterKey_ = false;
+    void chuanBiGhiGiaTri();
+    std::string noiDung_;
+    std::vector<bool> danhDauPhanTuDau_;
+    bool sauKhoa_ = false;
 };

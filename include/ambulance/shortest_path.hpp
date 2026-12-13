@@ -8,41 +8,44 @@
 
 // Thoi gian dai dien cho truong hop khong co duong di.
 // Day la moc rat lon; cac module khong can lap lai con so nay.
-const double INFINITE_TIME = 1e15;
+const double THOI_GIAN_VO_CUNG = 1e15;
 
-struct ShortestPathTree {
-    int source = -1;
+struct CayDuongDiNganNhat {
+    int maDinhNguon = -1;
     std::map<int, double> dist;
-    std::map<int, int> parentNode;
+    std::map<int, int> dinhCha;
 };
 
-struct PathResult {
-    bool reachable = false;
-    // Neu reachable = false thi timeH va timeMin khong duoc su dung.
-    double timeH = INFINITE_TIME;
-    double timeMin = INFINITE_TIME;
+struct KetQuaDuongDi {
+    bool coDuongDi = false;
+    // Neu coDuongDi = false thi thoiGianGio va thoiGianPhut khong duoc su dung.
+    double thoiGianGio = THOI_GIAN_VO_CUNG;
+    double thoiGianPhut = THOI_GIAN_VO_CUNG;
     double lengthKm = 0.0;
-    std::vector<int> nodes;
-    std::vector<int> edges;
+    std::vector<int> danhSachDinh;
+    std::vector<int> danhSachCanh;
 };
 
-struct DistanceMatrix {
-    std::vector<int> nodeIds;
-    std::vector<std::vector<double>> time;
+struct MaTranKhoangCach {
+    std::vector<int> danhSachMaDinh;
+    std::vector<std::vector<double>> thoiGian;
 
-    int size() const { return nodeIds.size(); }
+    int soLuongDinh() const {
+        const int result = static_cast<int>(danhSachMaDinh.size());
+        return result;
+    }
 };
 
 
 // Dijkstra tim duong di ngan nhat tu mot dinh den tat ca dinh con lai.
-bool dijkstra(const Graph& doThi, int dinhNguon, ShortestPathTree& ketQua);
+bool dijkstra(const DoThi& doThi, int dinhNguon, CayDuongDiNganNhat& ketQua);
 
 // Truy nguoc duong di tu dinhNguon den dinhDich dua tren ket qua Dijkstra.
-bool pathFromTree(const Graph& doThi, const ShortestPathTree& cayDuongDi,
-                  int dinhDich, PathResult& ketQua);
-PathResult reversePath(const PathResult& duongDi);
-bool findShortestPath(const Graph& doThi, int dinhNguon, int dinhDich,
-                      PathResult& ketQua);
+bool truyVetDuongDi(const DoThi& doThi, const CayDuongDiNganNhat& cayDuongDi,
+                  int dinhDich, KetQuaDuongDi& ketQua);
+KetQuaDuongDi daoNguocDuongDi(const KetQuaDuongDi& duongDi);
+bool timDuongDiNganNhatTrenDoThi(const DoThi& doThi, int dinhNguon, int dinhDich,
+                      KetQuaDuongDi& ketQua);
 
 // Chay Dijkstra tu tung dinh de tao ma tran khoang cach.
-bool allPairsDijkstra(const Graph& doThi, DistanceMatrix& maTranKetQua);
+bool dijkstraTatCaCapDinh(const DoThi& doThi, MaTranKhoangCach& maTranKetQua);

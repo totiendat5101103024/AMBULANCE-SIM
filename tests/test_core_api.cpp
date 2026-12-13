@@ -8,9 +8,20 @@ using namespace std;
 
 
 
-bool isOk(const string& s) { return s.rfind("{\"ok\":true", 0) == 0; }
-bool isErr(const string& s) { return s.rfind("{\"ok\":false", 0) == 0; }
-bool has(const string& s, const string& sub) { return s.find(sub) != string::npos; }
+bool laThanhCong(const string& s) {
+    const bool ketQua = s.rfind("{\"ok\":true", 0) == 0;
+    return ketQua;
+}
+
+bool laLoi(const string& s) {
+    const bool ketQua = s.rfind("{\"ok\":false", 0) == 0;
+    return ketQua;
+}
+
+bool coKhoa(const string& s, const string& sub) {
+    const bool ketQua = s.find(sub) != string::npos;
+    return ketQua;
+}
 
 const char* kGraph = R"JSON({
   "nodes": [
@@ -27,9 +38,9 @@ const char* kGraph = R"JSON({
   ]
 })JSON";
 
-CoreApi makeApi() {
+CoreApi taoApi() {
     CoreApi api;
-    const string loaded = api.loadGraph(kGraph);
+    const string loaded = api.napDoThi(kGraph);
     (void)loaded;
     return api;
 }
@@ -37,55 +48,55 @@ CoreApi makeApi() {
 
 TEST_CASE(load_graph_keeps_payload_ids) {
     CoreApi api;
-    const string loaded = api.loadGraph(kGraph);
-    CHECK(isOk(loaded));
-    CHECK(has(loaded, "\"nodeCount\":4"));
-    CHECK(has(loaded, "\"edgeCount\":4"));
-    CHECK(has(loaded, "\"nodeIds\":[0,1,2,3]"));
-    CHECK(has(loaded, "\"edgeIds\":[10,11,12,13]"));
+    const string loaded = api.napDoThi(kGraph);
+    CHECK(laThanhCong(loaded));
+    CHECK(coKhoa(loaded, "\"nodeCount\":4"));
+    CHECK(coKhoa(loaded, "\"edgeCount\":4"));
+    CHECK(coKhoa(loaded, "\"nodeIds\":[0,1,2,3]"));
+    CHECK(coKhoa(loaded, "\"edgeIds\":[10,11,12,13]"));
 
-    const string info = api.graphInfo();
-    CHECK(isOk(info));
-    CHECK(has(info, "\"backend\":\"wasm-cpp\""));
+    const string info = api.thongTinDoThi();
+    CHECK(laThanhCong(info));
+    CHECK(coKhoa(info, "\"backend\":\"wasm-cpp\""));
 }
 
 TEST_CASE(shortest_path_returns_payload_edge_ids) {
-    CoreApi api = makeApi();
+    CoreApi api = taoApi();
 
-    const string straight = api.shortestPath(0, 2);
-    CHECK(isOk(straight));
-    CHECK(has(straight, "\"reachable\":true"));
-    CHECK(has(straight, "\"timeMin\":4"));
-    CHECK(has(straight, "\"nodes\":[0,1,2]"));
-    CHECK(has(straight, "\"edges\":[10,11]"));
+    const string straight = api.timDuongDiNganNhat(0, 2);
+    CHECK(laThanhCong(straight));
+    CHECK(coKhoa(straight, "\"reachable\":true"));
+    CHECK(coKhoa(straight, "\"timeMin\":4"));
+    CHECK(coKhoa(straight, "\"nodes\":[0,1,2]"));
+    CHECK(coKhoa(straight, "\"edges\":[10,11]"));
 
     // 0-1-2 (4 phút) rẻ hơn 0-3-1-2 (8 phút) nên phải chọn tuyến đầu.
-    CHECK(!has(straight, "\"edges\":[12,13,11]"));
+    CHECK(!coKhoa(straight, "\"edges\":[12,13,11]"));
 }
 
 TEST_CASE(shortest_path_validates_ids_and_unreachable_result) {
-    CoreApi api = makeApi();
+    CoreApi api = taoApi();
 
-    CHECK(isErr(api.shortestPath(0, 999)));
-    CHECK(isErr(api.shortestPath(999, 0)));
+    CHECK(laLoi(api.timDuongDiNganNhat(0, 999)));
+    CHECK(laLoi(api.timDuongDiNganNhat(999, 0)));
 
     CoreApi empty;
-    CHECK(isErr(empty.shortestPath(0, 1)));
+    CHECK(laLoi(empty.timDuongDiNganNhat(0, 1)));
 }
 
 TEST_CASE(distance_matrix_is_minutes_and_symmetric) {
-    CoreApi api = makeApi();
-    const string matrix = api.distanceMatrix();
-    CHECK(isOk(matrix));
-    CHECK(has(matrix, "\"unit\":\"min\""));
-    CHECK(has(matrix, "\"nodeIds\":[0,1,2,3]"));
-    CHECK(has(matrix, "[0,2,4,3]"));
-    CHECK(has(matrix, "[2,0,2,3]"));
+    CoreApi api = taoApi();
+    const string maTran = api.maTranKhoangCach();
+    CHECK(laThanhCong(maTran));
+    CHECK(coKhoa(maTran, "\"unit\":\"min\""));
+    CHECK(coKhoa(maTran, "\"nodeIds\":[0,1,2,3]"));
+    CHECK(coKhoa(maTran, "[0,2,4,3]"));
+    CHECK(coKhoa(maTran, "[2,0,2,3]"));
 }
 
 TEST_CASE(distance_matrix_writes_null_for_unreachable_pairs) {
     CoreApi api;
-    const string loaded = api.loadGraph(R"JSON({
+    const string loaded = api.napDoThi(R"JSON({
       "nodes": [
         {"id": 0, "x": 0,   "y": 0, "label": "A"},
         {"id": 1, "x": 10,  "y": 0, "label": "B"},
@@ -95,39 +106,39 @@ TEST_CASE(distance_matrix_writes_null_for_unreachable_pairs) {
         {"id": 10, "u": 0, "v": 1, "lengthKm": 1.0, "timeMin": 1.0, "roadType": "local"}
       ]
     })JSON");
-    CHECK(isOk(loaded));
+    CHECK(laThanhCong(loaded));
 
-    const string matrix = api.distanceMatrix();
-    CHECK(isOk(matrix));
+    const string maTran = api.maTranKhoangCach();
+    CHECK(laThanhCong(maTran));
     // 0 <-> 1 hữu hạn, 0 <-> 2 và 1 <-> 2 phải là null, không phải Infinity/NaN.
-    CHECK(has(matrix, "[0,1,null]"));
-    CHECK(has(matrix, "[1,0,null]"));
-    CHECK(has(matrix, "[null,null,0]"));
-    CHECK(!has(matrix, "Infinity"));
-    CHECK(!has(matrix, "NaN"));
+    CHECK(coKhoa(maTran, "[0,1,null]"));
+    CHECK(coKhoa(maTran, "[1,0,null]"));
+    CHECK(coKhoa(maTran, "[null,null,0]"));
+    CHECK(!coKhoa(maTran, "Infinity"));
+    CHECK(!coKhoa(maTran, "NaN"));
 
-    const string path = api.shortestPath(0, 2);
-    CHECK(isOk(path));
-    CHECK(has(path, "\"reachable\":false"));
+    const string duongDi = api.timDuongDiNganNhat(0, 2);
+    CHECK(laThanhCong(duongDi));
+    CHECK(coKhoa(duongDi, "\"reachable\":false"));
 }
 
 TEST_CASE(place_stations_exact_returns_k_and_assignments) {
-    CoreApi api = makeApi();
-    const string placed = api.placeStationsExact(2);
-    CHECK(isOk(placed));
-    CHECK(has(placed, "\"exact\":true"));
-    CHECK(has(placed, "\"k\":2"));
-    CHECK(has(placed, "\"stationNodeIds\":[1,3]"));
-    CHECK(has(placed, "\"maxTimeMin\":2"));
-    CHECK(has(placed, "\"assignments\":"));
+    CoreApi api = taoApi();
+    const string placed = api.datTramChinhXac(2);
+    CHECK(laThanhCong(placed));
+    CHECK(coKhoa(placed, "\"exact\":true"));
+    CHECK(coKhoa(placed, "\"k\":2"));
+    CHECK(coKhoa(placed, "\"stationNodeIds\":[1,3]"));
+    CHECK(coKhoa(placed, "\"maxTimeMin\":2"));
+    CHECK(coKhoa(placed, "\"assignments\":"));
 
-    CHECK(isErr(api.placeStationsExact(0)));
-    CHECK(isErr(api.placeStationsExact(99)));
+    CHECK(laLoi(api.datTramChinhXac(0)));
+    CHECK(laLoi(api.datTramChinhXac(99)));
 }
 
 TEST_CASE(greedy_dispatch_returns_routes_and_station_updates) {
-    CoreApi api = makeApi();
-    const string payload = R"JSON({
+    CoreApi api = taoApi();
+    const string duLieuDauVao = R"JSON({
       "stations": [
         {"nodeId": 0, "capacity": 2, "available": 2},
         {"nodeId": 2, "capacity": 2, "available": 2}
@@ -137,36 +148,36 @@ TEST_CASE(greedy_dispatch_returns_routes_and_station_updates) {
       ]
     })JSON";
 
-    const string result = api.runGreedyDispatch(payload);
-    CHECK(isOk(result));
-    CHECK(has(result, "\"shortage\":false"));
-    CHECK(has(result, "\"totalVictims\":3"));
-    CHECK(has(result, "\"totalDispatched\":3"));
-    CHECK(has(result, "\"stationNodeId\":0"));
-    CHECK(has(result, "\"accidentNodeId\":1"));
-    CHECK(has(result, "\"stationUpdates\":[{\"nodeId\":0,\"available\":0},{\"nodeId\":2,\"available\":1}]"));
-    CHECK(has(result, "\"unserved\":0"));
+    const string result = api.chayDieuPhoiThamLam(duLieuDauVao);
+    CHECK(laThanhCong(result));
+    CHECK(coKhoa(result, "\"shortage\":false"));
+    CHECK(coKhoa(result, "\"totalVictims\":3"));
+    CHECK(coKhoa(result, "\"totalDispatched\":3"));
+    CHECK(coKhoa(result, "\"stationNodeId\":0"));
+    CHECK(coKhoa(result, "\"accidentNodeId\":1"));
+    CHECK(coKhoa(result, "\"stationUpdates\":[{\"nodeId\":0,\"available\":0},{\"nodeId\":2,\"available\":1}]"));
+    CHECK(coKhoa(result, "\"unserved\":0"));
 }
 
 TEST_CASE(greedy_dispatch_reports_shortage_without_algorithms_fallback) {
-    CoreApi api = makeApi();
-    const string payload = R"JSON({
+    CoreApi api = taoApi();
+    const string duLieuDauVao = R"JSON({
       "stations": [{"nodeId": 0, "capacity": 2, "available": 1},
                    {"nodeId": 2, "capacity": 2, "available": 0}],
       "accidents": [{"nodeId": 1, "totalPatients": 4}]
     })JSON";
 
-    const string result = api.runGreedyDispatch(payload);
-    CHECK(isOk(result));
-    CHECK(has(result, "\"shortage\":true"));
-    CHECK(has(result, "\"totalVictims\":4"));
-    CHECK(has(result, "\"totalDispatched\":1"));
-    CHECK(has(result, "\"unserved\":3"));
+    const string result = api.chayDieuPhoiThamLam(duLieuDauVao);
+    CHECK(laThanhCong(result));
+    CHECK(coKhoa(result, "\"shortage\":true"));
+    CHECK(coKhoa(result, "\"totalVictims\":4"));
+    CHECK(coKhoa(result, "\"totalDispatched\":1"));
+    CHECK(coKhoa(result, "\"unserved\":3"));
 }
 
 TEST_CASE(greedy_dispatch_limits_patients_by_total_station_fleet) {
-    CoreApi api = makeApi();
-    const string payload = R"JSON({
+    CoreApi api = taoApi();
+    const string duLieuDauVao = R"JSON({
       "stations": [
         {"nodeId": 0, "capacity": 2},
         {"nodeId": 2, "capacity": 2}
@@ -174,12 +185,12 @@ TEST_CASE(greedy_dispatch_limits_patients_by_total_station_fleet) {
       "accidents": [{"nodeId": 1, "totalPatients": 5}]
     })JSON";
 
-    CHECK(isErr(api.runGreedyDispatch(payload)));
+    CHECK(laLoi(api.chayDieuPhoiThamLam(duLieuDauVao)));
 }
 
 TEST_CASE(greedy_dispatch_allows_six_patients_with_six_vehicles) {
-    CoreApi api = makeApi();
-    const string payload = R"JSON({
+    CoreApi api = taoApi();
+    const string duLieuDauVao = R"JSON({
       "stations": [
         {"nodeId": 0, "capacity": 2},
         {"nodeId": 2, "capacity": 2},
@@ -188,16 +199,16 @@ TEST_CASE(greedy_dispatch_allows_six_patients_with_six_vehicles) {
       "accidents": [{"nodeId": 1, "totalPatients": 6}]
     })JSON";
 
-    const string result = api.runGreedyDispatch(payload);
-    CHECK(isOk(result));
-    CHECK(has(result, "\"totalVictims\":6"));
-    CHECK(has(result, "\"totalDispatched\":6"));
-    CHECK(has(result, "\"unserved\":0"));
+    const string result = api.chayDieuPhoiThamLam(duLieuDauVao);
+    CHECK(laThanhCong(result));
+    CHECK(coKhoa(result, "\"totalVictims\":6"));
+    CHECK(coKhoa(result, "\"totalDispatched\":6"));
+    CHECK(coKhoa(result, "\"unserved\":0"));
 }
 
 TEST_CASE(greedy_dispatch_limits_all_active_incidents_by_total_fleet) {
-    CoreApi api = makeApi();
-    const string payload = R"JSON({
+    CoreApi api = taoApi();
+    const string duLieuDauVao = R"JSON({
       "stations": [
         {"nodeId": 0, "capacity": 2},
         {"nodeId": 2, "capacity": 2}
@@ -208,12 +219,12 @@ TEST_CASE(greedy_dispatch_limits_all_active_incidents_by_total_fleet) {
       ]
     })JSON";
 
-    CHECK(isErr(api.runGreedyDispatch(payload)));
+    CHECK(laLoi(api.chayDieuPhoiThamLam(duLieuDauVao)));
 }
 
 TEST_CASE(greedy_dispatch_counts_assigned_patients_toward_batch_limit) {
-    CoreApi api = makeApi();
-    const string payload = R"JSON({
+    CoreApi api = taoApi();
+    const string duLieuDauVao = R"JSON({
       "stations": [
         {"nodeId": 0, "capacity": 2},
         {"nodeId": 2, "capacity": 2}
@@ -224,59 +235,59 @@ TEST_CASE(greedy_dispatch_counts_assigned_patients_toward_batch_limit) {
       ]
     })JSON";
 
-    CHECK(isErr(api.runGreedyDispatch(payload)));
+    CHECK(laLoi(api.chayDieuPhoiThamLam(duLieuDauVao)));
 }
 
 TEST_CASE(greedy_dispatch_validates_payload) {
-    CoreApi api = makeApi();
+    CoreApi api = taoApi();
 
-    CHECK(isErr(api.runGreedyDispatch("{}")));
-    CHECK(isErr(api.runGreedyDispatch("not json")));
-    CHECK(isErr(api.runGreedyDispatch(R"({"stations":[],"accidents":[]})")));
-    CHECK(isErr(api.runGreedyDispatch(
+    CHECK(laLoi(api.chayDieuPhoiThamLam("{}")));
+    CHECK(laLoi(api.chayDieuPhoiThamLam("not json")));
+    CHECK(laLoi(api.chayDieuPhoiThamLam(R"({"stations":[],"accidents":[]})")));
+    CHECK(laLoi(api.chayDieuPhoiThamLam(
         R"({"stations":[],"accidents":[{"nodeId":999,"totalPatients":1}]})")));
-    CHECK(isErr(api.runGreedyDispatch(
+    CHECK(laLoi(api.chayDieuPhoiThamLam(
         R"({"stations":[],"accidents":[{"nodeId":1,"totalPatients":0}]})")));
-    CHECK(isErr(api.runGreedyDispatch(
+    CHECK(laLoi(api.chayDieuPhoiThamLam(
         R"({"stations":[],"accidents":[{"nodeId":1,"totalPatients":1},{"nodeId":1,"totalPatients":1}]})")));
-    CHECK(isErr(api.runGreedyDispatch(
+    CHECK(laLoi(api.chayDieuPhoiThamLam(
         R"({"stations":[{"nodeId":0,"capacity":9}],"accidents":[{"nodeId":1,"totalPatients":1}]})")));
 }
 
 TEST_CASE(load_graph_rejects_invalid_payloads) {
     CoreApi api;
-    CHECK(isErr(api.loadGraph("{")));
-    CHECK(isErr(api.loadGraph("[]")));
-    CHECK(isErr(api.loadGraph(R"({"nodes":[]})")));
-    CHECK(isErr(api.loadGraph(R"({"nodes":[{"id":0,"x":0}],"edges":[]})")));
-    CHECK(isErr(api.loadGraph(
+    CHECK(laLoi(api.napDoThi("{")));
+    CHECK(laLoi(api.napDoThi("[]")));
+    CHECK(laLoi(api.napDoThi(R"({"nodes":[]})")));
+    CHECK(laLoi(api.napDoThi(R"({"nodes":[{"id":0,"x":0}],"edges":[]})")));
+    CHECK(laLoi(api.napDoThi(
         R"({"nodes":[{"id":0,"x":0,"y":0},{"id":0,"x":1,"y":1}],"edges":[]})")));
-    CHECK(isErr(api.loadGraph(
+    CHECK(laLoi(api.napDoThi(
         R"({"nodes":[{"id":0,"x":0,"y":0}],"edges":[{"id":1,"u":0,"v":9,"lengthKm":1,"timeMin":1}]})")));
-    CHECK(isErr(api.loadGraph(
+    CHECK(laLoi(api.napDoThi(
         R"({"nodes":[{"id":0,"x":0,"y":0},{"id":1,"x":1,"y":0}],"edges":[{"id":1,"u":0,"v":1,"lengthKm":1,"timeMin":0}]})")));
-    CHECK(isErr(api.loadGraph(
+    CHECK(laLoi(api.napDoThi(
         R"({"nodes":[{"id":0,"x":0,"y":0},{"id":1,"x":1,"y":0}],"edges":[{"id":1,"u":0,"v":1,"lengthKm":-1,"timeMin":1}]})")));
-    CHECK(isErr(api.loadGraph(
+    CHECK(laLoi(api.napDoThi(
         R"({"nodes":[{"id":0,"x":0,"y":0},{"id":1,"x":1,"y":0}],"edges":[{"id":1,"u":0,"v":1,"lengthKm":1,"timeMin":1},{"id":1,"u":0,"v":1,"lengthKm":1,"timeMin":1}]})")));
-    CHECK(isErr(api.loadGraph(
+    CHECK(laLoi(api.napDoThi(
         R"({"nodes":[{"id":0,"x":0,"y":0},{"id":1,"x":1,"y":0}],"edges":[{"id":1,"u":0,"v":1,"lengthKm":1,"timeMin":1e999}]})")));
-    CHECK(isErr(api.loadGraph(
+    CHECK(laLoi(api.napDoThi(
         R"({"nodes":[{"id":0,"x":0,"y":0},{"id":1,"x":1,"y":0}],"edges":[{"id":1,"u":0,"v":1,"lengthKm":1,"timeMin":1,"roadType":"teleport"}]})")));
 }
 
 TEST_CASE(reset_clears_loaded_state) {
-    CoreApi api = makeApi();
-    CHECK(isOk(api.shortestPath(0, 1)));
-    const string reset = api.reset();
-    CHECK(isOk(reset));
-    CHECK(isErr(api.shortestPath(0, 1)));
-    CHECK(isErr(api.distanceMatrix()));
-    CHECK(isErr(api.placeStationsExact(1)));
+    CoreApi api = taoApi();
+    CHECK(laThanhCong(api.timDuongDiNganNhat(0, 1)));
+    const string datLai = api.datLai();
+    CHECK(laThanhCong(datLai));
+    CHECK(laLoi(api.timDuongDiNganNhat(0, 1)));
+    CHECK(laLoi(api.maTranKhoangCach()));
+    CHECK(laLoi(api.datTramChinhXac(1)));
 }
 
 TEST_CASE(backend_marker_is_wasm_cpp) {
-    CHECK(has(CoreApi::backend(), "\"backend\":\"wasm-cpp\""));
+    CHECK(coKhoa(CoreApi::layNenTang(), "\"backend\":\"wasm-cpp\""));
 }
 
 TEST_MAIN("Core API - JSON contract")

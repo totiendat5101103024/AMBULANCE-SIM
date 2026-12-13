@@ -1,63 +1,63 @@
 // camera.js — Ma trận Camera 2D (Zoom, Pan, biến đổi tọa độ World <-> Screen, ResizeObserver & DPR)
 
-export class Camera {
-  constructor(canvas, onResizeCallback = null) {
-    this.canvas = canvas;
-    this.onResizeCallback = onResizeCallback;
+export class GocNhin {
+  constructor(khungVe, hamKhiDoiKichThuoc = null) {
+    this.khungVe = khungVe;
+    this.hamKhiDoiKichThuoc = hamKhiDoiKichThuoc;
 
     this.scale = 1.0;
-    this.minScale = 0.2;
+    this.tiLeNhoNhat = 0.2;
     this.maxScale = 4.5;
     this.offsetX = 60;
     this.offsetY = 40;
 
-    this.viewportWidth = 800;
-    this.viewportHeight = 600;
+    this.chieuRongVungHienThi = 800;
+    this.chieuCaoVungHienThi = 600;
     this.dpr = window.devicePixelRatio || 1;
 
-    this._initResizeObserver();
+    this.khoiTaoTheoDoiKichThuoc();
   }
 
-  _initResizeObserver() {
-    const parent = this.canvas.parentElement || this.canvas;
+  khoiTaoTheoDoiKichThuoc() {
+    const parent = this.khungVe.parentElement || this.khungVe;
     this.resizeObserver = new ResizeObserver(() => {
-      this.syncCanvasSize();
-      if (this.onResizeCallback) this.onResizeCallback();
+      this.dongBoKichThuocKhungVe();
+      if (this.hamKhiDoiKichThuoc) this.hamKhiDoiKichThuoc();
     });
     this.resizeObserver.observe(parent);
     window.addEventListener('resize', () => {
-      this.syncCanvasSize();
-      if (this.onResizeCallback) this.onResizeCallback();
+      this.dongBoKichThuocKhungVe();
+      if (this.hamKhiDoiKichThuoc) this.hamKhiDoiKichThuoc();
     });
-    this.syncCanvasSize();
+    this.dongBoKichThuocKhungVe();
   }
 
-  syncCanvasSize() {
-    const parent = this.canvas.parentElement || this.canvas;
+  dongBoKichThuocKhungVe() {
+    const parent = this.khungVe.parentElement || this.khungVe;
     const rect = parent.getBoundingClientRect();
     const w = Math.max(100, Math.floor(rect.width));
     const h = Math.max(100, Math.floor(rect.height));
     const dpr = window.devicePixelRatio || 1;
 
-    if (w !== this.viewportWidth || h !== this.viewportHeight || dpr !== this.dpr) {
-      this.viewportWidth = w;
-      this.viewportHeight = h;
+    if (w !== this.chieuRongVungHienThi || h !== this.chieuCaoVungHienThi || dpr !== this.dpr) {
+      this.chieuRongVungHienThi = w;
+      this.chieuCaoVungHienThi = h;
       this.dpr = dpr;
-      this.canvas.width = Math.round(w * dpr);
-      this.canvas.height = Math.round(h * dpr);
-      this.canvas.style.width = `${w}px`;
-      this.canvas.style.height = `${h}px`;
+      this.khungVe.width = Math.round(w * dpr);
+      this.khungVe.height = Math.round(h * dpr);
+      this.khungVe.style.width = `${w}px`;
+      this.khungVe.style.height = `${h}px`;
     }
   }
 
-  worldToScreen(wx, wy) {
+  doiToaDoTheGioiSangManHinh(wx, wy) {
     return {
       x: wx * this.scale + this.offsetX,
       y: wy * this.scale + this.offsetY,
     };
   }
 
-  screenToWorld(sx, sy) {
+  doiToaDoManHinhSangTheGioi(sx, sy) {
     return {
       x: (sx - this.offsetX) / this.scale,
       y: (sy - this.offsetY) / this.scale,
@@ -65,42 +65,42 @@ export class Camera {
   }
 
   // Tính biên thế giới từ ma trận nghịch đảo Camera — bảo đảm lưới phủ kín 100% diện tích khung nhìn
-  getWorldBounds() {
-    const topLeft = this.screenToWorld(0, 0);
-    const bottomRight = this.screenToWorld(this.viewportWidth, this.viewportHeight);
+  layGioiHanTheGioi() {
+    const gocTrenTrai = this.doiToaDoManHinhSangTheGioi(0, 0);
+    const gocDuoiPhai = this.doiToaDoManHinhSangTheGioi(this.chieuRongVungHienThi, this.chieuCaoVungHienThi);
     return {
-      worldLeft: topLeft.x,
-      worldTop: topLeft.y,
-      worldRight: bottomRight.x,
-      worldBottom: bottomRight.y,
-      width: bottomRight.x - topLeft.x,
-      height: bottomRight.y - topLeft.y,
+      bienTraiTheGioi: gocTrenTrai.x,
+      bienTrenTheGioi: gocTrenTrai.y,
+      bienPhaiTheGioi: gocDuoiPhai.x,
+      bienDuoiTheGioi: gocDuoiPhai.y,
+      width: gocDuoiPhai.x - gocTrenTrai.x,
+      height: gocDuoiPhai.y - gocTrenTrai.y,
     };
   }
 
-  zoomAt(screenX, screenY, factor) {
-    const worldBefore = this.screenToWorld(screenX, screenY);
-    const nextScale = Math.max(this.minScale, Math.min(this.maxScale, this.scale * factor));
-    this.scale = nextScale;
-    this.offsetX = screenX - worldBefore.x * this.scale;
-    this.offsetY = screenY - worldBefore.y * this.scale;
+  phongToTaiViTri(toaDoManHinhX, toaDoManHinhY, heSoPhongTo) {
+    const toaDoTheGioiTruoc = this.doiToaDoManHinhSangTheGioi(toaDoManHinhX, toaDoManHinhY);
+    const tiLeTiepTheo = Math.max(this.tiLeNhoNhat, Math.min(this.maxScale, this.scale * heSoPhongTo));
+    this.scale = tiLeTiepTheo;
+    this.offsetX = toaDoManHinhX - toaDoTheGioiTruoc.x * this.scale;
+    this.offsetY = toaDoManHinhY - toaDoTheGioiTruoc.y * this.scale;
   }
 
-  setZoomPercent(percent) {
-    const cx = this.viewportWidth * 0.5;
-    const cy = this.viewportHeight * 0.5;
-    const target = Math.max(this.minScale, Math.min(this.maxScale, percent / 100));
-    this.zoomAt(cx, cy, target / this.scale);
+  datTiLePhong(phanTram) {
+    const cx = this.chieuRongVungHienThi * 0.5;
+    const cy = this.chieuCaoVungHienThi * 0.5;
+    const dich = Math.max(this.tiLeNhoNhat, Math.min(this.maxScale, phanTram / 100));
+    this.phongToTaiViTri(cx, cy, dich / this.scale);
   }
 
-  panBy(dxScreen, dyScreen) {
-    this.offsetX += dxScreen;
-    this.offsetY += dyScreen;
+  dichChuyenManHinh(dxManHinh, dyManHinh) {
+    this.offsetX += dxManHinh;
+    this.offsetY += dyManHinh;
   }
 
-  fitToNodes(nodes, paddingPx = 90) {
-    this.syncCanvasSize();
-    if (!nodes || nodes.length === 0) {
+  canKhungTheoCacDinh(danhSachDinh, leDemPx = 90) {
+    this.dongBoKichThuocKhungVe();
+    if (!danhSachDinh || danhSachDinh.length === 0) {
       this.scale = 1.0;
       this.offsetX = 80;
       this.offsetY = 60;
@@ -111,24 +111,24 @@ export class Camera {
     let minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
-    for (const n of nodes) {
+    for (const n of danhSachDinh) {
       if (n.x < minX) minX = n.x;
       if (n.y < minY) minY = n.y;
       if (n.x > maxX) maxX = n.x;
       if (n.y > maxY) maxY = n.y;
     }
 
-    const spanW = Math.max(120, maxX - minX);
-    const spanH = Math.max(120, maxY - minY);
-    const availW = Math.max(200, this.viewportWidth - paddingPx * 2);
-    const availH = Math.max(180, this.viewportHeight - paddingPx * 2);
+    const chieuRongVung = Math.max(120, maxX - minX);
+    const chieuCaoVung = Math.max(120, maxY - minY);
+    const chieuRongKhaDung = Math.max(200, this.chieuRongVungHienThi - leDemPx * 2);
+    const chieuCaoKhaDung = Math.max(180, this.chieuCaoVungHienThi - leDemPx * 2);
 
-    const nextScale = Math.max(this.minScale, Math.min(1.6, Math.min(availW / spanW, availH / spanH)));
-    this.scale = nextScale;
+    const tiLeTiepTheo = Math.max(this.tiLeNhoNhat, Math.min(1.6, Math.min(chieuRongKhaDung / chieuRongVung, chieuCaoKhaDung / chieuCaoVung)));
+    this.scale = tiLeTiepTheo;
 
-    const centerX = (minX + maxX) * 0.5;
-    const centerY = (minY + maxY) * 0.5;
-    this.offsetX = this.viewportWidth * 0.5 - centerX * this.scale;
-    this.offsetY = this.viewportHeight * 0.5 - centerY * this.scale;
+    const tamX = (minX + maxX) * 0.5;
+    const tamY = (minY + maxY) * 0.5;
+    this.offsetX = this.chieuRongVungHienThi * 0.5 - tamX * this.scale;
+    this.offsetY = this.chieuCaoVungHienThi * 0.5 - tamY * this.scale;
   }
 }

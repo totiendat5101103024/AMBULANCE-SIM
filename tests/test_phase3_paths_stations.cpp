@@ -13,164 +13,168 @@ using namespace std;
 
 
 
-RoadType randomRoadType(mt19937& random) {
-    const int roadCode = random() % 3;
-    if (roadCode == 1) return RoadType::Main;
-    if (roadCode == 2) return RoadType::Highway;
-    return RoadType::Local;
+LoaiDuong loaiDuongNgauNhien(mt19937& random) {
+    const int maLoaiDuong = random() % 3;
+    if (maLoaiDuong == 1) {
+        return LoaiDuong::DuongChinh;
+    }
+    if (maLoaiDuong == 2) {
+        return LoaiDuong::CaoToc;
+    }
+    return LoaiDuong::DuongNoiBo;
 }
 
-Graph lineGraph(int nodeCount, vector<int>& nodeIds) {
-    Graph graph;
-    nodeIds.clear();
+DoThi doThiDuongThang(int soLuongDinh, vector<int>& danhSachMaDinh) {
+    DoThi doThi;
+    danhSachMaDinh.clear();
 
-    for (int i = 0; i < nodeCount; ++i) {
-        nodeIds.push_back(addTestNode(graph, 60.0 * i, 0.0));
+    for (int i = 0; i < soLuongDinh; ++i) {
+        danhSachMaDinh.push_back(taoDinhKiemThu(doThi, 60.0 * i, 0.0));
     }
 
-    for (int i = 0; i + 1 < nodeCount; ++i) {
-        addTestEdge(graph, nodeIds[i],
-                    nodeIds[(i + 1)], RoadType::Local, 3.0);
+    for (int i = 0; i + 1 < soLuongDinh; ++i) {
+        taoCanhKiemThu(doThi, danhSachMaDinh[i],
+                    danhSachMaDinh[(i + 1)], LoaiDuong::DuongNoiBo, 3.0);
     }
 
-    return graph;
+    return doThi;
 }
 
 
 TEST_CASE(dijkstra_prefers_highway_over_local) {
-    Graph graph;
-    const int a = addTestNode(graph, 0.0, 0.0);
-    const int b = addTestNode(graph, 60.0, 0.0);
-    const int c = addTestNode(graph, 30.0, 30.0);
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int b = taoDinhKiemThu(doThi, 60.0, 0.0);
+    const int c = taoDinhKiemThu(doThi, 30.0, 30.0);
 
-    addTestEdge(graph, a, b, RoadType::Local, 3.0);
-    addTestEdge(graph, a, c, RoadType::Highway, 3.2);
-    addTestEdge(graph, c, b, RoadType::Highway, 3.2);
+    taoCanhKiemThu(doThi, a, b, LoaiDuong::DuongNoiBo, 3.0);
+    taoCanhKiemThu(doThi, a, c, LoaiDuong::CaoToc, 3.2);
+    taoCanhKiemThu(doThi, c, b, LoaiDuong::CaoToc, 3.2);
 
-    PathResult path;
-    const bool calculated = findShortestPath(graph, a, b, path);
+    KetQuaDuongDi duongDi;
+    const bool giaTriDaTinh = timDuongDiNganNhatTrenDoThi(doThi, a, b, duongDi);
 
-    CHECK(calculated);
-    CHECK(path.reachable);
-    CHECK_NEAR(path.timeMin, 4.8, 1e-9);
-    CHECK(path.nodes == vector<int>({a, c, b}));
+    CHECK(giaTriDaTinh);
+    CHECK(duongDi.coDuongDi);
+    CHECK_NEAR(duongDi.thoiGianPhut, 4.8, 1e-9);
+    CHECK(duongDi.danhSachDinh == vector<int>({a, c, b}));
 }
 
 TEST_CASE(dijkstra_returns_false_for_missing_source) {
-    Graph graph;
-    addTestNode(graph, 0.0, 0.0);
+    DoThi doThi;
+    taoDinhKiemThu(doThi, 0.0, 0.0);
 
-    ShortestPathTree tree;
-    const bool calculated = dijkstra(graph, 999, tree);
+    CayDuongDiNganNhat cayDuongDi;
+    const bool giaTriDaTinh = dijkstra(doThi, 999, cayDuongDi);
 
-    CHECK(!calculated);
+    CHECK(!giaTriDaTinh);
 }
 
 
 TEST_CASE(k_center_exact_minimax_line_graph) {
-    vector<int> nodeIds;
-    const Graph graph = lineGraph(7, nodeIds);
+    vector<int> danhSachMaDinh;
+    const DoThi doThi = doThiDuongThang(7, danhSachMaDinh);
 
-    ExactPlacementResult result;
-    const bool placed = calculateStationPlacement(graph, 1, result);
+    KetQuaDatTramChinhXac result;
+    const bool placed = tinhViTriDatTramChinhXac(doThi, 1, result);
 
     CHECK(placed);
-    CHECK(result.exact);
-    CHECK(result.stationNodeIds == vector<int>({nodeIds[3]}));
-    CHECK_NEAR(result.maxTimeMin, 18.0, 1e-9);
-    CHECK(result.assignments.size() == 7);
+    CHECK(result.chinhXac);
+    CHECK(result.danhSachMaTram == vector<int>({danhSachMaDinh[3]}));
+    CHECK_NEAR(result.thoiGianLonNhatPhut, 18.0, 1e-9);
+    CHECK(result.danhSachPhanCong.size() == 7);
 }
 
 TEST_CASE(k_center_exact_tie_break_prefers_smallest_node_ids) {
     // 4 đỉnh, mỗi cạnh 6 phút: k=1 có hai nghiệm cùng objective 12 phút
     // (đỉnh 1 và đỉnh 2). Vét cạn theo thứ tự tăng dần phải chọn đỉnh 1.
-    vector<int> nodeIds;
-    const Graph graph = lineGraph(4, nodeIds);
+    vector<int> danhSachMaDinh;
+    const DoThi doThi = doThiDuongThang(4, danhSachMaDinh);
 
-    ExactPlacementResult result;
-    const bool placed = calculateStationPlacement(graph, 1, result);
+    KetQuaDatTramChinhXac result;
+    const bool placed = tinhViTriDatTramChinhXac(doThi, 1, result);
 
     CHECK(placed);
-    CHECK_NEAR(result.maxTimeMin, 12.0, 1e-9);
-    CHECK(result.stationNodeIds == vector<int>({nodeIds[1]}));
+    CHECK_NEAR(result.thoiGianLonNhatPhut, 12.0, 1e-9);
+    CHECK(result.danhSachMaTram == vector<int>({danhSachMaDinh[1]}));
 }
 
 TEST_CASE(k_center_exact_matches_bruteforce_objective) {
     // Đối chiếu objective vét cạn với một phép duyệt độc lập trên đồ thị nhỏ.
-    vector<int> nodeIds;
-    const Graph graph = lineGraph(5, nodeIds);
-    DistanceMatrix matrix;
-    CHECK(allPairsDijkstra(graph, matrix));
+    vector<int> danhSachMaDinh;
+    const DoThi doThi = doThiDuongThang(5, danhSachMaDinh);
+    MaTranKhoangCach maTran;
+    CHECK(dijkstraTatCaCapDinh(doThi, maTran));
 
-    ExactPlacementResult result;
-    CHECK(calculateStationPlacement(graph, 2, result));
+    KetQuaDatTramChinhXac result;
+    CHECK(tinhViTriDatTramChinhXac(doThi, 2, result));
 
-    double best = 1e15;
-    const int n = matrix.size();
+    double totNhat = 1e15;
+    const int n = maTran.soLuongDinh();
     for (int i = 0; i < n; ++i) {
         for (int j = i + 1; j < n; ++j) {
             double worst = 0.0;
             for (int v = 0; v < n; ++v) {
-                worst = max(worst, min(matrix.time[i][v],
-                                                 matrix.time[j][v]));
+                worst = max(worst, min(maTran.thoiGian[i][v],
+                                                 maTran.thoiGian[j][v]));
             }
-            best = min(best, worst);
+            totNhat = min(totNhat, worst);
         }
     }
-    CHECK_NEAR(result.maxTimeMin, best * MINUTES_PER_HOUR, 1e-9);
+    CHECK_NEAR(result.thoiGianLonNhatPhut, totNhat * SO_PHUT_MOI_GIO, 1e-9);
 }
 
 TEST_CASE(place_stations_exact_returns_false_for_invalid_k) {
-    vector<int> nodeIds;
-    const Graph graph = lineGraph(3, nodeIds);
+    vector<int> danhSachMaDinh;
+    const DoThi doThi = doThiDuongThang(3, danhSachMaDinh);
 
-    ExactPlacementResult result;
-    CHECK(!calculateStationPlacement(graph, 0, result));
+    KetQuaDatTramChinhXac result;
+    CHECK(!tinhViTriDatTramChinhXac(doThi, 0, result));
 
-    CHECK(!calculateStationPlacement(graph, 99, result));
+    CHECK(!tinhViTriDatTramChinhXac(doThi, 99, result));
 }
 
 TEST_CASE(place_stations_exact_rejects_disconnected_graph) {
-    Graph graph;
-    const int a = addTestNode(graph, 0.0, 0.0);
-    const int b = addTestNode(graph, 60.0, 0.0);
-    addTestNode(graph, 300.0, 300.0);
-    addTestEdge(graph, a, b, RoadType::Main);
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int b = taoDinhKiemThu(doThi, 60.0, 0.0);
+    taoDinhKiemThu(doThi, 300.0, 300.0);
+    taoCanhKiemThu(doThi, a, b, LoaiDuong::DuongChinh);
 
-    ExactPlacementResult result;
-    CHECK(!calculateStationPlacement(graph, 1, result));
+    KetQuaDatTramChinhXac result;
+    CHECK(!tinhViTriDatTramChinhXac(doThi, 1, result));
 }
 
 
 TEST_CASE(stress_all_pairs_dijkstra_matrix_is_symmetric) {
     mt19937 random(424242);
 
-    for (int iteration = 0; iteration < 100; ++iteration) {
-        const int nodeCount = 3 + random() % 18;
-        Graph graph;
-        vector<int> nodeIds;
+    for (int lanLap = 0; lanLap < 100; ++lanLap) {
+        const int soLuongDinh = 3 + random() % 18;
+        DoThi doThi;
+        vector<int> danhSachMaDinh;
 
-        for (int i = 0; i < nodeCount; ++i) {
+        for (int i = 0; i < soLuongDinh; ++i) {
             const double x = i * 30.0;
             const double y = ((i * 19) % 70) * 1.0;
-            nodeIds.push_back(addTestNode(graph, x, y));
+            danhSachMaDinh.push_back(taoDinhKiemThu(doThi, x, y));
         }
 
         // Tao cay lien thong ngau nhien.
-        for (int i = 1; i < nodeCount; ++i) {
-            const int from = nodeIds[i];
-            const int to = nodeIds[random() % i];
-            const double length = 0.5 + (random() % 50) / 10.0;
-            addTestEdge(graph, from, to, randomRoadType(random), length);
+        for (int i = 1; i < soLuongDinh; ++i) {
+            const int dinhDau = danhSachMaDinh[i];
+            const int dinhCuoi = danhSachMaDinh[random() % i];
+            const double doDai = 0.5 + (random() % 50) / 10.0;
+            taoCanhKiemThu(doThi, dinhDau, dinhCuoi, loaiDuongNgauNhien(random), doDai);
         }
 
-        DistanceMatrix matrix;
-        CHECK(allPairsDijkstra(graph, matrix));
+        MaTranKhoangCach maTran;
+        CHECK(dijkstraTatCaCapDinh(doThi, maTran));
 
-        for (int i = 0; i < matrix.size(); ++i) {
-            CHECK_NEAR(matrix.time[i][i], 0.0, 1e-12);
-            for (int j = 0; j < matrix.size(); ++j) {
-                CHECK_NEAR(matrix.time[i][j], matrix.time[j][i], 1e-9);
+        for (int i = 0; i < maTran.soLuongDinh(); ++i) {
+            CHECK_NEAR(maTran.thoiGian[i][i], 0.0, 1e-12);
+            for (int j = 0; j < maTran.soLuongDinh(); ++j) {
+                CHECK_NEAR(maTran.thoiGian[i][j], maTran.thoiGian[j][i], 1e-9);
             }
         }
     }

@@ -1,145 +1,145 @@
 // toolbar.js — Thanh công cụ nổi chọn điểm/vẽ đường, thanh phụ ngữ cảnh & Thẻ sửa tọa độ / tác vụ nhanh
 
-import { ROAD_TYPES } from '../core/geometry.js';
-import { MAX_VEHICLES_PER_STATION } from '../core/dispatch.js';
-import { ACCIDENT_EDIT_LOCK_MESSAGE } from '../state.js';
+import { CAC_LOAI_DUONG } from '../core/geometry.js';
+import { SO_XE_TOI_DA_MOI_TRAM } from '../core/dispatch.js';
+import { THONG_BAO_KHOA_CHINH_SUA_TAI_NAN } from '../state.js';
 
 export class ToolbarUI {
-  constructor(state, callbacks) {
-    this.state = state;
-    this.cb = callbacks; // { onStateChanged, showToast, fitView }
+  constructor(trangThai, hamPhanHoi) {
+    this.trangThai = trangThai;
+    this.cb = hamPhanHoi; // { khiTrangThaiThayDoi, showToast, fitView }
 
-    this.toolButtons = Array.from(document.querySelectorAll('.floating-toolbar .tool-btn[data-tool]'));
-    this.contextBar = document.getElementById('toolContextBar');
-    this.inspectorCard = document.getElementById('nodeInspectorCard');
+    this.congCuButtons = Array.from(document.querySelectorAll('.floating-toolbar .tool-btn[data-tool]'));
+    this.thanhNguCanh = document.getElementById('toolContextBar');
+    this.theThongTin = document.getElementById('nodeInspectorCard');
 
     this._lastContextSignature = '';
     this._lastInspectorSignature = '';
 
-    this._bindEvents();
+    this.ganSuKien();
   }
 
-  _bindEvents() {
-    for (const btn of this.toolButtons) {
+  ganSuKien() {
+    for (const btn of this.congCuButtons) {
       btn.addEventListener('click', () => {
         const tool = btn.dataset.tool;
-        this.setTool(tool);
+        this.datCongCu(tool);
       });
     }
 
     document.getElementById('btnUndo')?.addEventListener('click', () => {
-      if (this.state.isGraphLocked()) return;
-      if (this.state.undo()) {
-        this.cb.showToast('↩ Đã hoàn tác thao tác trước', 'info');
-        this.cb.onStateChanged();
+      if (this.trangThai.doThiDangKhoa()) return;
+      if (this.trangThai.hoanTac()) {
+        this.cb.hienThongBao('↩ Đã hoàn tác thao tác trước', 'info');
+        this.cb.khiTrangThaiThayDoi();
       } else {
-        this.cb.showToast('Không còn thao tác nào để hoàn tác', 'warn');
+        this.cb.hienThongBao('Không còn thao tác nào để hoàn tác', 'warn');
       }
     });
 
     document.getElementById('btnFitView')?.addEventListener('click', () => {
-      this.cb.fitView();
+      this.cb.canKhungTheoCacDinh();
     });
 
     document.getElementById('btnClearMap')?.addEventListener('click', () => {
-      if (this.state.isGraphLocked()) return;
-      this.state.clearAllGraph(true);
-      this.state.addLog('🧹 Đã xóa trắng toàn bộ bản đồ.', 'warn');
-      this.cb.showToast('🧹 Đã xóa trắng bản đồ', 'info');
-      this.cb.onStateChanged();
+      if (this.trangThai.doThiDangKhoa()) return;
+      this.trangThai.xoaToanBoDoThi(true);
+      this.trangThai.themNhatKy('🧹 Đã xóa trắng toàn bộ bản đồ.', 'warn');
+      this.cb.hienThongBao('🧹 Đã xóa trắng bản đồ', 'info');
+      this.cb.khiTrangThaiThayDoi();
     });
 
     document.getElementById('btnLoadDemoToolbar')?.addEventListener('click', () => {
-      if (this.state.isGraphLocked()) return;
-      this.cb.openSamplePicker?.();
+      if (this.trangThai.doThiDangKhoa()) return;
+      this.cb.moHopChonBanDoMau?.();
     });
   }
 
-  setTool(tool) {
-    if (this.state.readOnlyGraph && ['add_node', 'add_road', 'delete'].includes(tool)) {
-      this.cb.showToast('Sơ đồ HCMUE đang ở chế độ tham chiếu; bạn vẫn có thể đặt trạm, tai nạn và chạy thuật toán.', 'info');
+  datCongCu(tool) {
+    if (this.trangThai.doThiChiDoc && ['add_node', 'add_road', 'delete'].includes(tool)) {
+      this.cb.hienThongBao('Sơ đồ HCMUE đang ở chế độ tham chiếu; bạn vẫn có thể đặt trạm, tai nạn và chạy thuật toán.', 'info');
       return;
     }
-    if (this.state.isGraphLocked() && tool !== 'accident') {
-      this.cb.showToast('🔒 Đang chạy cứu hộ — tạm khóa chỉnh sửa đồ thị cho đến khi xe về trạm', 'warn');
+    if (this.trangThai.doThiDangKhoa() && tool !== 'accident') {
+      this.cb.hienThongBao('🔒 Đang chạy cứu hộ — tạm khóa chỉnh sửa đồ thị cho đến khi xe về trạm', 'warn');
       return;
     }
-    if (tool === 'accident' && this.state.isAccidentEditingLocked()) {
-      this.cb.showToast(ACCIDENT_EDIT_LOCK_MESSAGE, 'warn');
+    if (tool === 'accident' && this.trangThai.dangKhoaChinhSuaTaiNan()) {
+      this.cb.hienThongBao(THONG_BAO_KHOA_CHINH_SUA_TAI_NAN, 'warn');
       return;
     }
-    this.state.tool = tool;
+    this.trangThai.congCu = tool;
     if (tool !== 'add_road') {
-      this.state.roadStartNodeId = -1;
+      this.trangThai.maDinhBatDauDuong = -1;
     }
-    this.sync();
-    this.cb.onStateChanged();
+    this.dongBoGiaoDien();
+    this.cb.khiTrangThaiThayDoi();
   }
 
-  sync() {
-    const locked = this.state.isGraphLocked();
-    const accidentLocked = this.state.isAccidentEditingLocked();
-    if (locked && this.state.tool !== 'accident') {
-      this.state.tool = 'accident';
-      this.state.roadStartNodeId = -1;
-      this.state.selectedNodeIds.clear();
+  dongBoGiaoDien() {
+    const locked = this.trangThai.doThiDangKhoa();
+    const taiNanBiKhoa = this.trangThai.dangKhoaChinhSuaTaiNan();
+    if (locked && this.trangThai.congCu !== 'accident') {
+      this.trangThai.congCu = 'accident';
+      this.trangThai.maDinhBatDauDuong = -1;
+      this.trangThai.dsMaDinhDangChon.clear();
     }
 
-    for (const btn of this.toolButtons) {
-      const isAccident = btn.dataset.tool === 'accident';
-      const sourceLocked = this.state.readOnlyGraph && ['add_node', 'add_road', 'delete'].includes(btn.dataset.tool);
-      const simLocked = isAccident ? accidentLocked : locked;
-      btn.disabled = simLocked || sourceLocked;
-      btn.classList.toggle('active', btn.dataset.tool === this.state.tool && !btn.disabled);
+    for (const btn of this.congCuButtons) {
+      const laTaiNan = btn.dataset.tool === 'accident';
+      const nguonBiKhoa = this.trangThai.doThiChiDoc && ['add_node', 'add_road', 'delete'].includes(btn.dataset.tool);
+      const moPhongBiKhoa = laTaiNan ? taiNanBiKhoa : locked;
+      btn.disabled = moPhongBiKhoa || nguonBiKhoa;
+      btn.classList.toggle('active', btn.dataset.tool === this.trangThai.congCu && !btn.disabled);
     }
 
     for (const id of ['btnUndo', 'btnLoadDemoToolbar']) {
-      const el = document.getElementById(id);
-      if (el) el.disabled = locked;
+      const phanTu = document.getElementById(id);
+      if (phanTu) phanTu.disabled = locked;
     }
-    const clearButton = document.getElementById('btnClearMap');
-    if (clearButton) clearButton.disabled = locked || this.state.readOnlyGraph;
+    const nutXoa = document.getElementById('btnClearMap');
+    if (nutXoa) nutXoa.disabled = locked || this.trangThai.doThiChiDoc;
 
-    this._renderContextBar();
-    this._renderNodeInspector();
+    this.veThanhNguCanh();
+    this.veBangThongTinDinh();
   }
 
-  _renderContextBar() {
-    const st = this.state;
+  veThanhNguCanh() {
+    const st = this.trangThai;
     const tool = st.tool;
-    const accidentLocked = st.isAccidentEditingLocked();
+    const taiNanBiKhoa = st.dangKhoaChinhSuaTaiNan();
 
     const sig = JSON.stringify({
       tool,
-      accidentLocked,
+      taiNanBiKhoa,
       roadType: st.roadType,
-      customLen: st.customRoadLengthKm,
-      snapGrid: st.snapGrid,
-      autoSplit: st.autoSplit,
-      chainMode: st.chainMode,
-      roadStart: st.roadStartNodeId,
-      pA: st.pathQuery.sourceId,
-      pB: st.pathQuery.targetId,
-      pReach: st.pathQuery.result?.reachable,
-      pMin: st.pathQuery.result?.timeMin,
+      chieuDaiTuyChinh: st.chieuDaiDuongTuyChinhKm,
+      batLuoi: st.batLuoi,
+      tuDongTachDuong: st.tuDongTachDuong,
+      cheDoNoiTiep: st.cheDoNoiTiep,
+      diemDauDuong: st.maDinhBatDauDuong,
+      pA: st.truyVanDuongDi.maDinhNguon,
+      pB: st.truyVanDuongDi.maDinhDich,
+      pReach: st.truyVanDuongDi.result?.reachable,
+      pMin: st.truyVanDuongDi.result?.timeMin,
     });
 
     if (sig === this._lastContextSignature) return;
     this._lastContextSignature = sig;
 
     if (tool === 'add_node') {
-      this.contextBar.classList.remove('hidden');
-      this.contextBar.innerHTML = `
+      this.thanhNguCanh.classList.remove('hidden');
+      this.thanhNguCanh.innerHTML = `
         <label class="check-row" style="margin:0">
-          <input type="checkbox" id="ctxSnapGrid" ${st.snapGrid ? 'checked' : ''} />
+          <input type="checkbox" id="ctxSnapGrid" ${st.batLuoi ? 'checked' : ''} />
           <span>🧲 Bắt lưới 25px</span>
         </label>
         <label class="check-row" style="margin:0">
-          <input type="checkbox" id="ctxAutoSplitNode" ${st.autoSplit ? 'checked' : ''} />
+          <input type="checkbox" id="ctxAutoSplitNode" ${st.tuDongTachDuong ? 'checked' : ''} />
           <span>✂️ Tách ngã ba ≤10px</span>
         </label>
         <span class="toolbar-sep"></span>
-        <div style="display:inline-flex;align-items:center;gap:5px">
+        <div style="display:inline-flex;doThangHang-items:center;gap:5px">
           <span style="font-size:11px;color:var(--text-muted)">Tọa độ:</span>
           <input id="quickNodeX" type="number" placeholder="X" value="300" class="coord-input" style="width:66px;padding:3px 6px" />
           <input id="quickNodeY" type="number" placeholder="Y" value="250" class="coord-input" style="width:66px;padding:3px 6px" />
@@ -147,45 +147,45 @@ export class ToolbarUI {
         </div>
       `;
 
-      this.contextBar.querySelector('#ctxSnapGrid')?.addEventListener('change', (e) => {
-        st.snapGrid = e.target.checked;
-        this.cb.onStateChanged();
+      this.thanhNguCanh.querySelector('#ctxSnapGrid')?.addEventListener('change', (e) => {
+        st.batLuoi = e.target.checked;
+        this.cb.khiTrangThaiThayDoi();
       });
-      this.contextBar.querySelector('#ctxAutoSplitNode')?.addEventListener('change', (e) => {
-        st.autoSplit = e.target.checked;
-        this.cb.onStateChanged();
+      this.thanhNguCanh.querySelector('#ctxAutoSplitNode')?.addEventListener('change', (e) => {
+        st.tuDongTachDuong = e.target.checked;
+        this.cb.khiTrangThaiThayDoi();
       });
-      this.contextBar.querySelector('#btnQuickAddNode')?.addEventListener('click', () => {
-        const xVal = parseFloat(this.contextBar.querySelector('#quickNodeX').value);
-        const yVal = parseFloat(this.contextBar.querySelector('#quickNodeY').value);
-        if (!Number.isFinite(xVal) || !Number.isFinite(yVal)) {
-          this.cb.showToast('Vui lòng nhập số tọa độ X, Y hợp lệ', 'error');
+      this.thanhNguCanh.querySelector('#btnQuickAddNode')?.addEventListener('click', () => {
+        const giaTriX = parseFloat(this.thanhNguCanh.querySelector('#quickNodeX').value);
+        const giaTriY = parseFloat(this.thanhNguCanh.querySelector('#quickNodeY').value);
+        if (!Number.isFinite(giaTriX) || !Number.isFinite(giaTriY)) {
+          this.cb.hienThongBao('Vui lòng nhập số tọa độ X, Y hợp lệ', 'error');
           return;
         }
-        const res = st.createNodeInteractive(xVal, yVal);
-        const node = st.graph.node(res.nodeId);
-        st.selectedNodeIds.clear();
-        st.selectedNodeIds.add(res.nodeId);
-        this.cb.showToast(
-          res.created ? `📍 Đã tạo đỉnh ${node.label} (${node.x}, ${node.y})` : `Đã chọn đỉnh có sẵn ${node.label}`,
+        const res = st.taoDinhTuongTac(giaTriX, giaTriY);
+        const dinh = st.doThi.dinh(res.maDinh);
+        st.dsMaDinhDangChon.clear();
+        st.dsMaDinhDangChon.add(res.maDinh);
+        this.cb.hienThongBao(
+          res.created ? `📍 Đã tạo đỉnh ${dinh.label} (${dinh.x}, ${dinh.y})` : `Đã chọn đỉnh có sẵn ${dinh.label}`,
           'success'
         );
-        this.cb.onStateChanged();
+        this.cb.khiTrangThaiThayDoi();
       });
       return;
     }
 
     if (tool === 'add_road') {
-      this.contextBar.classList.remove('hidden');
-      const startLbl = st.roadStartNodeId !== -1 ? st.graph.node(st.roadStartNodeId)?.label : null;
-      this.contextBar.innerHTML = `
+      this.thanhNguCanh.classList.remove('hidden');
+      const nhanBatDau = st.maDinhBatDauDuong !== -1 ? st.doThi.dinh(st.maDinhBatDauDuong)?.label : null;
+      this.thanhNguCanh.innerHTML = `
         <div style="display:inline-flex;gap:4px">
-          ${Object.values(ROAD_TYPES)
+          ${Object.values(CAC_LOAI_DUONG)
             .map(
               (r) => `
             <button class="mini-hud-btn ${st.roadType === r.key ? 'unlocked' : ''}" data-ctx-road="${r.key}"
               style="${st.roadType === r.key ? `border-color:${r.color};color:#fff;background:rgba(34,211,238,0.16)` : ''}">
-              ${r.shortLabel}
+              ${r.nhanNgan}
             </button>
           `
             )
@@ -193,54 +193,54 @@ export class ToolbarUI {
         </div>
         <span class="toolbar-sep"></span>
         <label class="check-row" style="margin:0">
-          <input type="checkbox" id="ctxChainMode" ${st.chainMode ? 'checked' : ''} />
+          <input type="checkbox" id="ctxChainMode" ${st.cheDoNoiTiep ? 'checked' : ''} />
           <span>⛓️ Nối liên tiếp</span>
         </label>
         <label class="check-row" style="margin:0">
-          <input type="checkbox" id="ctxAutoSplitRoad" ${st.autoSplit ? 'checked' : ''} />
+          <input type="checkbox" id="ctxAutoSplitRoad" ${st.tuDongTachDuong ? 'checked' : ''} />
           <span>✂️ Tự tách giao điểm</span>
         </label>
         <span class="toolbar-sep"></span>
-        <div style="display:inline-flex;align-items:center;gap:5px">
+        <div style="display:inline-flex;doThangHang-items:center;gap:5px">
           <span style="font-size:11px;color:var(--text-muted)">Dài (km):</span>
           <input id="ctxRoadLengthKm" type="number" step="0.1" min="0.01" placeholder="Tự động"
-            value="${st.customRoadLengthKm > 0 ? st.customRoadLengthKm : ''}"
+            value="${st.chieuDaiDuongTuyChinhKm > 0 ? st.chieuDaiDuongTuyChinhKm : ''}"
             class="coord-input" style="width:74px;padding:3px 6px"
             title="Để trống để tự tính theo tỷ lệ 60px = 1km, hoặc nhập độ dài km" />
         </div>
         ${
-          startLbl
-            ? `<span class="mono-tag">Từ ${startLbl} → Chọn điểm tiếp (Esc hủy)</span>`
+          nhanBatDau
+            ? `<span class="mono-tag">Từ ${nhanBatDau} → Chọn điểm tiếp (Esc hủy)</span>`
             : `<span style="font-size:11px;color:var(--text-muted)">Chọn điểm đầu để nối đường</span>`
         }
       `;
 
-      this.contextBar.querySelectorAll('[data-ctx-road]').forEach((btn) => {
+      this.thanhNguCanh.querySelectorAll('[data-ctx-road]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          st.roadType = btn.dataset.ctxRoad;
+          st.roadType = btn.dataset.nguCanhDuong;
           this._lastContextSignature = '';
-          this.cb.onStateChanged();
+          this.cb.khiTrangThaiThayDoi();
         });
       });
-      this.contextBar.querySelector('#ctxChainMode')?.addEventListener('change', (e) => {
-        st.chainMode = e.target.checked;
-        this.cb.onStateChanged();
+      this.thanhNguCanh.querySelector('#ctxChainMode')?.addEventListener('change', (e) => {
+        st.cheDoNoiTiep = e.target.checked;
+        this.cb.khiTrangThaiThayDoi();
       });
-      this.contextBar.querySelector('#ctxAutoSplitRoad')?.addEventListener('change', (e) => {
-        st.autoSplit = e.target.checked;
-        this.cb.onStateChanged();
+      this.thanhNguCanh.querySelector('#ctxAutoSplitRoad')?.addEventListener('change', (e) => {
+        st.tuDongTachDuong = e.target.checked;
+        this.cb.khiTrangThaiThayDoi();
       });
-      this.contextBar.querySelector('#ctxRoadLengthKm')?.addEventListener('input', (e) => {
+      this.thanhNguCanh.querySelector('#ctxRoadLengthKm')?.addEventListener('input', (e) => {
         const v = parseFloat(e.target.value);
-        st.customRoadLengthKm = Number.isFinite(v) && v > 0 ? v : 0;
+        st.chieuDaiDuongTuyChinhKm = Number.isFinite(v) && v > 0 ? v : 0;
       });
       return;
     }
 
     if (tool === 'accident') {
-      this.contextBar.classList.remove('hidden');
-      this.contextBar.innerHTML = accidentLocked
-        ? `<span style="font-size:11.5px;color:var(--amber)">🔒 ${ACCIDENT_EDIT_LOCK_MESSAGE}</span>`
+      this.thanhNguCanh.classList.remove('hidden');
+      this.thanhNguCanh.innerHTML = taiNanBiKhoa
+        ? `<span style="font-size:11.5px;color:var(--amber)">🔒 ${THONG_BAO_KHOA_CHINH_SUA_TAI_NAN}</span>`
         : `
         <span style="font-size:11.5px;color:var(--text-secondary)">
           Bấm vào giao lộ hoặc thân đường để đặt tai nạn (bấm lặp lại để tăng số nạn nhân <strong>1..5</strong>)
@@ -250,8 +250,8 @@ export class ToolbarUI {
     }
 
     if (tool === 'station') {
-      this.contextBar.classList.remove('hidden');
-      this.contextBar.innerHTML = `
+      this.thanhNguCanh.classList.remove('hidden');
+      this.thanhNguCanh.innerHTML = `
         <span style="font-size:11.5px;color:var(--text-secondary)">
           🏥 Bấm trực tiếp lên một đỉnh giao lộ để <strong>Đặt</strong> hoặc <strong>Gỡ</strong> Trạm cứu thương
         </span>
@@ -259,88 +259,88 @@ export class ToolbarUI {
       return;
     }
 
-    this.contextBar.classList.add('hidden');
-    this.contextBar.innerHTML = '';
+    this.thanhNguCanh.classList.add('hidden');
+    this.thanhNguCanh.innerHTML = '';
   }
 
-  _renderNodeInspector() {
-    const st = this.state;
+  veBangThongTinDinh() {
+    const st = this.trangThai;
 
     // Trong lúc Demo RUNNING, ẩn thẻ chỉnh sửa để không còn đường thay đổi
     // dữ liệu tai nạn/đồ thị qua inspector (điểm nạn nhân, xóa đỉnh/cạnh...).
-    if (st.isAccidentEditingLocked()) {
-      this.inspectorCard.classList.add('hidden');
+    if (st.dangKhoaChinhSuaTaiNan()) {
+      this.theThongTin.classList.add('hidden');
       this._lastInspectorSignature = 'demo-running';
       return;
     }
 
-    const count = st.selectedNodeIds.size;
+    const count = st.dsMaDinhDangChon.size;
 
     // Chọn một đoạn đường để đặt / sửa tên đường & cấp đường
-    if (count === 0 && st.selectedEdgeId !== -1 && st.graph.hasEdge(st.selectedEdgeId)) {
-      const edge = st.graph.edge(st.selectedEdgeId);
-      const uLbl = st.graph.node(edge.u)?.label || edge.u;
-      const vLbl = st.graph.node(edge.v)?.label || edge.v;
-      const corridorIds = st.graph.getCorridorEdgeIds(edge.id);
-      if (st.readOnlyGraph) {
-        const sig = `osm-edge:${edge.id}:${edge.name || ''}:${edge.lengthKm}:${edge.timeMin}`;
+    if (count === 0 && st.maCanhDangChon !== -1 && st.doThi.coCanh(st.maCanhDangChon)) {
+      const canh = st.doThi.canh(st.maCanhDangChon);
+      const uLbl = st.doThi.dinh(canh.u)?.label || canh.u;
+      const vLbl = st.doThi.dinh(canh.v)?.label || canh.v;
+      const danhSachMaCanhTuyen = st.doThi.layDanhSachMaCanhTheoTuyen(canh.id);
+      if (st.doThiChiDoc) {
+        const sig = `osm-edge:${canh.id}:${canh.tenDuong || ''}:${canh.lengthKm}:${canh.timeMin}`;
         if (sig === this._lastInspectorSignature) return;
         this._lastInspectorSignature = sig;
-        this.inspectorCard.classList.remove('hidden');
-        this.inspectorCard.innerHTML = `
+        this.theThongTin.classList.remove('hidden');
+        this.theThongTin.innerHTML = `
           <div class="insp-head">
-            <span class="insp-title">🛣️ ${edge.name || 'Đường không tên'}</span>
+            <span class="insp-title">🛣️ ${canh.tenDuong || 'Đường không tên'}</span>
             <button id="btnDeselectEdge" class="step-mini-btn" title="Đóng">✕</button>
           </div>
           <div class="edge-meta">
-            <strong>${edge.lengthKm.toFixed(3)} km</strong>
-            <span>${edge.speedKmh} km/h giả định</span>
-            <span>${edge.timeMin.toFixed(2)} phút ước tính</span>
+            <strong>${canh.lengthKm.toFixed(3)} km</strong>
+            <span>${canh.speedKmh} km/h giả định</span>
+            <span>${canh.timeMin.toFixed(2)} phút ước tính</span>
           </div>
           <p class="readonly-map-note">Tuyến đường được giữ cố định để bảo toàn hình dạng sơ đồ và trọng số đã chuẩn bị.</p>
         `;
-        this.inspectorCard.querySelector('#btnDeselectEdge')?.addEventListener('click', () => {
-          st.selectedEdgeId = -1;
-          this.cb.onStateChanged();
+        this.theThongTin.querySelector('#btnDeselectEdge')?.addEventListener('click', () => {
+          st.maCanhDangChon = -1;
+          this.cb.khiTrangThaiThayDoi();
         });
         return;
       }
-      const sig = `edge:${edge.id}:${edge.name || ''}:${edge.typeName}:${edge.lengthKm}:${corridorIds.length}`;
+      const sig = `edge:${canh.id}:${canh.tenDuong || ''}:${canh.tenLoaiDuong}:${canh.lengthKm}:${danhSachMaCanhTuyen.length}`;
       if (sig === this._lastInspectorSignature) return;
       this._lastInspectorSignature = sig;
 
-      const safeName = (edge.name || '').replace(/"/g, '&quot;');
-      this.inspectorCard.classList.remove('hidden');
-      this.inspectorCard.innerHTML = `
+      const tenAnToan = (canh.tenDuong || '').replace(/"/g, '&quot;');
+      this.theThongTin.classList.remove('hidden');
+      this.theThongTin.innerHTML = `
         <div class="insp-head">
           <span class="insp-title">🛣️ Đoạn ${uLbl} – ${vLbl}</span>
           <button id="btnDeselectEdge" class="step-mini-btn" title="Đóng">✕</button>
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-bottom:7px;font-family:var(--font-mono)">
-          ${edge.lengthKm.toFixed(2)} km · ${edge.speedKmh} km/h · ${edge.timeMin.toFixed(2)} phút
+          ${canh.lengthKm.toFixed(2)} km · ${canh.speedKmh} km/h · ${canh.timeMin.toFixed(2)} phút
         </div>
         <label class="field-label" style="margin-bottom:7px">
           <span>Tên đường (hiển thị dọc tuyến)</span>
-          <input id="inpEdgeName" type="text" class="coord-input" value="${safeName}" placeholder="VD: Đ. Nguyễn Thị Pha, ĐT 1-3..." style="font-family:var(--font-sans);font-size:12px" />
+          <input id="inpEdgeName" type="text" class="coord-input" value="${tenAnToan}" placeholder="VD: Đ. Nguyễn Thị Pha, ĐT 1-3..." style="font-family:var(--font-sans);font-size:12px" />
         </label>
         <div class="insp-grid-2" style="margin-bottom:8px">
           <label class="field-label">
             <span>Độ dài (km)</span>
-            <input id="inpEdgeLengthKm" type="number" step="0.05" min="0.01" class="coord-input" value="${Number(edge.lengthKm.toFixed(3))}" />
+            <input id="inpEdgeLengthKm" type="number" step="0.05" min="0.01" class="coord-input" value="${Number(canh.lengthKm.toFixed(3))}" />
           </label>
           <label class="field-label">
             <span>Cấp đường</span>
             <select id="selEdgeRoadType" class="select-input">
-              <option value="highway" ${edge.typeName === 'highway' ? 'selected' : ''}>Cao tốc (80)</option>
-              <option value="main" ${edge.typeName === 'main' ? 'selected' : ''}>Chính (50)</option>
-              <option value="local" ${edge.typeName === 'local' ? 'selected' : ''}>Nhánh (30)</option>
+              <option value="highway" ${canh.tenLoaiDuong === 'highway' ? 'selected' : ''}>Cao tốc (80)</option>
+              <option value="main" ${canh.tenLoaiDuong === 'main' ? 'selected' : ''}>Chính (50)</option>
+              <option value="local" ${canh.tenLoaiDuong === 'local' ? 'selected' : ''}>Nhánh (30)</option>
             </select>
           </label>
         </div>
         <div class="insp-actions">
           <button id="btnSaveEdgeName" class="action-btn action-cyan">✓ Lưu đoạn này</button>
           <button id="btnSaveCorridorName" class="action-btn action-secondary" title="Áp dụng tên này cho toàn bộ các đoạn liền kề cùng tuyến">
-            🛣️ Cả tuyến (${corridorIds.length})
+            🛣️ Cả tuyến (${danhSachMaCanhTuyen.length})
           </button>
           <button id="btnDeleteEdge" class="action-btn action-ghost insp-row-full" style="color:#fda4af">
             🗑️ Xóa đoạn đường này
@@ -348,81 +348,81 @@ export class ToolbarUI {
         </div>
       `;
 
-      const inpName = this.inspectorCard.querySelector('#inpEdgeName');
-      const inpLen = this.inspectorCard.querySelector('#inpEdgeLengthKm');
+      const oNhapTen = this.theThongTin.querySelector('#inpEdgeName');
+      const oNhapChieuDai = this.theThongTin.querySelector('#inpEdgeLengthKm');
       const saveSingle = () => {
-        const kmVal = parseFloat(inpLen.value);
-        if (!Number.isFinite(kmVal) || kmVal <= 0) {
-          this.cb.showToast('Độ dài quãng đường phải lớn hơn 0 km', 'error');
+        const giaTriKm = parseFloat(oNhapChieuDai.value);
+        if (!Number.isFinite(giaTriKm) || giaTriKm <= 0) {
+          this.cb.hienThongBao('Độ dài quãng đường phải lớn hơn 0 km', 'error');
           return;
         }
-        const lenChanged = Math.abs(kmVal - edge.lengthKm) > 1e-4;
-        const nameChanged = inpName.value.trim() !== (edge.name || '');
-        if (lenChanged) {
-          st.setEdgeLengthKmInteractive(edge.id, kmVal);
+        const chieuDaiDaThayDoi = Math.abs(giaTriKm - canh.lengthKm) > 1e-4;
+        const tenDaThayDoi = oNhapTen.value.trim() !== (canh.tenDuong || '');
+        if (chieuDaiDaThayDoi) {
+          st.datChieuDaiCanhKmTuongTac(canh.id, giaTriKm);
         }
-        if (nameChanged || !lenChanged) {
-          st.setEdgeNameInteractive(edge.id, inpName.value, false);
+        if (tenDaThayDoi || !chieuDaiDaThayDoi) {
+          st.datTenCanhTuongTac(canh.id, oNhapTen.value, false);
         }
-        this.cb.showToast(
-          `✓ Đã lưu đoạn ${uLbl}–${vLbl} (${kmVal.toFixed(2)} km · ${edge.timeMin.toFixed(2)}p)`,
+        this.cb.hienThongBao(
+          `✓ Đã lưu đoạn ${uLbl}–${vLbl} (${giaTriKm.toFixed(2)} km · ${canh.timeMin.toFixed(2)}p)`,
           'success'
         );
         this._lastInspectorSignature = '';
-        this.cb.onStateChanged();
+        this.cb.khiTrangThaiThayDoi();
       };
       const saveCorridor = () => {
-        const n = st.setEdgeNameInteractive(edge.id, inpName.value, true);
-        this.cb.showToast(
-          inpName.value.trim()
-            ? `🛣️ Đã đặt tên "${inpName.value.trim()}" cho ${n} đoạn thuộc tuyến`
+        const n = st.datTenCanhTuongTac(canh.id, oNhapTen.value, true);
+        this.cb.hienThongBao(
+          oNhapTen.value.trim()
+            ? `🛣️ Đã đặt tên "${oNhapTen.value.trim()}" cho ${n} đoạn thuộc tuyến`
             : `🏷️ Đã xóa tên cho ${n} đoạn thuộc tuyến`,
           'success'
         );
         this._lastInspectorSignature = '';
-        this.cb.onStateChanged();
+        this.cb.khiTrangThaiThayDoi();
       };
 
-      this.inspectorCard.querySelector('#btnDeselectEdge')?.addEventListener('click', () => {
-        st.selectedEdgeId = -1;
-        this.cb.onStateChanged();
+      this.theThongTin.querySelector('#btnDeselectEdge')?.addEventListener('click', () => {
+        st.maCanhDangChon = -1;
+        this.cb.khiTrangThaiThayDoi();
       });
-      this.inspectorCard.querySelector('#btnSaveEdgeName')?.addEventListener('click', saveSingle);
-      this.inspectorCard.querySelector('#btnSaveCorridorName')?.addEventListener('click', saveCorridor);
-      inpName?.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter') saveSingle();
+      this.theThongTin.querySelector('#btnSaveEdgeName')?.addEventListener('click', saveSingle);
+      this.theThongTin.querySelector('#btnSaveCorridorName')?.addEventListener('click', saveCorridor);
+      oNhapTen?.addEventListener('keydown', (suKien) => {
+        if (suKien.key === 'Enter') saveSingle();
       });
-      inpLen?.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter') saveSingle();
+      oNhapChieuDai?.addEventListener('keydown', (suKien) => {
+        if (suKien.key === 'Enter') saveSingle();
       });
-      this.inspectorCard.querySelector('#selEdgeRoadType')?.addEventListener('change', (ev) => {
-        st.setEdgeRoadTypeInteractive(edge.id, ev.target.value);
+      this.theThongTin.querySelector('#selEdgeRoadType')?.addEventListener('change', (suKien) => {
+        st.datLoaiDuongCanhTuongTac(canh.id, suKien.target.value);
         this._lastInspectorSignature = '';
-        this.cb.onStateChanged();
+        this.cb.khiTrangThaiThayDoi();
       });
-      this.inspectorCard.querySelector('#btnDeleteEdge')?.addEventListener('click', () => {
-        st.deleteEdgeById(edge.id, true);
-        st.selectedEdgeId = -1;
-        this.cb.showToast('🗑️ Đã xóa đoạn đường', 'info');
-        this.cb.onStateChanged();
+      this.theThongTin.querySelector('#btnDeleteEdge')?.addEventListener('click', () => {
+        st.xoaCanhTheoMa(canh.id, true);
+        st.maCanhDangChon = -1;
+        this.cb.hienThongBao('🗑️ Đã xóa đoạn đường', 'info');
+        this.cb.khiTrangThaiThayDoi();
       });
       return;
     }
 
     if (count === 0) {
-      this.inspectorCard.classList.add('hidden');
+      this.theThongTin.classList.add('hidden');
       this._lastInspectorSignature = 'empty';
       return;
     }
 
     // Chọn nhiều điểm (Shift + Bấm / Shift + Kéo)
     if (count > 1) {
-      const sig = `multi:${Array.from(st.selectedNodeIds).join(',')}`;
+      const sig = `multi:${Array.from(st.dsMaDinhDangChon).join(',')}`;
       if (sig === this._lastInspectorSignature) return;
       this._lastInspectorSignature = sig;
 
-      this.inspectorCard.classList.remove('hidden');
-      this.inspectorCard.innerHTML = `
+      this.theThongTin.classList.remove('hidden');
+      this.theThongTin.innerHTML = `
         <div class="insp-head">
           <span class="insp-title">Đã chọn ${count} đỉnh</span>
           <button id="btnDeselectMulti" class="step-mini-btn" title="Bỏ chọn">✕</button>
@@ -436,96 +436,96 @@ export class ToolbarUI {
           </button>
         </div>
       `;
-      this.inspectorCard.querySelector('#btnDeselectMulti')?.addEventListener('click', () => {
-        st.selectedNodeIds.clear();
-        this.cb.onStateChanged();
+      this.theThongTin.querySelector('#btnDeselectMulti')?.addEventListener('click', () => {
+        st.dsMaDinhDangChon.clear();
+        this.cb.khiTrangThaiThayDoi();
       });
-      this.inspectorCard.querySelector('#btnDeleteMulti')?.addEventListener('click', () => {
-        const removed = st.deleteSelectedNodes();
-        this.cb.showToast(`🗑️ Đã xóa ${removed} đỉnh`, 'info');
-        this.cb.onStateChanged();
+      this.theThongTin.querySelector('#btnDeleteMulti')?.addEventListener('click', () => {
+        const removed = st.xoaCacDinhDangChon();
+        this.cb.hienThongBao(`🗑️ Đã xóa ${removed} đỉnh`, 'info');
+        this.cb.khiTrangThaiThayDoi();
       });
       return;
     }
 
     // Chọn đúng 1 điểm: Thẻ thông tin & tác vụ nhanh
-    const nodeId = Array.from(st.selectedNodeIds)[0];
-    const node = st.graph.node(nodeId);
-    if (!node) {
-      st.selectedNodeIds.clear();
-      this.inspectorCard.classList.add('hidden');
+    const maDinh = Array.from(st.dsMaDinhDangChon)[0];
+    const dinh = st.doThi.dinh(maDinh);
+    if (!dinh) {
+      st.dsMaDinhDangChon.clear();
+      this.theThongTin.classList.add('hidden');
       return;
     }
 
-    const deg = st.graph.degree(nodeId);
-    const station = st.getStation(nodeId);
-    const accident = st.getAccident(nodeId);
-    const accidentLocked = st.isAccidentEditingLocked();
-    const vicMinusDisabled = accidentLocked || Boolean(
-      accident &&
-      accident.rescuedCount + accident.assignedCount > 0 &&
-      accident.totalPatients <= accident.rescuedCount + accident.assignedCount
+    const deg = st.doThi.bacDinh(maDinh);
+    const tram = st.layTram(maDinh);
+    const taiNan = st.layTaiNan(maDinh);
+    const taiNanBiKhoa = st.dangKhoaChinhSuaTaiNan();
+    const vicMinusDisabled = taiNanBiKhoa || Boolean(
+      taiNan &&
+      taiNan.soBenhNhanDaCuu + taiNan.soBenhNhanDaPhanCong > 0 &&
+      taiNan.tongSoBenhNhan <= taiNan.soBenhNhanDaCuu + taiNan.soBenhNhanDaPhanCong
     );
-    const vicPlusDisabled = accidentLocked || Boolean(
-      accident && accident.totalPatients >= st.getPatientLimit()
+    const vicPlusDisabled = taiNanBiKhoa || Boolean(
+      taiNan && taiNan.tongSoBenhNhan >= st.layGioiHanBenhNhan()
     );
-    const vicMinusAttrs = accidentLocked
-      ? `disabled title="${ACCIDENT_EDIT_LOCK_MESSAGE}"`
+    const vicMinusAttrs = taiNanBiKhoa
+      ? `disabled title="${THONG_BAO_KHOA_CHINH_SUA_TAI_NAN}"`
       : vicMinusDisabled ? 'disabled' : '';
-    const vicPlusAttrs = accidentLocked
-      ? `disabled title="${ACCIDENT_EDIT_LOCK_MESSAGE}"`
+    const vicPlusAttrs = taiNanBiKhoa
+      ? `disabled title="${THONG_BAO_KHOA_CHINH_SUA_TAI_NAN}"`
       : vicPlusDisabled ? 'disabled title="Đã đạt giới hạn theo số xe hiện có"' : '';
 
     const sig = JSON.stringify({
-      id: node.id,
-      x: node.x,
-      y: node.y,
+      id: dinh.id,
+      x: dinh.x,
+      y: dinh.y,
       deg,
-      stCap: station?.capacity || 0,
-      stNum: station?.number || 0,
-      accV: accident?.totalPatients || 0,
-      accR: accident?.rescuedCount || 0,
-      accS: accident?.status || '',
-      accLocked,
+      stCap: tram?.sucChua || 0,
+      stNum: tram?.number || 0,
+      soBenhNhanTaiNan: taiNan?.tongSoBenhNhan || 0,
+      banKinhTaiNan: taiNan?.soBenhNhanDaCuu || 0,
+      soLuongTaiNan: taiNan?.trangThai || '',
+      taiNanBiKhoa,
     });
     if (sig === this._lastInspectorSignature) return;
     this._lastInspectorSignature = sig;
 
-    this.inspectorCard.classList.remove('hidden');
-    if (st.readOnlyGraph) {
-      this.inspectorCard.innerHTML = `
+    this.theThongTin.classList.remove('hidden');
+    if (st.doThiChiDoc) {
+      this.theThongTin.innerHTML = `
         <div class="insp-head">
           <div>
-            <span class="insp-title">${node.isIntersection ? 'Giao lộ' : 'Điểm trên mạng đường'} ${node.label}</span>
-            ${station ? `<span class="mini-count" style="margin-left:4px">S${station.number}</span>` : ''}
+            <span class="insp-title">${dinh.laGiaoLo ? 'Giao lộ' : 'Điểm trên mạng đường'} ${dinh.label}</span>
+            ${tram ? `<span class="mini-count" style="margin-left:4px">S${tram.number}</span>` : ''}
           </div>
           <span class="insp-deg">deg = ${deg}</span>
         </div>
         <p class="readonly-map-note">Các giao lộ được giữ cố định để bảo toàn bố cục và kết nối của sơ đồ. Dùng công cụ Trạm hoặc Tai nạn để mô phỏng cứu hộ.</p>
-        ${station ? `<div class="entity-item"><span>Biên chế Trạm S${station.number}</span><div class="stepper-group"><button id="btnInspVehMinus" class="step-mini-btn" ${station.capacity <= 1 ? 'disabled' : ''}>−</button><span class="step-val">${station.capacity} xe</span><button id="btnInspVehPlus" class="step-mini-btn" ${station.capacity >= MAX_VEHICLES_PER_STATION ? 'disabled' : ''}>+</button></div></div>` : ''}
-        ${accident ? `<p class="edge-meta"><strong>Điểm tai nạn:</strong><span>${accident.remainingPatients}/${accident.totalPatients} người còn chờ</span></p>` : ''}
+        ${tram ? `<div class="entity-item"><span>Biên chế Trạm S${tram.number}</span><div class="stepper-group"><button id="btnInspVehMinus" class="step-mini-btn" ${tram.sucChua <= 1 ? 'disabled' : ''}>−</button><span class="step-val">${tram.sucChua} xe</span><button id="btnInspVehPlus" class="step-mini-btn" ${tram.sucChua >= SO_XE_TOI_DA_MOI_TRAM ? 'disabled' : ''}>+</button></div></div>` : ''}
+        ${taiNan ? `<p class="edge-meta"><strong>Điểm tai nạn:</strong><span>${taiNan.soBenhNhanConLai}/${taiNan.tongSoBenhNhan} người còn chờ</span></p>` : ''}
       `;
-      this.inspectorCard.querySelector('#btnInspVehMinus')?.addEventListener('click', () => {
-        if (station && station.capacity > 1) {
-          st.setStationCapacity(nodeId, station.capacity - 1);
+      this.theThongTin.querySelector('#btnInspVehMinus')?.addEventListener('click', () => {
+        if (tram && tram.sucChua > 1) {
+          st.datSucChuaTram(maDinh, tram.sucChua - 1);
           this._lastInspectorSignature = '';
-          this.cb.onStateChanged();
+          this.cb.khiTrangThaiThayDoi();
         }
       });
-      this.inspectorCard.querySelector('#btnInspVehPlus')?.addEventListener('click', () => {
-        if (station && station.capacity < MAX_VEHICLES_PER_STATION) {
-          st.setStationCapacity(nodeId, station.capacity + 1);
+      this.theThongTin.querySelector('#btnInspVehPlus')?.addEventListener('click', () => {
+        if (tram && tram.sucChua < SO_XE_TOI_DA_MOI_TRAM) {
+          st.datSucChuaTram(maDinh, tram.sucChua + 1);
           this._lastInspectorSignature = '';
-          this.cb.onStateChanged();
+          this.cb.khiTrangThaiThayDoi();
         }
       });
       return;
     }
-    this.inspectorCard.innerHTML = `
+    this.theThongTin.innerHTML = `
       <div class="insp-head">
         <div>
-          <span class="insp-title">${node.isIntersection ? 'Giao lộ' : 'Đỉnh'} ${node.label}</span>
-          ${station ? `<span class="mini-count" style="margin-left:4px">S${station.number}</span>` : ''}
+          <span class="insp-title">${dinh.laGiaoLo ? 'Giao lộ' : 'Đỉnh'} ${dinh.label}</span>
+          ${tram ? `<span class="mini-count" style="margin-left:4px">S${tram.number}</span>` : ''}
         </div>
         <span class="insp-deg">deg = ${deg}</span>
       </div>
@@ -533,131 +533,131 @@ export class ToolbarUI {
       <div class="insp-coords">
         <label class="field-label">
           <span>X (px)</span>
-          <input id="inspInputX" type="number" step="1" value="${Math.round(node.x)}" class="coord-input" />
+          <input id="inspInputX" type="number" step="1" value="${Math.round(dinh.x)}" class="coord-input" />
         </label>
         <label class="field-label">
           <span>Y (px)</span>
-          <input id="inspInputY" type="number" step="1" value="${Math.round(node.y)}" class="coord-input" />
+          <input id="inspInputY" type="number" step="1" value="${Math.round(dinh.y)}" class="coord-input" />
         </label>
         <button id="btnApplyCoords" class="mini-hud-btn" style="height:28px" title="Áp dụng tọa độ X, Y">Lưu</button>
       </div>
 
       <div class="insp-actions">
         <button id="btnInspToggleStation" class="mini-hud-btn">
-          ${station ? `🏥 Gỡ Trạm S${station.number}` : '🏥 Đặt Trạm'}
+          ${tram ? `🏥 Gỡ Trạm S${tram.number}` : '🏥 Đặt Trạm'}
         </button>
         <button id="btnInspConnectFrom" class="mini-hud-btn">
           🔗 Nối từ đây
         </button>
 
         ${
-          station
+          tram
             ? `
           <div class="entity-item insp-row-full">
-            <span>Biên chế xe S${station.number} (1–2)</span>
+            <span>Biên chế xe S${tram.number} (1–2)</span>
             <div class="stepper-group">
-              <button id="btnInspVehMinus" class="step-mini-btn" ${station.capacity <= 1 ? 'disabled' : ''}>−</button>
-              <span class="step-val">${station.capacity} xe</span>
-              <button id="btnInspVehPlus" class="step-mini-btn" ${station.capacity >= MAX_VEHICLES_PER_STATION ? 'disabled title="Tối đa 2 xe/trạm"' : ''}>+</button>
+              <button id="btnInspVehMinus" class="step-mini-btn" ${tram.sucChua <= 1 ? 'disabled' : ''}>−</button>
+              <span class="step-val">${tram.sucChua} xe</span>
+              <button id="btnInspVehPlus" class="step-mini-btn" ${tram.sucChua >= SO_XE_TOI_DA_MOI_TRAM ? 'disabled title="Tối đa 2 xe/trạm"' : ''}>+</button>
             </div>
           </div>
         `
             : ''
         }
 
-        <div class="entity-item insp-row-full ${accident?.status === 'RESOLVED' ? 'incident-resolved' : ''}">
-          <span>${accident?.status === 'RESOLVED' ? '✅ Đã cứu xong' : '🩹 Người bị thương'}</span>
+        <div class="entity-item insp-row-full ${taiNan?.trangThai === 'daGiaiQuyet' ? 'incident-resolved' : ''}">
+          <span>${taiNan?.trangThai === 'daGiaiQuyet' ? '✅ Đã cứu xong' : '🩹 Người bị thương'}</span>
           <div class="stepper-group">
             <button id="btnInspVicMinus" class="step-mini-btn" ${vicMinusAttrs}>−</button>
-            <span class="step-val">${accident ? (accident.status === 'RESOLVED' ? `${accident.rescuedCount}/${accident.totalPatients}` : accident.totalPatients) : 0}</span>
+            <span class="step-val">${taiNan ? (taiNan.trangThai === 'daGiaiQuyet' ? `${taiNan.soBenhNhanDaCuu}/${taiNan.tongSoBenhNhan}` : taiNan.tongSoBenhNhan) : 0}</span>
             <button id="btnInspVicPlus" class="step-mini-btn" ${vicPlusAttrs}>+</button>
           </div>
         </div>
 
         <button id="btnInspDeleteNode" class="mini-hud-btn danger insp-row-full">
-          🗑️ Xóa đỉnh ${node.label}
+          🗑️ Xóa đỉnh ${dinh.label}
         </button>
       </div>
     `;
 
-    const applyCoords = () => {
-      const nx = parseFloat(this.inspectorCard.querySelector('#inspInputX').value);
-      const ny = parseFloat(this.inspectorCard.querySelector('#inspInputY').value);
+    const apDungToaDo = () => {
+      const nx = parseFloat(this.theThongTin.querySelector('#inspInputX').value);
+      const ny = parseFloat(this.theThongTin.querySelector('#inspInputY').value);
       if (!Number.isFinite(nx) || !Number.isFinite(ny)) return;
-      st.pushUndo();
-      st.graph.moveNode(nodeId, nx, ny, true);
-      st.rebuildFleet();
-      st.invalidateAnalysis();
+      st.luuLichSuHoanTac();
+      st.doThi.diChuyenDinh(maDinh, nx, ny, true);
+      st.taoLaiDoiXe();
+      st.huyHieuLucPhanTich();
       this._lastInspectorSignature = '';
-      this.cb.onStateChanged();
+      this.cb.khiTrangThaiThayDoi();
     };
 
-    this.inspectorCard.querySelector('#btnApplyCoords')?.addEventListener('click', applyCoords);
-    this.inspectorCard.querySelector('#inspInputX')?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') applyCoords();
+    this.theThongTin.querySelector('#btnApplyCoords')?.addEventListener('click', apDungToaDo);
+    this.theThongTin.querySelector('#inspInputX')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') apDungToaDo();
     });
-    this.inspectorCard.querySelector('#inspInputY')?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') applyCoords();
+    this.theThongTin.querySelector('#inspInputY')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') apDungToaDo();
     });
 
-    this.inspectorCard.querySelector('#btnInspToggleStation')?.addEventListener('click', () => {
-      st.toggleStation(nodeId, 2);
+    this.theThongTin.querySelector('#btnInspToggleStation')?.addEventListener('click', () => {
+      st.batTatTram(maDinh, 2);
       this._lastInspectorSignature = '';
-      this.cb.onStateChanged();
+      this.cb.khiTrangThaiThayDoi();
     });
 
-    this.inspectorCard.querySelector('#btnInspConnectFrom')?.addEventListener('click', () => {
+    this.theThongTin.querySelector('#btnInspConnectFrom')?.addEventListener('click', () => {
       st.tool = 'add_road';
-      st.roadStartNodeId = nodeId;
+      st.maDinhBatDauDuong = maDinh;
       this._lastContextSignature = '';
-      this.cb.onStateChanged();
+      this.cb.khiTrangThaiThayDoi();
     });
 
-    this.inspectorCard.querySelector('#btnInspVehMinus')?.addEventListener('click', () => {
-      if (station && station.capacity > 1) {
-        st.setStationCapacity(nodeId, station.capacity - 1);
+    this.theThongTin.querySelector('#btnInspVehMinus')?.addEventListener('click', () => {
+      if (tram && tram.sucChua > 1) {
+        st.datSucChuaTram(maDinh, tram.sucChua - 1);
         this._lastInspectorSignature = '';
-        this.cb.onStateChanged();
+        this.cb.khiTrangThaiThayDoi();
       }
     });
 
-    this.inspectorCard.querySelector('#btnInspVehPlus')?.addEventListener('click', () => {
-      if (station && station.capacity < MAX_VEHICLES_PER_STATION) {
-        st.setStationCapacity(nodeId, station.capacity + 1);
+    this.theThongTin.querySelector('#btnInspVehPlus')?.addEventListener('click', () => {
+      if (tram && tram.sucChua < SO_XE_TOI_DA_MOI_TRAM) {
+        st.datSucChuaTram(maDinh, tram.sucChua + 1);
         this._lastInspectorSignature = '';
-        this.cb.onStateChanged();
+        this.cb.khiTrangThaiThayDoi();
       }
     });
 
-    this.inspectorCard.querySelector('#btnInspVicMinus')?.addEventListener('click', () => {
-      if (st.isAccidentEditingLocked()) {
-        this.cb.showToast(ACCIDENT_EDIT_LOCK_MESSAGE, 'warn');
+    this.theThongTin.querySelector('#btnInspVicMinus')?.addEventListener('click', () => {
+      if (st.dangKhoaChinhSuaTaiNan()) {
+        this.cb.hienThongBao(THONG_BAO_KHOA_CHINH_SUA_TAI_NAN, 'warn');
         return;
       }
-      const cur = accident ? accident.totalPatients : 0;
+      const cur = taiNan ? taiNan.tongSoBenhNhan : 0;
       if (cur > 0) {
-        st.setAccident(nodeId, cur - 1, true);
+        st.datTaiNan(maDinh, cur - 1, true);
         this._lastInspectorSignature = '';
-        this.cb.onStateChanged();
+        this.cb.khiTrangThaiThayDoi();
       }
     });
 
-    this.inspectorCard.querySelector('#btnInspVicPlus')?.addEventListener('click', () => {
-      if (st.isAccidentEditingLocked()) {
-        this.cb.showToast(ACCIDENT_EDIT_LOCK_MESSAGE, 'warn');
+    this.theThongTin.querySelector('#btnInspVicPlus')?.addEventListener('click', () => {
+      if (st.dangKhoaChinhSuaTaiNan()) {
+        this.cb.hienThongBao(THONG_BAO_KHOA_CHINH_SUA_TAI_NAN, 'warn');
         return;
       }
-      const cur = accident ? accident.totalPatients : 0;
-      if (st.getRemainingSelectionQuota() > 0) {
-        st.setAccident(nodeId, cur + 1, true);
+      const cur = taiNan ? taiNan.tongSoBenhNhan : 0;
+      if (st.layHanMucChonConLai() > 0) {
+        st.datTaiNan(maDinh, cur + 1, true);
         this._lastInspectorSignature = '';
-        this.cb.onStateChanged();
+        this.cb.khiTrangThaiThayDoi();
       }
     });
 
-    this.inspectorCard.querySelector('#btnInspDeleteNode')?.addEventListener('click', () => {
-      st.deleteNodeById(nodeId, true);
-      this.cb.onStateChanged();
+    this.theThongTin.querySelector('#btnInspDeleteNode')?.addEventListener('click', () => {
+      st.xoaDinhTheoMa(maDinh, true);
+      this.cb.khiTrangThaiThayDoi();
     });
   }
 }

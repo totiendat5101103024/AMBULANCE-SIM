@@ -1,5 +1,5 @@
 // Test Gate 4: Greedy Dispatch một lượt (single-shot).
-// Bản rút gọn chỉ còn allocateGreedy + cập nhật số xe được phân công.
+// Bản rút gọn chỉ còn phanBoThamLam + cập nhật số xe được phân công.
 #include <string>
 #include <vector>
 
@@ -11,122 +11,122 @@ using namespace std;
 
 
 TEST_CASE(greedy_single_shot_assigns_nearest_pairs_within_fleet_limit) {
-    Graph graph;
-    const int stationOne = addTestNode(graph, 0.0, 0.0);
-    const int stationTwo = addTestNode(graph, 240.0, 0.0);
-    const int accidentNode = addTestNode(graph, 60.0, 0.0);
+    DoThi doThi;
+    const int tramThuNhat = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int tramThuHai = taoDinhKiemThu(doThi, 240.0, 0.0);
+    const int maDinhTaiNan = taoDinhKiemThu(doThi, 60.0, 0.0);
 
-    addTestEdge(graph, stationOne, accidentNode, RoadType::Main, 1.0);
-    addTestEdge(graph, stationTwo, accidentNode, RoadType::Main, 3.0);
+    taoCanhKiemThu(doThi, tramThuNhat, maDinhTaiNan, LoaiDuong::DuongChinh, 1.0);
+    taoCanhKiemThu(doThi, tramThuHai, maDinhTaiNan, LoaiDuong::DuongChinh, 3.0);
 
-    StationRegistry stations;
-    addTestStation(stations, graph, stationOne, 2);
-    addTestStation(stations, graph, stationTwo, 2);
+    quanLyTram danhSachTram;
+    taoTramKiemThu(danhSachTram, doThi, tramThuNhat, 2);
+    taoTramKiemThu(danhSachTram, doThi, tramThuHai, 2);
 
-    vector<Accident> accidents{Accident(accidentNode, 4)};
-    DispatchPlan plan;
-    const bool planned = planDispatch(graph, stations, accidents, plan);
+    vector<TaiNan> danhSachKetQuaTaiNan{TaiNan(maDinhTaiNan, 4)};
+    KeHoachDieuPhoi keHoach;
+    const bool planned = keHoachDieuPhoi(doThi, danhSachTram, danhSachKetQuaTaiNan, keHoach);
 
     CHECK(planned);
-    CHECK(plan.totalDispatched == 4);
-    CHECK(!plan.shortage);
-    CHECK(plan.accidents.size() == 1);
-    CHECK(plan.accidents[0].assigned == 4);
-    CHECK(plan.accidents[0].unserved == 0);
+    CHECK(keHoach.tongSoXeDuocDieuPhoi == 4);
+    CHECK(!keHoach.thieuXe);
+    CHECK(keHoach.danhSachKetQuaTaiNan.size() == 1);
+    CHECK(keHoach.danhSachKetQuaTaiNan[0].soBenhNhanDuocPhanCong == 4);
+    CHECK(keHoach.danhSachKetQuaTaiNan[0].soBenhNhanChuaPhucVu == 0);
 
     // Greedy toàn cục: cặp gần nhất được lấp đầy trước.
-    CHECK(plan.routes.size() == 4);
-    CHECK(plan.routes[0].stationNode == stationOne);
-    CHECK_NEAR(plan.routes[0].path.timeMin, 1.2, 1e-9);
-    CHECK(!plan.routes[0].vehicleId.empty());
+    CHECK(keHoach.danhSachLoTrinh.size() == 4);
+    CHECK(keHoach.danhSachLoTrinh[0].maDinhTram == tramThuNhat);
+    CHECK_NEAR(keHoach.danhSachLoTrinh[0].duongDi.thoiGianPhut, 1.2, 1e-9);
+    CHECK(!keHoach.danhSachLoTrinh[0].maXe.empty());
 
-    // Trạm/accident không bị mutate bởi planDispatch.
-    CHECK(stations.totalAvailable() == 4);
-    CHECK(accidents[0].assignedCount == 0);
+    // Trạm/accident không bị mutate bởi keHoachDieuPhoi.
+    CHECK(danhSachTram.tongXeSanSang() == 4);
+    CHECK(danhSachKetQuaTaiNan[0].soBenhNhanDaPhanCong == 0);
 }
 
 TEST_CASE(commit_dispatch_updates_fleet_and_repeat_returns_false) {
-    Graph graph;
-    const int stationNode = addTestNode(graph, 0.0, 0.0);
-    const int accidentNode = addTestNode(graph, 60.0, 0.0);
-    addTestEdge(graph, stationNode, accidentNode, RoadType::Main, 1.0);
+    DoThi doThi;
+    const int maDinhTram = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int maDinhTaiNan = taoDinhKiemThu(doThi, 60.0, 0.0);
+    taoCanhKiemThu(doThi, maDinhTram, maDinhTaiNan, LoaiDuong::DuongChinh, 1.0);
 
-    StationRegistry stations;
-    addTestStation(stations, graph, stationNode, 2);
-    vector<Accident> accidents{Accident(accidentNode, 1)};
+    quanLyTram danhSachTram;
+    taoTramKiemThu(danhSachTram, doThi, maDinhTram, 2);
+    vector<TaiNan> danhSachKetQuaTaiNan{TaiNan(maDinhTaiNan, 1)};
 
-    DispatchPlan plan;
-    CHECK(dispatch(graph, stations, accidents, plan));
-    CHECK(plan.totalDispatched == 1);
-    CHECK(stations.totalAvailable() == 1);
-    CHECK(accidents[0].assignedCount == 1);
+    KeHoachDieuPhoi keHoach;
+    CHECK(dieuPhoi(doThi, danhSachTram, danhSachKetQuaTaiNan, keHoach));
+    CHECK(keHoach.tongSoXeDuocDieuPhoi == 1);
+    CHECK(danhSachTram.tongXeSanSang() == 1);
+    CHECK(danhSachKetQuaTaiNan[0].soBenhNhanDaPhanCong == 1);
 
-    DispatchPlan repeated;
-    CHECK(!planDispatch(graph, stations, accidents, repeated));
-    CHECK(stations.totalAvailable() == 1);
-    CHECK(accidents[0].assignedCount == 1);
+    KeHoachDieuPhoi repeated;
+    CHECK(!keHoachDieuPhoi(doThi, danhSachTram, danhSachKetQuaTaiNan, repeated));
+    CHECK(danhSachTram.tongXeSanSang() == 1);
+    CHECK(danhSachKetQuaTaiNan[0].soBenhNhanDaPhanCong == 1);
 }
 
 
 TEST_CASE(new_accident_can_be_planned_after_batch_commit) {
-    Graph graph;
-    const int stationOne = addTestNode(graph, 0.0, 0.0);
-    const int accidentNode = addTestNode(graph, 60.0, 0.0);
-    addTestEdge(graph, stationOne, accidentNode, RoadType::Main, 1.0);
+    DoThi doThi;
+    const int tramThuNhat = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int maDinhTaiNan = taoDinhKiemThu(doThi, 60.0, 0.0);
+    taoCanhKiemThu(doThi, tramThuNhat, maDinhTaiNan, LoaiDuong::DuongChinh, 1.0);
 
-    StationRegistry stations;
-    addTestStation(stations, graph, stationOne, 2);
-    vector<Accident> accidents{Accident(accidentNode, 1)};
+    quanLyTram danhSachTram;
+    taoTramKiemThu(danhSachTram, doThi, tramThuNhat, 2);
+    vector<TaiNan> danhSachKetQuaTaiNan{TaiNan(maDinhTaiNan, 1)};
 
-    DispatchPlan first;
-    CHECK(dispatch(graph, stations, accidents, first));
+    KeHoachDieuPhoi first;
+    CHECK(dieuPhoi(doThi, danhSachTram, danhSachKetQuaTaiNan, first));
 
-    const int newAccidentNode = addTestNode(graph, 120.0, 0.0);
-    addTestEdge(graph, accidentNode, newAccidentNode, RoadType::Main, 1.0);
-    accidents.push_back(Accident(newAccidentNode, 1));
+    const int maDinhTaiNanMoi = taoDinhKiemThu(doThi, 120.0, 0.0);
+    taoCanhKiemThu(doThi, maDinhTaiNan, maDinhTaiNanMoi, LoaiDuong::DuongChinh, 1.0);
+    danhSachKetQuaTaiNan.push_back(TaiNan(maDinhTaiNanMoi, 1));
 
-    DispatchPlan second;
-    CHECK(planDispatch(graph, stations, accidents, second));
-    CHECK(second.totalDispatched == 1);
-    CHECK(second.routes[0].accidentNode == newAccidentNode);
+    KeHoachDieuPhoi second;
+    CHECK(keHoachDieuPhoi(doThi, danhSachTram, danhSachKetQuaTaiNan, second));
+    CHECK(second.tongSoXeDuocDieuPhoi == 1);
+    CHECK(second.danhSachLoTrinh[0].maDinhTaiNan == maDinhTaiNanMoi);
 }
 
 TEST_CASE(validate_accidents_rejects_duplicates_and_bad_patients) {
-    Graph graph;
-    const int a = addTestNode(graph, 0.0, 0.0);
-    const int b = addTestNode(graph, 60.0, 0.0);
-    addTestEdge(graph, a, b, RoadType::Main, 1.0);
-    vector<Accident> duplicated{Accident(a, 1), Accident(a, 2)};
-    CHECK(!validateAccidents(graph, duplicated));
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int b = taoDinhKiemThu(doThi, 60.0, 0.0);
+    taoCanhKiemThu(doThi, a, b, LoaiDuong::DuongChinh, 1.0);
+    vector<TaiNan> duplicated{TaiNan(a, 1), TaiNan(a, 2)};
+    CHECK(!kiemTraDanhSachTaiNan(doThi, duplicated));
 
-    vector<Accident> zeroPatients{Accident(b, 0)};
-    CHECK(!validateAccidents(graph, zeroPatients));
+    vector<TaiNan> khongBenhNhan{TaiNan(b, 0)};
+    CHECK(!kiemTraDanhSachTaiNan(doThi, khongBenhNhan));
 
-    vector<Accident> sixPatients{Accident(b, 6)};
-    CHECK(validateAccidents(graph, sixPatients));
+    vector<TaiNan> sauBenhNhan{TaiNan(b, 6)};
+    CHECK(kiemTraDanhSachTaiNan(doThi, sauBenhNhan));
 
-    StationRegistry smallFleet;
-    addTestStation(smallFleet, graph, a, 2);
-    DispatchPlan tooLargePlan;
-    CHECK(!planDispatch(graph, smallFleet, sixPatients, tooLargePlan));
+    quanLyTram doiXeNho;
+    taoTramKiemThu(doiXeNho, doThi, a, 2);
+    KeHoachDieuPhoi keHoachQuaLon;
+    CHECK(!keHoachDieuPhoi(doThi, doiXeNho, sauBenhNhan, keHoachQuaLon));
 
-    vector<Accident> missing{Accident(999, 1)};
-    CHECK(!validateAccidents(graph, missing));
+    vector<TaiNan> missing{TaiNan(999, 1)};
+    CHECK(!kiemTraDanhSachTaiNan(doThi, missing));
 }
 
 TEST_CASE(resolved_accident_is_ignored_by_plan) {
-    Graph graph;
-    const int stationNode = addTestNode(graph, 0.0, 0.0);
-    const int accidentNode = addTestNode(graph, 60.0, 0.0);
-    addTestEdge(graph, stationNode, accidentNode, RoadType::Main, 1.0);
+    DoThi doThi;
+    const int maDinhTram = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int maDinhTaiNan = taoDinhKiemThu(doThi, 60.0, 0.0);
+    taoCanhKiemThu(doThi, maDinhTram, maDinhTaiNan, LoaiDuong::DuongChinh, 1.0);
 
-    StationRegistry stations;
-    addTestStation(stations, graph, stationNode, 2);
+    quanLyTram danhSachTram;
+    taoTramKiemThu(danhSachTram, doThi, maDinhTram, 2);
 
-    // rescuedCount == totalPatients: không còn nạn nhân chờ.
-    vector<Accident> accidents{Accident(accidentNode, 2, 2, 0)};
-    DispatchPlan plan;
-    CHECK(!planDispatch(graph, stations, accidents, plan));
+    // soBenhNhanDaCuu == tongSoBenhNhan: không còn nạn nhân chờ.
+    vector<TaiNan> danhSachKetQuaTaiNan{TaiNan(maDinhTaiNan, 2, 2, 0)};
+    KeHoachDieuPhoi keHoach;
+    CHECK(!keHoachDieuPhoi(doThi, danhSachTram, danhSachKetQuaTaiNan, keHoach));
 }
 
 TEST_MAIN("Phase 4 - Greedy Single-shot Dispatch")

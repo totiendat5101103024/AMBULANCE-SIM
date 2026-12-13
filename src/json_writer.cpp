@@ -6,109 +6,128 @@
 using namespace std;
 
 
-string JsonWriter::escape(const string& s) {
-    string out = "\"";
+string JsonWriter::thoatKyTu(const string& s) {
+    string chuoiKetQua = "\"";
     for (const char ch : s) {
         const auto c = static_cast<unsigned char>(ch);
         switch (c) {
-            case '"': out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
-            case '\t': out += "\\t"; break;
+            case '"':
+                chuoiKetQua += "\\\"";
+                break;
+            case '\\':
+                chuoiKetQua += "\\\\";
+                break;
+            case '\n':
+                chuoiKetQua += "\\n";
+                break;
+            case '\r':
+                chuoiKetQua += "\\r";
+                break;
+            case '\t':
+                chuoiKetQua += "\\t";
+                break;
             default:
                 if (c < 0x20) {
-                    char buf[8];
-                    snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned>(c));
-                    out += buf;
+                    char boDemNho[8];
+                    snprintf(boDemNho, sizeof(boDemNho), "\\u%04x", static_cast<unsigned>(c));
+                    chuoiKetQua += boDemNho;
                 } else {
-                    out += ch;
+                    chuoiKetQua += ch;
                 }
         }
     }
-    out += "\"";
-    return out;
+    chuoiKetQua += "\"";
+    return chuoiKetQua;
 }
 
-void JsonWriter::beforeValue() {
-    if (afterKey_) {
-        afterKey_ = false;
+void JsonWriter::chuanBiGhiGiaTri() {
+    if (sauKhoa_) {
+        sauKhoa_ = false;
         return;
     }
-    if (!first_.empty()) {
-        if (!first_.back()) out_ += ",";
-        first_.back() = false;
+    if (!danhDauPhanTuDau_.empty()) {
+        if (!danhDauPhanTuDau_.back()) {
+            noiDung_ += ",";
+        }
+        danhDauPhanTuDau_.back() = false;
     }
 }
 
-JsonWriter& JsonWriter::beginObject() {
-    beforeValue();
-    out_ += "{";
-    first_.push_back(true);
+JsonWriter& JsonWriter::batDauDoiTuong() {
+    chuanBiGhiGiaTri();
+    noiDung_ += "{";
+    danhDauPhanTuDau_.push_back(true);
     return *this;
 }
 
-JsonWriter& JsonWriter::endObject() {
-    out_ += "}";
-    first_.pop_back();
+JsonWriter& JsonWriter::ketThucDoiTuong() {
+    noiDung_ += "}";
+    danhDauPhanTuDau_.pop_back();
     return *this;
 }
 
-JsonWriter& JsonWriter::beginArray() {
-    beforeValue();
-    out_ += "[";
-    first_.push_back(true);
+JsonWriter& JsonWriter::batDauMang() {
+    chuanBiGhiGiaTri();
+    noiDung_ += "[";
+    danhDauPhanTuDau_.push_back(true);
     return *this;
 }
 
-JsonWriter& JsonWriter::endArray() {
-    out_ += "]";
-    first_.pop_back();
+JsonWriter& JsonWriter::ketThucMang() {
+    noiDung_ += "]";
+    danhDauPhanTuDau_.pop_back();
     return *this;
 }
 
-JsonWriter& JsonWriter::key(const string& k) {
-    beforeValue();
-    out_ += escape(k);
-    out_ += ":";
-    afterKey_ = true;
+JsonWriter& JsonWriter::ghiKhoa(const string& k) {
+    chuanBiGhiGiaTri();
+    noiDung_ += thoatKyTu(k);
+    noiDung_ += ":";
+    sauKhoa_ = true;
     return *this;
 }
 
-JsonWriter& JsonWriter::value(const string& v) {
-    beforeValue();
-    out_ += escape(v);
+JsonWriter& JsonWriter::ghiGiaTri(const string& v) {
+    chuanBiGhiGiaTri();
+    noiDung_ += thoatKyTu(v);
     return *this;
 }
 
-JsonWriter& JsonWriter::value(const char* v) { return value(string(v)); }
+JsonWriter& JsonWriter::ghiGiaTri(const char* v) {
+    const string giaTri = string(v);
+    return ghiGiaTri(giaTri);
+}
 
-JsonWriter& JsonWriter::value(double v) {
-    beforeValue();
+JsonWriter& JsonWriter::ghiGiaTri(double v) {
+    chuanBiGhiGiaTri();
     if (!isfinite(v)) {
-        out_ += "null";
+        noiDung_ += "null";
     } else {
-        char buf[32];
-        snprintf(buf, sizeof(buf), "%.12g", v);
-        out_ += buf;
+        char boDemNho[32];
+        snprintf(boDemNho, sizeof(boDemNho), "%.12g", v);
+        noiDung_ += boDemNho;
     }
     return *this;
 }
 
-JsonWriter& JsonWriter::value(int v) {
-    beforeValue();
-    out_ += to_string(v);
+JsonWriter& JsonWriter::ghiGiaTri(int v) {
+    chuanBiGhiGiaTri();
+    noiDung_ += to_string(v);
     return *this;
 }
 
-JsonWriter& JsonWriter::value(bool v) {
-    beforeValue();
-    out_ += v ? "true" : "false";
+JsonWriter& JsonWriter::ghiGiaTri(bool v) {
+    chuanBiGhiGiaTri();
+    if (v) {
+        noiDung_ += "true";
+    } else {
+        noiDung_ += "false";
+    }
     return *this;
 }
 
-JsonWriter& JsonWriter::null() {
-    beforeValue();
-    out_ += "null";
+JsonWriter& JsonWriter::ghiRong() {
+    chuanBiGhiGiaTri();
+    noiDung_ += "null";
     return *this;
 }

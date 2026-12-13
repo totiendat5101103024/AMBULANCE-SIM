@@ -94,11 +94,6 @@
                 <span class="step-num">1</span>
                 <h2 class="step-title">Bản đồ &amp; Đường</h2>
               </div>
-              <button id="btnUploadMap" class="mini-hud-btn"
-                title="Tải ảnh bản đồ từ máy hoặc kéo thả vào khung bản đồ">
-                🖼️ Ảnh nền
-              </button>
-              <input id="fileInputMap" type="file" accept="image/*" class="visually-hidden" />
             </div>
 
             <div class="road-legend road-legend-compact">
@@ -215,43 +210,6 @@
         <canvas id="mapCanvas"></canvas>
         <div id="mapDatasetBadge" class="map-dataset-badge hidden">BẢN ĐỒ MẪU</div>
         <div id="mapAttribution" class="map-attribution hidden">Sơ đồ giản lược từ dữ liệu © OpenStreetMap contributors · ODbL 1.0</div>
-
-        <!-- LỚP NHẮC KÉO THẢ ẢNH BẢN ĐỒ -->
-        <div id="dropOverlay" class="drop-overlay hidden">
-          <div class="drop-card">
-            <div class="drop-icon">🖼️</div>
-            <h3>Thả ảnh bản đồ vào đây</h3>
-            <p>Hỗ trợ PNG, JPG, WEBP, SVG — căn khớp trực tiếp với lưới tọa độ phẳng</p>
-          </div>
-        </div>
-
-        <!-- THANH ĐIỀU KHIỂN NỔI CHO ẢNH NỀN BẢN ĐỒ -->
-        <div id="bgControlBar" class="floating-bg-bar hidden">
-          <span class="bg-title" id="bgFileName">🗺️ Ảnh bản đồ</span>
-          <label class="bg-slider-wrap" title="Độ mờ của ảnh nền (10% - 100%)">
-            <span>Độ mờ</span>
-            <input id="sliderBgOpacity" type="range" min="10" max="100" value="55" />
-            <strong id="lblBgOpacity">55%</strong>
-          </label>
-          <label class="bg-slider-wrap" title="Tỷ lệ thu phóng ảnh nền (20% - 300%)">
-            <span>Tỷ lệ</span>
-            <input id="sliderBgScale" type="range" min="20" max="300" value="100" />
-            <strong id="lblBgScale">100%</strong>
-          </label>
-          <button id="btnToggleBgLock" class="mini-hud-btn" title="Mở khóa để kéo di chuyển ảnh căn khớp với lưới">
-            🔒 Khóa ảnh
-          </button>
-          <button id="btnCenterBg" class="mini-hud-btn" title="Căn giữa ảnh vào khung nhìn hiện tại">
-            ⌖ Căn giữa
-          </button>
-          <button id="btnClearRoadsKeepBg" class="mini-hud-btn warn"
-            title="Xóa các đường mẫu nhưng giữ nguyên ảnh nền để tự chấm điểm đè lên bản đồ thật">
-            🧹 Xóa đường mẫu (giữ ảnh)
-          </button>
-          <button id="btnRemoveBg" class="mini-hud-btn danger" title="Xóa ảnh nền">
-            ✕ Xóa ảnh
-          </button>
-        </div>
 
         <!-- THẺ THÔNG TIN & TÁC VỤ NHANH CỦA ĐỈNH ĐANG CHỌN (NỔI GÓC PHẢI TRÊN) -->
         <div id="nodeInspectorCard" class="node-inspector hidden" role="region"

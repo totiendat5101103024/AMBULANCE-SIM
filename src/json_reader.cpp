@@ -8,353 +8,453 @@ using namespace std;
 
 
 
-const int MAX_DEPTH = 128;
+const int DO_SAU_TOI_DA = 128;
 
-class Parser {
+class BoPhanPhanTichJson {
 public:
-    explicit Parser(const string& text) : text_(text) {}
+    explicit BoPhanPhanTichJson(const string& chuoi) : vanBan_(chuoi) {}
 
-    bool parse(JsonValue& result) {
-        skipWhitespace();
-        if (!parseValue(result, 0)) {
+    bool phanTich(JsonValue& result) {
+        boQuaKhoangTrang();
+        if (!phanTichGiaTri(result, 0)) {
             return false;
         }
-        skipWhitespace();
-        if (position_ != textLength()) {
+        boQuaKhoangTrang();
+        if (viTri_ != doDaiVanBan()) {
             return false;
         }
         return true;
     }
 
 private:
-    const string& text_;
-    int position_ = 0;
+    const string& vanBan_;
+    int viTri_ = 0;
 
-    int textLength() const { return text_.size(); }
+    int doDaiVanBan() const {
+        const int ketQua = static_cast<int>(vanBan_.size());
+        return ketQua;
+    }
 
-    bool atEnd() const { return position_ >= textLength(); }
-    char peek() const { return atEnd() ? '\0' : text_[position_]; }
+    bool taiCuoi() const {
+        const bool ketQua = viTri_ >= doDaiVanBan();
+        return ketQua;
+    }
 
-    void skipWhitespace() {
-        while (!atEnd()) {
-            const char c = text_[position_];
+    char xemKyTuHienTai() const {
+        if (taiCuoi()) {
+            return '\0';
+        }
+        const char kyTu = vanBan_[viTri_];
+        return kyTu;
+    }
+
+    void boQuaKhoangTrang() {
+        while (!taiCuoi()) {
+            const char c = vanBan_[viTri_];
             if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
-                ++position_;
+                ++viTri_;
             } else {
                 break;
             }
         }
     }
 
-    bool fail() { return false; }
+    bool baoThatBai() {
+        return false;
+    }
 
-    bool parseValue(JsonValue& result, int depth) {
-        if (depth > MAX_DEPTH) return fail();
-        skipWhitespace();
-        if (atEnd()) return fail();
+    bool phanTichGiaTri(JsonValue& result, int doSau) {
+        if (doSau > DO_SAU_TOI_DA) {
+            return baoThatBai();
+        }
+        boQuaKhoangTrang();
+        if (taiCuoi()) {
+            return baoThatBai();
+        }
 
-        const char c = peek();
+        const char c = xemKyTuHienTai();
         switch (c) {
-            case '{': return parseObject(result, depth);
-            case '[': return parseArray(result, depth);
+            case '{': {
+                return phanTichDoiTuong(result, doSau);
+            }
+            case '[': {
+                return phanTichMang(result, doSau);
+            }
             case '"': {
-                string value;
-                if (!parseString(value)) return false;
-                result = JsonValue::makeString(value);
+                string giaTri;
+                if (!phanTichChuoi(giaTri)) {
+                    return false;
+                }
+                result = JsonValue::taoChuoi(giaTri);
                 return true;
             }
             case 't':
-                if (matchLiteral("true")) {
-                    result = JsonValue::makeBool(true);
+                if (khopChuoiDinhTruoc("true")) {
+                    result = JsonValue::taoBoolean(true);
                     return true;
                 }
-                return fail();
+                return baoThatBai();
             case 'f':
-                if (matchLiteral("false")) {
-                    result = JsonValue::makeBool(false);
+                if (khopChuoiDinhTruoc("false")) {
+                    result = JsonValue::taoBoolean(false);
                     return true;
                 }
-                return fail();
+                return baoThatBai();
             case 'n':
-                if (matchLiteral("null")) {
+                if (khopChuoiDinhTruoc("null")) {
                     result = JsonValue();
                     return true;
                 }
-                return fail();
+                return baoThatBai();
             default:
-                if (c == '-' || (c >= '0' && c <= '9')) return parseNumber(result);
-                return fail();
+                if (c == '-' || (c >= '0' && c <= '9')) {
+                    return phanTichSo(result);
+                }
+                return baoThatBai();
         }
     }
 
-    bool matchLiteral(const char* literal) {
-        int length = 0;
-        while (literal[length] != '\0') {
-            length = length + 1;
+    bool khopChuoiDinhTruoc(const char* chuoiDacBiet) {
+        int doDai = 0;
+        while (chuoiDacBiet[doDai] != '\0') {
+            doDai = doDai + 1;
         }
-        if (text_.compare(position_, length, literal) != 0) return false;
-        position_ += length;
+        if (vanBan_.compare(viTri_, doDai, chuoiDacBiet) != 0) {
+            return false;
+        }
+        viTri_ += doDai;
         return true;
     }
 
-    bool parseObject(JsonValue& result, int depth) {
-        ++position_;  // '{'
-        map<string, JsonValue> object;
-        skipWhitespace();
-        if (peek() == '}') {
-            ++position_;
-            result = JsonValue::makeObject(object);
+    bool phanTichDoiTuong(JsonValue& result, int doSau) {
+        ++viTri_;  // '{'
+        map<string, JsonValue> doiTuong;
+        boQuaKhoangTrang();
+        if (xemKyTuHienTai() == '}') {
+            ++viTri_;
+            result = JsonValue::taoDoiTuong(doiTuong);
             return true;
         }
 
         while (true) {
-            skipWhitespace();
-            if (peek() != '"') return fail();
-            string key;
-            if (!parseString(key)) return false;
-            skipWhitespace();
-            if (peek() != ':') return fail();
-            ++position_;
+            boQuaKhoangTrang();
+            if (xemKyTuHienTai() != '"') {
+                return baoThatBai();
+            }
+            string khoa;
+            if (!phanTichChuoi(khoa)) {
+                return false;
+            }
+            boQuaKhoangTrang();
+            if (xemKyTuHienTai() != ':') {
+                return baoThatBai();
+            }
+            ++viTri_;
 
-            JsonValue value;
-            if (!parseValue(value, depth + 1)) return false;
-            if (object.count(key) != 0) return fail();
-            object.emplace(key, value);
+            JsonValue giaTri;
+            if (!phanTichGiaTri(giaTri, doSau + 1)) {
+                return false;
+            }
+            if (doiTuong.count(khoa) != 0) {
+                return baoThatBai();
+            }
+            doiTuong.emplace(khoa, giaTri);
 
-            skipWhitespace();
-            if (peek() == ',') {
-                ++position_;
+            boQuaKhoangTrang();
+            if (xemKyTuHienTai() == ',') {
+                ++viTri_;
                 continue;
             }
-            if (peek() == '}') {
-                ++position_;
+            if (xemKyTuHienTai() == '}') {
+                ++viTri_;
                 break;
             }
-            return fail();
+            return baoThatBai();
         }
 
-        result = JsonValue::makeObject(object);
+        result = JsonValue::taoDoiTuong(doiTuong);
         return true;
     }
 
-    bool parseArray(JsonValue& result, int depth) {
-        ++position_;  // '['
-        vector<JsonValue> array;
-        skipWhitespace();
-        if (peek() == ']') {
-            ++position_;
-            result = JsonValue::makeArray(array);
+    bool phanTichMang(JsonValue& result, int doSau) {
+        ++viTri_;  // '['
+        vector<JsonValue> mang;
+        boQuaKhoangTrang();
+        if (xemKyTuHienTai() == ']') {
+            ++viTri_;
+            result = JsonValue::taoMang(mang);
             return true;
         }
 
         while (true) {
-            JsonValue value;
-            if (!parseValue(value, depth + 1)) return false;
-            array.push_back(value);
-            skipWhitespace();
-            if (peek() == ',') {
-                ++position_;
+            JsonValue giaTri;
+            if (!phanTichGiaTri(giaTri, doSau + 1)) {
+                return false;
+            }
+            mang.push_back(giaTri);
+            boQuaKhoangTrang();
+            if (xemKyTuHienTai() == ',') {
+                ++viTri_;
                 continue;
             }
-            if (peek() == ']') {
-                ++position_;
+            if (xemKyTuHienTai() == ']') {
+                ++viTri_;
                 break;
             }
-            return fail();
+            return baoThatBai();
         }
 
-        result = JsonValue::makeArray(array);
+        result = JsonValue::taoMang(mang);
         return true;
     }
 
-    static void appendUtf8(string& out, unsigned int codePoint) {
-        if (codePoint <= 0x7F) {
-            out.push_back(static_cast<char>(codePoint));
-        } else if (codePoint <= 0x7FF) {
-            out.push_back(static_cast<char>(0xC0 | (codePoint >> 6)));
-            out.push_back(static_cast<char>(0x80 | (codePoint & 0x3F)));
-        } else if (codePoint <= 0xFFFF) {
-            out.push_back(static_cast<char>(0xE0 | (codePoint >> 12)));
-            out.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | (codePoint & 0x3F)));
+    static void themMaUtf8(string& noiDungKetQua, unsigned int maUnicode) {
+        if (maUnicode <= 0x7F) {
+            noiDungKetQua.push_back(static_cast<char>(maUnicode));
+        } else if (maUnicode <= 0x7FF) {
+            noiDungKetQua.push_back(static_cast<char>(0xC0 | (maUnicode >> 6)));
+            noiDungKetQua.push_back(static_cast<char>(0x80 | (maUnicode & 0x3F)));
+        } else if (maUnicode <= 0xFFFF) {
+            noiDungKetQua.push_back(static_cast<char>(0xE0 | (maUnicode >> 12)));
+            noiDungKetQua.push_back(static_cast<char>(0x80 | ((maUnicode >> 6) & 0x3F)));
+            noiDungKetQua.push_back(static_cast<char>(0x80 | (maUnicode & 0x3F)));
         } else {
-            out.push_back(static_cast<char>(0xF0 | (codePoint >> 18)));
-            out.push_back(static_cast<char>(0x80 | ((codePoint >> 12) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | (codePoint & 0x3F)));
+            noiDungKetQua.push_back(static_cast<char>(0xF0 | (maUnicode >> 18)));
+            noiDungKetQua.push_back(static_cast<char>(0x80 | ((maUnicode >> 12) & 0x3F)));
+            noiDungKetQua.push_back(static_cast<char>(0x80 | ((maUnicode >> 6) & 0x3F)));
+            noiDungKetQua.push_back(static_cast<char>(0x80 | (maUnicode & 0x3F)));
         }
     }
 
-    bool parseHex4(unsigned int& value) {
-        if (position_ + 4 > textLength()) return fail();
-        value = 0;
+    bool phanTichHex4(unsigned int& giaTri) {
+        if (viTri_ + 4 > doDaiVanBan()) {
+            return baoThatBai();
+        }
+        giaTri = 0;
         for (int i = 0; i < 4; ++i) {
-            const char c = text_[position_++];
-            value <<= 4;
+            const char c = vanBan_[viTri_++];
+            giaTri <<= 4;
             if (c >= '0' && c <= '9') {
-                value |= static_cast<unsigned int>(c - '0');
+                giaTri |= static_cast<unsigned int>(c - '0');
             } else if (c >= 'a' && c <= 'f') {
-                value |= static_cast<unsigned int>(c - 'a' + 10);
+                giaTri |= static_cast<unsigned int>(c - 'a' + 10);
             } else if (c >= 'A' && c <= 'F') {
-                value |= static_cast<unsigned int>(c - 'A' + 10);
+                giaTri |= static_cast<unsigned int>(c - 'A' + 10);
             } else {
-                return fail();
+                return baoThatBai();
             }
         }
         return true;
     }
 
-    bool parseString(string& out) {
-        ++position_;  // '"'
-        out.clear();
-        while (!atEnd()) {
-            const char c = text_[position_++];
-            if (c == '"') return true;
+    bool phanTichChuoi(string& noiDungKetQua) {
+        ++viTri_;  // '"'
+        noiDungKetQua.clear();
+        while (!taiCuoi()) {
+            const char c = vanBan_[viTri_++];
+            if (c == '"') {
+                return true;
+            }
             if (static_cast<unsigned char>(c) < 0x20) {
-                return fail();
+                return baoThatBai();
             }
             if (c != '\\') {
-                out.push_back(c);
+                noiDungKetQua.push_back(c);
                 continue;
             }
-            if (atEnd()) return fail();
-            const char esc = text_[position_++];
+            if (taiCuoi()) {
+                return baoThatBai();
+            }
+            const char esc = vanBan_[viTri_++];
             switch (esc) {
-                case '"': out.push_back('"'); break;
-                case '\\': out.push_back('\\'); break;
-                case '/': out.push_back('/'); break;
-                case 'b': out.push_back('\b'); break;
-                case 'f': out.push_back('\f'); break;
-                case 'n': out.push_back('\n'); break;
-                case 'r': out.push_back('\r'); break;
-                case 't': out.push_back('\t'); break;
+                case '"':
+                    noiDungKetQua.push_back('"');
+                    break;
+                case '\\':
+                    noiDungKetQua.push_back('\\');
+                    break;
+                case '/':
+                    noiDungKetQua.push_back('/');
+                    break;
+                case 'b':
+                    noiDungKetQua.push_back('\b');
+                    break;
+                case 'f':
+                    noiDungKetQua.push_back('\f');
+                    break;
+                case 'n':
+                    noiDungKetQua.push_back('\n');
+                    break;
+                case 'r':
+                    noiDungKetQua.push_back('\r');
+                    break;
+                case 't':
+                    noiDungKetQua.push_back('\t');
+                    break;
                 case 'u': {
-                    unsigned int codePoint = 0;
-                    if (!parseHex4(codePoint)) return false;
-                    if (codePoint >= 0xD800 && codePoint <= 0xDBFF) {
-                        if (position_ + 6 > textLength() || text_[position_] != '\\' ||
-                            text_[position_ + 1] != 'u') {
-                            return fail();
-                        }
-                        position_ += 2;
-                        unsigned int low = 0;
-                        if (!parseHex4(low)) return false;
-                        if (low < 0xDC00 || low > 0xDFFF) {
-                            return fail();
-                        }
-                        codePoint = 0x10000 + ((codePoint - 0xD800) << 10) + (low - 0xDC00);
+                    unsigned int maUnicode = 0;
+                    if (!phanTichHex4(maUnicode)) {
+                        return false;
                     }
-                    appendUtf8(out, codePoint);
+                    if (maUnicode >= 0xD800 && maUnicode <= 0xDBFF) {
+                        if (viTri_ + 6 > doDaiVanBan() || vanBan_[viTri_] != '\\' ||
+                            vanBan_[viTri_ + 1] != 'u') {
+                            return baoThatBai();
+                        }
+                        viTri_ += 2;
+                        unsigned int low = 0;
+                        if (!phanTichHex4(low)) {
+                            return false;
+                        }
+                        if (low < 0xDC00 || low > 0xDFFF) {
+                            return baoThatBai();
+                        }
+                        maUnicode = 0x10000 + ((maUnicode - 0xD800) << 10) + (low - 0xDC00);
+                    }
+                    themMaUtf8(noiDungKetQua, maUnicode);
                     break;
                 }
                 default:
-                    return fail();
+                    return baoThatBai();
             }
         }
-        return fail();
+        return baoThatBai();
     }
 
-    bool parseNumber(JsonValue& result) {
-        const int start = position_;
-        if (peek() == '-') ++position_;
-        if (atEnd()) return fail();
+    bool phanTichSo(JsonValue& result) {
+        const int start = viTri_;
+        if (xemKyTuHienTai() == '-') {
+            ++viTri_;
+        }
+        if (taiCuoi()) {
+            return baoThatBai();
+        }
 
-        if (peek() == '0') {
-            ++position_;
-        } else if (peek() >= '1' && peek() <= '9') {
-            while (!atEnd() && peek() >= '0' && peek() <= '9') ++position_;
+        if (xemKyTuHienTai() == '0') {
+            ++viTri_;
+        } else if (xemKyTuHienTai() >= '1' && xemKyTuHienTai() <= '9') {
+            while (!taiCuoi() && xemKyTuHienTai() >= '0' && xemKyTuHienTai() <= '9') {
+                ++viTri_;
+            }
         } else {
-            return fail();
+            return baoThatBai();
         }
 
-        if (peek() == '.') {
-            ++position_;
-            if (atEnd() || peek() < '0' || peek() > '9') return fail();
-            while (!atEnd() && peek() >= '0' && peek() <= '9') ++position_;
+        if (xemKyTuHienTai() == '.') {
+            ++viTri_;
+            if (taiCuoi() || xemKyTuHienTai() < '0' || xemKyTuHienTai() > '9') {
+                return baoThatBai();
+            }
+            while (!taiCuoi() && xemKyTuHienTai() >= '0' && xemKyTuHienTai() <= '9') {
+                ++viTri_;
+            }
         }
 
-        if (peek() == 'e' || peek() == 'E') {
-            ++position_;
-            if (peek() == '+' || peek() == '-') ++position_;
-            if (atEnd() || peek() < '0' || peek() > '9') return fail();
-            while (!atEnd() && peek() >= '0' && peek() <= '9') ++position_;
+        if (xemKyTuHienTai() == 'e' || xemKyTuHienTai() == 'E') {
+            ++viTri_;
+            if (xemKyTuHienTai() == '+' || xemKyTuHienTai() == '-') {
+                ++viTri_;
+            }
+            if (taiCuoi() || xemKyTuHienTai() < '0' || xemKyTuHienTai() > '9') {
+                return baoThatBai();
+            }
+            while (!taiCuoi() && xemKyTuHienTai() >= '0' && xemKyTuHienTai() <= '9') {
+                ++viTri_;
+            }
         }
 
-        const string token = text_.substr(start, position_ - start);
-        char* end = nullptr;
-        const double value = strtod(token.c_str(), &end);
-        if (end == nullptr || *end != '\0' || !isfinite(value)) {
-            return fail();
+        const string token = vanBan_.substr(start, viTri_ - start);
+        char* viTriKetThuc = nullptr;
+        const double giaTri = strtod(token.c_str(), &viTriKetThuc);
+        if (viTriKetThuc == nullptr || *viTriKetThuc != '\0' || !isfinite(giaTri)) {
+            return baoThatBai();
         }
-        result = JsonValue::makeNumber(value);
+        result = JsonValue::taoSo(giaTri);
         return true;
     }
 };
 
 
-int JsonValue::size() const {
-    switch (type_) {
-        case Type::Array: return array_.size();
-        case Type::Object: return object_.size();
-        case Type::String: return string_.size();
+int JsonValue::kichThuoc() const {
+    switch (loai_) {
+        case LoaiGiaTri::Mang: {
+            return giaTriMang_.size();
+        }
+        case LoaiGiaTri::DoiTuong: {
+            return giaTriDoiTuong_.size();
+        }
+        case LoaiGiaTri::Chuoi: {
+            return giaTriChuoi_.size();
+        }
         default: return 0;
     }
 }
 
-bool JsonValue::has(const string& key) const {
-    return type_ == Type::Object && object_.count(key) != 0;
+bool JsonValue::coKhoa(const string& khoa) const {
+    return loai_ == LoaiGiaTri::DoiTuong && giaTriDoiTuong_.count(khoa) != 0;
 }
 
-const JsonValue* JsonValue::find(const string& key) const {
-    if (type_ != Type::Object) return nullptr;
-    const auto it = object_.find(key);
-    return it == object_.end() ? nullptr : &it->second;
+const JsonValue* JsonValue::timGiaTri(const string& khoa) const {
+    if (loai_ != LoaiGiaTri::DoiTuong) {
+        return nullptr;
+    }
+    const auto it = giaTriDoiTuong_.find(khoa);
+    if (it == giaTriDoiTuong_.end()) {
+        return nullptr;
+    }
+
+    const JsonValue* ketQua = &it->second;
+    return ketQua;
 }
 
-const JsonValue* JsonValue::at(int index) const {
-    if (type_ != Type::Array || index < 0) return nullptr;
-    const int arrayCount = array_.size();
-    if (index >= arrayCount) return nullptr;
-    return &array_[index];
+const JsonValue* JsonValue::layPhanTu(int chiSo) const {
+    if (loai_ != LoaiGiaTri::Mang || chiSo < 0) {
+        return nullptr;
+    }
+    const int soLuongPhanTu = giaTriMang_.size();
+    if (chiSo >= soLuongPhanTu) {
+        return nullptr;
+    }
+    return &giaTriMang_[chiSo];
 }
 
-JsonValue JsonValue::makeBool(bool value) {
+JsonValue JsonValue::taoBoolean(bool giaTri) {
     JsonValue result;
-    result.type_ = Type::Bool;
-    result.bool_ = value;
+    result.loai_ = LoaiGiaTri::Boolean;
+    result.giaTriBoolean_ = giaTri;
     return result;
 }
 
-JsonValue JsonValue::makeNumber(double value) {
+JsonValue JsonValue::taoSo(double giaTri) {
     JsonValue result;
-    result.type_ = Type::Number;
-    result.number_ = value;
+    result.loai_ = LoaiGiaTri::So;
+    result.giaTriSo_ = giaTri;
     return result;
 }
 
-JsonValue JsonValue::makeString(string value) {
+JsonValue JsonValue::taoChuoi(string giaTri) {
     JsonValue result;
-    result.type_ = Type::String;
-    result.string_ = value;
+    result.loai_ = LoaiGiaTri::Chuoi;
+    result.giaTriChuoi_ = giaTri;
     return result;
 }
 
-JsonValue JsonValue::makeArray(vector<JsonValue> value) {
+JsonValue JsonValue::taoMang(vector<JsonValue> giaTri) {
     JsonValue result;
-    result.type_ = Type::Array;
-    result.array_ = value;
+    result.loai_ = LoaiGiaTri::Mang;
+    result.giaTriMang_ = giaTri;
     return result;
 }
 
-JsonValue JsonValue::makeObject(map<string, JsonValue> value) {
+JsonValue JsonValue::taoDoiTuong(map<string, JsonValue> giaTri) {
     JsonValue result;
-    result.type_ = Type::Object;
-    result.object_ = value;
+    result.loai_ = LoaiGiaTri::DoiTuong;
+    result.giaTriDoiTuong_ = giaTri;
     return result;
 }
 
-bool parseJson(const string& text, JsonValue& result) {
+bool phanTichJson(const string& chuoi, JsonValue& result) {
     result = JsonValue();
-    Parser parser(text);
-    return parser.parse(result);
+    BoPhanPhanTichJson boPhanPhanTichJson(chuoi);
+    return boPhanPhanTichJson.phanTich(result);
 }

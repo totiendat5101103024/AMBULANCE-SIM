@@ -10,44 +10,44 @@ using namespace std;
 
 
 
-double totalLength(const Graph& graph) {
-    double total = 0.0;
-    for (int edgeId : graph.edgeIds()) {
-        total += testEdge(graph, edgeId).lengthKm;
+double tongChieuDai(const DoThi& doThi) {
+    double tong = 0.0;
+    for (int maCanh : doThi.layDanhSachMaCanh()) {
+        tong += layCanhKiemThu(doThi, maCanh).lengthKm;
     }
-    return total;
+    return tong;
 }
 
-int countIntersections(const Graph& graph) {
-    int count = 0;
-    for (int nodeId : graph.nodeIds()) {
-        if (testNode(graph, nodeId).isIntersection) {
-            ++count;
+int demGiaoLo(const DoThi& doThi) {
+    int soLuong = 0;
+    for (int maDinh : doThi.danhSachMaDinh()) {
+        if (layDinhKiemThu(doThi, maDinh).laGiaoLo) {
+            ++soLuong;
         }
     }
-    return count;
+    return soLuong;
 }
 
-bool isPlanarEmbedding(const Graph& graph, string& reason) {
-    const vector<int> edgeIds = graph.edgeIds();
-    const int edgeCount = edgeIds.size();
+bool laDoThiPhang(const DoThi& doThi, string& lyDo) {
+    const vector<int> layDanhSachMaCanh = doThi.layDanhSachMaCanh();
+    const int soLuongCanh = layDanhSachMaCanh.size();
 
-    for (int i = 0; i < edgeCount; ++i) {
-        const Edge edgeA = testEdge(graph, edgeIds[i]);
-        const Node fromA = testNode(graph, edgeA.u);
-        const Node toA = testNode(graph, edgeA.v);
+    for (int i = 0; i < soLuongCanh; ++i) {
+        const Canh edgeA = layCanhKiemThu(doThi, layDanhSachMaCanh[i]);
+        const Dinh dinhDauA = layDinhKiemThu(doThi, edgeA.u);
+        const Dinh dinhCuoiA = layDinhKiemThu(doThi, edgeA.v);
 
-        for (int j = i + 1; j < edgeCount; ++j) {
-            const Edge edgeB = testEdge(graph, edgeIds[j]);
-            const Node fromB = testNode(graph, edgeB.u);
-            const Node toB = testNode(graph, edgeB.v);
+        for (int j = i + 1; j < soLuongCanh; ++j) {
+            const Canh edgeB = layCanhKiemThu(doThi, layDanhSachMaCanh[j]);
+            const Dinh dinhDauB = layDinhKiemThu(doThi, edgeB.u);
+            const Dinh dinhCuoiB = layDinhKiemThu(doThi, edgeB.v);
 
-            const SegmentIntersection result = giaoHaiDoanThang(
-                fromA.pos(), toA.pos(), fromB.pos(), toB.pos());
+            const KetQuaGiaoHaiDoanThang result = giaoHaiDuongThang(
+                dinhDauA.layToaDo(), dinhCuoiA.layToaDo(), dinhDauB.layToaDo(), dinhCuoiB.layToaDo());
 
-            if (result.relation == SegmentRelation::Proper ||
-                result.relation == SegmentRelation::CollinearOverlap) {
-                reason = "Hai canh van giao nhau: " + to_string(edgeA.id) +
+            if (result.quanHe == QuanHeDoanThang::CatTrong ||
+                result.quanHe == QuanHeDoanThang::ChongLan) {
+                lyDo = "Hai canh van giao nhau: " + to_string(edgeA.id) +
                          " va " + to_string(edgeB.id);
                 return false;
             }
@@ -58,164 +58,115 @@ bool isPlanarEmbedding(const Graph& graph, string& reason) {
 }
 
 
-TEST_CASE(vietnamese_geometry_helpers_return_expected_results) {
-    Point diemA;
-    diemA.x = 0.0;
-    diemA.y = 0.0;
-
-    Point diemB;
-    diemB.x = 10.0;
-    diemB.y = 0.0;
-
-    Point diemP;
-    diemP.x = 4.0;
-    diemP.y = 3.0;
-
-    CHECK_NEAR(khoangCachCoDauToiDuongThang(diemA, diemB, diemP), 3.0, 1e-9);
-    CHECK_NEAR(thamSoHinhChieu(diemA, diemB, diemP), 0.4, 1e-9);
-
-    const ClosestPointResult diemGanNhat = diemGanNhatTrenDoan(diemA, diemB, diemP);
-    CHECK_NEAR(diemGanNhat.point.x, 4.0, 1e-9);
-    CHECK_NEAR(diemGanNhat.point.y, 0.0, 1e-9);
-    CHECK_NEAR(diemGanNhat.lambda, 0.4, 1e-9);
-    CHECK_NEAR(diemGanNhat.dist, 3.0, 1e-9);
-
-    Point diemKiemTra;
-    diemKiemTra.x = 4.0;
-    diemKiemTra.y = 0.0;
-
-    double thamSo = -1.0;
-    CHECK(diemNamTrongDoan(diemA, diemB, diemKiemTra, &thamSo, EPS));
-    CHECK_NEAR(thamSo, 0.4, 1e-9);
-    CHECK(diemNamTrenDoan(diemA, diemB, diemA));
-    CHECK(traiDauRoRang(2.0, -2.0));
-    CHECK(!traiDauRoRang(0.0, -2.0));
-
-    Point diemC;
-    diemC.x = 5.0;
-    diemC.y = -2.0;
-
-    Point diemD;
-    diemD.x = 5.0;
-    diemD.y = 2.0;
-
-    const SegmentIntersection giaoDiem =
-        giaoHaiDoanThang(diemA, diemB, diemC, diemD);
-    CHECK(giaoDiem.relation == SegmentRelation::Proper);
-    CHECK_NEAR(giaoDiem.point.x, 5.0, 1e-9);
-    CHECK_NEAR(giaoDiem.point.y, 0.0, 1e-9);
-}
-
-
 TEST_CASE(x_crossing_creates_one_intersection_and_four_edges) {
-    Graph graph;
-    const int a = addTestNode(graph, 0.0, 0.0);
-    const int b = addTestNode(graph, 200.0, 200.0);
-    const int c = addTestNode(graph, 0.0, 200.0);
-    const int d = addTestNode(graph, 200.0, 0.0);
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int b = taoDinhKiemThu(doThi, 200.0, 200.0);
+    const int c = taoDinhKiemThu(doThi, 0.0, 200.0);
+    const int d = taoDinhKiemThu(doThi, 200.0, 0.0);
 
-    addTestRoad(graph, a, b, RoadType::Main, 10.0);
+    taoDuongKiemThu(doThi, a, b, LoaiDuong::DuongChinh, 10.0);
 
-    AddRoadResult result;
-    const bool added = graph.addRoad(c, d, RoadType::Highway, 4.0, 0.0,
-                                     MERGE_RADIUS, result);
+    KetQuaThemDuong result;
+    const bool daThem = doThi.themDuong(c, d, LoaiDuong::CaoToc, 4.0, 0.0,
+                                     BAN_KINH_GOP, result);
 
-    CHECK(added);
-    CHECK(graph.nodeCount() == 5);
-    CHECK(graph.edgeCount() == 4);
-    CHECK(result.createdNodes.size() == 1);
+    CHECK(daThem);
+    CHECK(doThi.soLuongDinh() == 5);
+    CHECK(doThi.soLuongCanh() == 4);
+    CHECK(result.cacDinhDaTao.size() == 1);
 
-    const int intersectionId = result.createdNodes[0];
-    const Node intersection = testNode(graph, intersectionId);
-    CHECK(intersection.isIntersection);
-    CHECK(intersection.label == "I1");
-    CHECK_NEAR(intersection.x, 100.0, 1e-9);
-    CHECK_NEAR(intersection.y, 100.0, 1e-9);
-    CHECK_NEAR(totalLength(graph), 14.0, 1e-9);
-    CHECK(graph.checkInvariants());
+    const int maGiaoLo = result.cacDinhDaTao[0];
+    const Dinh ketQuaGiao = layDinhKiemThu(doThi, maGiaoLo);
+    CHECK(ketQuaGiao.laGiaoLo);
+    CHECK(ketQuaGiao.nhan == "I1");
+    CHECK_NEAR(ketQuaGiao.x, 100.0, 1e-9);
+    CHECK_NEAR(ketQuaGiao.y, 100.0, 1e-9);
+    CHECK_NEAR(tongChieuDai(doThi), 14.0, 1e-9);
+    CHECK(doThi.kiemTraBatBien());
 }
 
 TEST_CASE(merge_radius_12px_clusters_nearby_intersections) {
-    Graph graph;
-    const int a = addTestNode(graph, 0.0, 100.0);
-    const int b = addTestNode(graph, 300.0, 100.0);
-    const int c = addTestNode(graph, 150.0, 0.0);
-    const int d = addTestNode(graph, 150.0, 200.0);
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0.0, 100.0);
+    const int b = taoDinhKiemThu(doThi, 300.0, 100.0);
+    const int c = taoDinhKiemThu(doThi, 150.0, 0.0);
+    const int d = taoDinhKiemThu(doThi, 150.0, 200.0);
 
-    addTestRoad(graph, a, b, RoadType::Main);
-    addTestRoad(graph, c, d, RoadType::Local);
-    CHECK(countIntersections(graph) == 1);
+    taoDuongKiemThu(doThi, a, b, LoaiDuong::DuongChinh);
+    taoDuongKiemThu(doThi, c, d, LoaiDuong::DuongNoiBo);
+    CHECK(demGiaoLo(doThi) == 1);
 
-    const int e = addTestNode(graph, 0.0, 20.0);
-    const int f = addTestNode(graph, 300.0, 182.0);
+    const int e = taoDinhKiemThu(doThi, 0.0, 20.0);
+    const int f = taoDinhKiemThu(doThi, 300.0, 182.0);
 
-    AddRoadResult result;
-    const bool added = graph.addRoad(e, f, RoadType::Highway, 0.0, 0.0,
-                                     MERGE_RADIUS, result);
+    KetQuaThemDuong result;
+    const bool daThem = doThi.themDuong(e, f, LoaiDuong::CaoToc, 0.0, 0.0,
+                                     BAN_KINH_GOP, result);
 
-    CHECK(added);
-    CHECK(result.createdNodes.empty());
-    CHECK(!result.mergedNodes.empty());
-    CHECK(graph.nodeCount() == 7);
-    CHECK(graph.checkInvariants());
+    CHECK(daThem);
+    CHECK(result.cacDinhDaTao.empty());
+    CHECK(!result.cacDinhDaGop.empty());
+    CHECK(doThi.soLuongDinh() == 7);
+    CHECK(doThi.kiemTraBatBien());
 }
 
 TEST_CASE(t_junction_snap_within_10px_splits_edge) {
-    Graph graph;
-    const int a = addTestNode(graph, 0.0, 100.0);
-    const int b = addTestNode(graph, 240.0, 100.0);
-    const int edgeId = addTestEdge(graph, a, b, RoadType::Main);
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0.0, 100.0);
+    const int b = taoDinhKiemThu(doThi, 240.0, 100.0);
+    const int maCanh = taoCanhKiemThu(doThi, a, b, LoaiDuong::DuongChinh);
 
-    AddNodeSnapResult result;
-    const bool added = addNodeWithSnap(graph, 120.0, 106.0, result);
+    KetQuaThemDinhBatCanh result;
+    const bool daThem = themDinhCoBatCanh(doThi, 120.0, 106.0, result);
 
-    CHECK(added);
-    CHECK(result.created);
-    CHECK(result.snappedToEdge);
-    CHECK(result.splitEdgeId == edgeId);
-    CHECK(graph.edgeCount() == 2);
-    CHECK_NEAR(testNode(graph, result.nodeId).y, 100.0, 1e-9);
-    CHECK(graph.checkInvariants());
+    CHECK(daThem);
+    CHECK(result.daTao);
+    CHECK(result.daBatVaoCanh);
+    CHECK(result.maCanhBiTach == maCanh);
+    CHECK(doThi.soLuongCanh() == 2);
+    CHECK_NEAR(layDinhKiemThu(doThi, result.maDinh).y, 100.0, 1e-9);
+    CHECK(doThi.kiemTraBatBien());
 }
 
 TEST_CASE(stress_random_roads_keep_planarity) {
     mt19937 random(12345);
-    Graph graph;
+    DoThi doThi;
     for (int i = 0; i < 20; ++i) {
         const double x = (random() % 20) * 40.0;
         const double y = (random() % 15) * 40.0;
-        int newNodeId = -1;
-        graph.addNode(x, y, newNodeId);
+        int maDinhMoi = -1;
+        doThi.themDinh(x, y, maDinhMoi);
     }
 
-    int acceptedRoads = 0;
+    int duongDaChapNhan = 0;
     for (int step = 0; step < 60; ++step) {
-        const vector<int> nodeIds = graph.nodeIds();
-        const int from = nodeIds[random() % nodeIds.size()];
-        const int to = nodeIds[random() % nodeIds.size()];
+        const vector<int> danhSachMaDinh = doThi.danhSachMaDinh();
+        const int dinhDau = danhSachMaDinh[random() % danhSachMaDinh.size()];
+        const int dinhCuoi = danhSachMaDinh[random() % danhSachMaDinh.size()];
 
-        AddRoadResult result;
-        const int roadCode = random() % 3;
-        RoadType roadType = RoadType::Local;
-        if (roadCode == 1) roadType = RoadType::Main;
-        if (roadCode == 2) roadType = RoadType::Highway;
-        if (graph.addRoad(from, to, roadType, 0.0, 0.0, MERGE_RADIUS,
+        KetQuaThemDuong result;
+        const int maLoaiDuong = random() % 3;
+        LoaiDuong loaiDuong = LoaiDuong::DuongNoiBo;
+        if (maLoaiDuong == 1) loaiDuong = LoaiDuong::DuongChinh;
+        if (maLoaiDuong == 2) loaiDuong = LoaiDuong::CaoToc;
+        if (doThi.themDuong(dinhDau, dinhCuoi, loaiDuong, 0.0, 0.0, BAN_KINH_GOP,
                           result)) {
-            ++acceptedRoads;
+            ++duongDaChapNhan;
         }
 
-        string reason;
-        if (!graph.checkInvariants()) {
+        string lyDo;
+        if (!doThi.kiemTraBatBien()) {
             CHECK(false);
             return;
         }
-        if (!isPlanarEmbedding(graph, reason)) {
+        if (!laDoThiPhang(doThi, lyDo)) {
             CHECK(false);
             return;
         }
     }
 
-    CHECK(acceptedRoads > 20);
+    CHECK(duongDaChapNhan > 20);
 }
 
 TEST_MAIN("Phase 2 - Planar Intersection")

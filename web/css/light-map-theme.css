@@ -100,19 +100,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline-color:
 #mapCanvas { background: #f4f7fc; }
 .map-dataset-badge { color: #40536b; border-color: rgba(148,163,184,.38); }
 .map-attribution { background: rgba(255,255,255,.90); color: #66758a; }
-.floating-bg-bar, .node-inspector, .tool-context-bar, .floating-toolbar, .hud-coords {
+.node-inspector, .tool-context-bar, .floating-toolbar, .hud-coords {
   color: #334155;
   background: rgba(255,255,255,.96);
   border-color: #dbe2e9;
   box-shadow: 0 6px 22px rgba(15,23,42,.12);
   backdrop-filter: blur(10px);
 }
-.bg-title, .insp-title { color: #1f2937; }
-.bg-slider-wrap, .insp-coords { color: #64748b; }
-.bg-slider-wrap strong { color: #334155; }
+.insp-title { color: #1f2937; }
+.insp-coords { color: #64748b; }
 .mini-hud-btn, .zoom-step { background: #fff; border-color: #d5dde6; color: #475569; }
 .mini-hud-btn:hover, .zoom-step:hover { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
-.mini-hud-btn.unlocked { background: #fffbeb; color: #92400e; border-color: #fcd34d; }
 .insp-deg { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
 .tool-btn { color: #475569; }
 .tool-btn:hover:not(:disabled) { background: #f1f5f9; color: #1d4ed8; }
@@ -151,9 +149,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline-color:
   :root { --left-w: 250px; --right-w: 300px; }
 }
 
-.drop-overlay { background: rgba(241, 245, 249, 0.82); }
-.drop-card { background: #fff; border-color: #cbd5e1; color: #334155; box-shadow: 0 12px 36px rgba(15,23,42,.16); }
-.drop-icon { color: #2563eb; }
 .rtb-box { background: #f8fafc; border-color: #e2e7ed; }
 .rtb-header { color: #334155; }
 .injury-stat-row { background: #fff; border-color: #e2e7ed; }

@@ -6,72 +6,72 @@
 
 #include "ambulance/graph.hpp"
 #include "ambulance/stations.hpp"
-inline int addTestNode(Graph& graph, double x, double y) {
-    int nodeId = -1;
-    if (!graph.addNode(x, y, nodeId)) {
+inline int taoDinhKiemThu(DoThi& doThi, double x, double y) {
+    int maDinh = -1;
+    if (!doThi.themDinh(x, y, maDinh)) {
         std::cerr << "Test setup failed: addNode" << std::endl;
         std::abort();
     }
-    return nodeId;
+    return maDinh;
 }
 
-inline int addTestEdge(Graph& graph, int from, int to, RoadType type,
+inline int taoCanhKiemThu(DoThi& doThi, int dinhDau, int dinhCuoi, LoaiDuong loai,
                        double lengthKm = 0.0, double speedKmh = 0.0) {
-    int edgeId = -1;
-    if (!graph.addEdge(from, to, type, lengthKm, speedKmh, edgeId)) {
+    int maCanh = -1;
+    if (!doThi.themCanh(dinhDau, dinhCuoi, loai, lengthKm, speedKmh, maCanh)) {
         std::cerr << "Test setup failed: addEdge" << std::endl;
         std::abort();
     }
-    return edgeId;
+    return maCanh;
 }
 
-inline AddRoadResult addTestRoad(Graph& graph, int from, int to,
-                                      RoadType type, double lengthKm = 0.0,
+inline KetQuaThemDuong taoDuongKiemThu(DoThi& doThi, int dinhDau, int dinhCuoi,
+                                      LoaiDuong loai, double lengthKm = 0.0,
                                       double speedKmh = 0.0,
-                                      double mergeRadius = MERGE_RADIUS) {
-    AddRoadResult result;
-    if (!graph.addRoad(from, to, type, lengthKm, speedKmh, mergeRadius, result)) {
+                                      double banKinhGop = BAN_KINH_GOP) {
+    KetQuaThemDuong result;
+    if (!doThi.themDuong(dinhDau, dinhCuoi, loai, lengthKm, speedKmh, banKinhGop, result)) {
         std::cerr << "Test setup failed: addRoad" << std::endl;
         std::abort();
     }
     return result;
 }
 
-inline Node testNode(const Graph& graph, int nodeId) {
-    Node result;
-    if (!graph.getNode(nodeId, result)) {
+inline Dinh layDinhKiemThu(const DoThi& doThi, int maDinh) {
+    Dinh result;
+    if (!doThi.layDinh(maDinh, result)) {
         std::cerr << "Test setup failed: node does not exist" << std::endl;
         std::abort();
     }
     return result;
 }
 
-inline Edge testEdge(const Graph& graph, int edgeId) {
-    Edge result;
-    if (!graph.getEdge(edgeId, result)) {
+inline Canh layCanhKiemThu(const DoThi& doThi, int maCanh) {
+    Canh result;
+    if (!doThi.layCanh(maCanh, result)) {
         std::cerr << "Test setup failed: edge does not exist" << std::endl;
         std::abort();
     }
     return result;
 }
 
-inline void removeTestNode(Graph& graph, int nodeId) {
-    if (!graph.removeNode(nodeId)) {
+inline void xoaDinhKiemThu(DoThi& doThi, int maDinh) {
+    if (!doThi.xoaDinh(maDinh)) {
         std::cerr << "Test setup failed: removeNode" << std::endl;
         std::abort();
     }
 }
 
-inline void removeTestEdge(Graph& graph, int edgeId) {
-    if (!graph.removeEdge(edgeId)) {
+inline void xoaCanhKiemThu(DoThi& doThi, int maCanh) {
+    if (!doThi.xoaCanh(maCanh)) {
         std::cerr << "Test setup failed: removeEdge" << std::endl;
         std::abort();
     }
 }
 
-inline void addTestStation(StationRegistry& stations, const Graph& graph,
-                           int nodeId, int vehicles) {
-    if (!stations.addStation(graph, nodeId, vehicles)) {
+inline void taoTramKiemThu(quanLyTram& danhSachTram, const DoThi& doThi,
+                           int maDinh, int vehicles) {
+    if (!danhSachTram.themTram(doThi, maDinh, vehicles)) {
         std::cerr << "Test setup failed: addStation" << std::endl;
         std::abort();
     }

@@ -1,394 +1,280 @@
-// geometry.cpp - Các phép tính hình học phẳng 2D.
-
 #include "ambulance/geometry.hpp"
 
 #include <cmath>
 
 using namespace std;
 
-// ============================================================
-// 1. Các phép toán cơ bản với điểm
-// ============================================================
-
-Point addPoints(Point a, Point b) {
-    Point point;
-
-    point.x = a.x + b.x;
-    point.y = a.y + b.y;
-
-    return point;
+Diem congDiem(Diem a, Diem b) {
+    Diem result;
+    result.x = a.x + b.x;
+    result.y = a.y + b.y;
+    return result;
 }
 
-Point subtractPoints(Point a, Point b) {
-    Point point;
-
-    point.x = a.x - b.x;
-    point.y = a.y - b.y;
-
-    return point;
+Diem truDiem(Diem a, Diem b) {
+    Diem result;
+    result.x = a.x - b.x;
+    result.y = a.y - b.y;
+    return result;
 }
 
-Point multiplyPoint(Point point, double value) {
-    Point ketQua;
-
-    ketQua.x = point.x * value;
-    ketQua.y = point.y * value;
-
-    return ketQua;
+Diem nhanDiem(Diem diem, double giaTri) {
+    Diem result;
+    result.x = diem.x * giaTri;
+    result.y = diem.y * giaTri;
+    return result;
 }
 
-double dot(Point a, Point b) {
-    double ketQua = a.x * b.x + a.y * b.y;
-    return ketQua;
+double tichVoHuong(Diem a, Diem b) {
+    const double tichX = a.x * b.x;
+    const double tichY = a.y * b.y;
+    const double result = tichX + tichY;
+    return result;
 }
 
-double cross(Point a, Point b) {
-    double ketQua = a.x * b.y - a.y * b.x;
-    return ketQua;
+double tichCoHuong(Diem a, Diem b) {
+    const double tichCheoThuNhat = a.x * b.y;
+    const double tichCheoThuHai = a.y * b.x;
+    const double result = tichCheoThuNhat - tichCheoThuHai;
+    return result;
 }
 
-double cross(Point o, Point a, Point b) {
-    Point vectorOA = subtractPoints(a, o);
-    Point vectorOB = subtractPoints(b, o);
-
-    double ketQua = cross(vectorOA, vectorOB);
-    return ketQua;
+double tichCoHuong(Diem goc, Diem a, Diem b) {
+    const Diem vectorOA = truDiem(a, goc);
+    const Diem vectorOB = truDiem(b, goc);
+    const double result = tichCoHuong(vectorOA, vectorOB);
+    return result;
 }
 
-double distance(Point a, Point b) {
-    double chenhLechX = a.x - b.x;
-    double chenhLechY = a.y - b.y;
-
-    double binhPhuongKhoangCach =
-        chenhLechX * chenhLechX + chenhLechY * chenhLechY;
-
-    double ketQua = sqrt(binhPhuongKhoangCach);
-    return ketQua;
+double khoangCach(Diem a, Diem b) {
+    const double dx = a.x - b.x;
+    const double dy = a.y - b.y;
+    const double binhPhuongDx = dx * dx;
+    const double binhPhuongDy = dy * dy;
+    const double tongBinhPhuong = binhPhuongDx + binhPhuongDy;
+    const double result = sqrt(tongBinhPhuong);
+    return result;
 }
 
-bool samePoint(Point a, Point b, double eps) {
-    double khoangCach = distance(a, b);
+bool cungMotDiem(Diem a, Diem b, double eps) {
+    const double dist = khoangCach(a, b);
+    const bool result = dist < eps;
+    return result;
+}
 
-    if (khoangCach < eps) {
-        return true;
+double khoangCachCoDauToiDuongThang(Diem a, Diem b, Diem p) {
+    const double chieuDaiAB = khoangCach(a, b);
+    if (chieuDaiAB < EPS) {
+        const double result = khoangCach(a, p);
+        return result;
     }
 
-    return false;
+    const double tichCoHuongAP = tichCoHuong(a, b, p);
+    const double result = tichCoHuongAP / chieuDaiAB;
+    return result;
 }
 
-// ============================================================
-// 2. Khoảng cách có dấu và tham số hình chiếu
-// ============================================================
+double thamSoHinhChieu(Diem a, Diem b, Diem p) {
+    const Diem vectorAB = truDiem(b, a);
+    const Diem vectorAP = truDiem(p, a);
+    const double doDaiABBinhPhuong = tichVoHuong(vectorAB, vectorAB);
 
-// Tính khoảng cách có dấu từ điểm P đến đường thẳng AB.
-double khoangCachCoDauToiDuongThang(Point diemA, Point diemB, Point diemP) {
-    double doDaiAB = distance(diemA, diemB);
-
-    // Nếu A và B gần như trùng nhau thì không tạo được đường thẳng.
-    if (doDaiAB < EPS) {
-        return distance(diemA, diemP);
-    }
-
-    double tichCoHuong = cross(diemA, diemB, diemP);
-    double ketQua = tichCoHuong / doDaiAB;
-
-    return ketQua;
-}
-
-// Tính tham số hình chiếu của P lên đường thẳng AB.
-double thamSoHinhChieu(Point diemA, Point diemB, Point diemP) {
-    Point vectorAB = subtractPoints(diemB, diemA);
-    Point vectorAP = subtractPoints(diemP, diemA);
-
-    double binhPhuongDoDaiAB = dot(vectorAB, vectorAB);
-
-    // Nếu AB gần như không có độ dài thì trả về 0.
-    if (binhPhuongDoDaiAB < EPS * EPS) {
+    if (doDaiABBinhPhuong < EPS * EPS) {
         return 0.0;
     }
 
-    double tichVoHuong = dot(vectorAP, vectorAB);
-    double ketQua = tichVoHuong / binhPhuongDoDaiAB;
-
-    return ketQua;
+    const double tichChieu = tichVoHuong(vectorAP, vectorAB);
+    const double result = tichChieu / doDaiABBinhPhuong;
+    return result;
 }
 
-// ============================================================
-// 3. Tìm điểm gần nhất trên một đoạn thẳng
-// ============================================================
+KetQuaDiemGanNhat diemGanNhatTrenDoan(Diem a, Diem b, Diem p) {
+    KetQuaDiemGanNhat result;
 
-ClosestPointResult diemGanNhatTrenDoan(Point diemA, Point diemB, Point diemP) {
-    ClosestPointResult ketQua;
-
-    // Tìm tham số hình chiếu ban đầu.
-    double thamSoBanDau = thamSoHinhChieu(diemA, diemB, diemP);
-
-    // Giới hạn tham số vào đoạn [0, 1].
-    if (thamSoBanDau < 0.0) {
-        ketQua.lambda = 0.0;
-    } else if (thamSoBanDau > 1.0) {
-        ketQua.lambda = 1.0;
+    const double thamSoChuaKep = thamSoHinhChieu(a, b, p);
+    if (thamSoChuaKep < 0.0) {
+        result.lambda = 0.0;
+    } else if (thamSoChuaKep > 1.0) {
+        result.lambda = 1.0;
     } else {
-        ketQua.lambda = thamSoBanDau;
+        result.lambda = thamSoChuaKep;
     }
 
-    // Tính tọa độ điểm gần nhất trên đoạn AB.
-    Point vectorAB = subtractPoints(diemB, diemA);
-    Point doDoi = multiplyPoint(vectorAB, ketQua.lambda);
+    const Diem vectorAB = truDiem(b, a);
+    const Diem doanTuA = nhanDiem(vectorAB, result.lambda);
+    result.diem = congDiem(a, doanTuA);
+    result.dist = khoangCach(p, result.diem);
 
-    ketQua.point = addPoints(diemA, doDoi);
-
-    // Tính khoảng cách từ P đến điểm vừa tìm được.
-    ketQua.dist = distance(diemP, ketQua.point);
-
-    return ketQua;
+    return result;
 }
 
-// ============================================================
-// 4. Kiểm tra một điểm có nằm trên đoạn thẳng hay không
-// ============================================================
-
-// Kiểm tra P nằm bên trong đoạn AB, không tính hai đầu mút.
-bool diemNamTrongDoan(Point diemA, Point diemB, Point diemP,
-                      double* thamSo, double saiSo) {
-    double doDaiAB = distance(diemA, diemB);
-
-    // Đoạn có độ dài gần bằng 0 thì không hợp lệ.
-    if (doDaiAB < EPS) {
+bool diemNamTrongLongDoan(
+    Diem a,
+    Diem b,
+    Diem p,
+    double* lambdaRa,
+    double saiSoChoPhep
+) {
+    const double chieuDaiAB = khoangCach(a, b);
+    if (chieuDaiAB < EPS) {
         return false;
     }
 
-    // Tính khoảng cách từ P đến đường thẳng AB.
-    double khoangCachCoDau =
-        khoangCachCoDauToiDuongThang(diemA, diemB, diemP);
-
-    // Lấy độ lớn của khoảng cách, không quan tâm dấu âm hay dương.
-    if (khoangCachCoDau < 0.0) {
-        khoangCachCoDau = -khoangCachCoDau;
-    }
-
-    if (khoangCachCoDau > saiSo) {
+    const double khoangCachCoDau = khoangCachCoDauToiDuongThang(a, b, p);
+    const double khoangCachTuyetDoi = fabs(khoangCachCoDau);
+    if (khoangCachTuyetDoi > saiSoChoPhep) {
         return false;
     }
 
-    // Tìm vị trí hình chiếu của P trên AB.
-    double lambda = thamSoHinhChieu(diemA, diemB, diemP);
+    const double lambda = thamSoHinhChieu(a, b, p);
+    const double khoangCachTuDauA = lambda * chieuDaiAB;
+    const double phanConLaiCuaLambda = 1.0 - lambda;
+    const double khoangCachTuDauB = phanConLaiCuaLambda * chieuDaiAB;
 
-    // Tính khoảng cách từ hình chiếu đến A và B.
-    double khoangCachDenA = lambda * doDaiAB;
-    double khoangCachDenB = (1.0 - lambda) * doDaiAB;
-
-    // Không nhận điểm nằm quá gần hai đầu mút.
-    if (khoangCachDenA <= saiSo || khoangCachDenB <= saiSo) {
+    if (khoangCachTuDauA <= saiSoChoPhep) {
+        return false;
+    }
+    if (khoangCachTuDauB <= saiSoChoPhep) {
         return false;
     }
 
-    // Nếu bên gọi truyền địa chỉ biến thamSo thì ghi kết quả vào đó.
-    if (thamSo != nullptr) {
-        *thamSo = lambda;
+    if (lambdaRa != nullptr) {
+        *lambdaRa = lambda;
     }
 
     return true;
 }
 
-// Kiểm tra P nằm trên đoạn AB, bao gồm cả hai đầu mút.
-bool diemNamTrenDoan(Point diemA, Point diemB, Point diemP, double saiSo) {
-    if (samePoint(diemA, diemP, saiSo)) {
+bool diemNamTrenDoan(Diem a, Diem b, Diem p, double saiSoChoPhep) {
+    const bool ganDauA = cungMotDiem(a, p, saiSoChoPhep);
+    const bool ganDauB = cungMotDiem(b, p, saiSoChoPhep);
+
+    if (ganDauA || ganDauB) {
         return true;
     }
 
-    if (samePoint(diemB, diemP, saiSo)) {
-        return true;
-    }
-
-    return diemNamTrongDoan(diemA, diemB, diemP, nullptr, saiSo);
+    const bool namTrongLongDoan = diemNamTrongLongDoan(
+        a, b, p, nullptr, saiSoChoPhep
+    );
+    return namTrongLongDoan;
 }
 
-// ============================================================
-// 5. Kiểm tra hai giá trị có trái dấu rõ ràng hay không
-// ============================================================
-
-bool traiDauRoRang(double giaTri1, double giaTri2) {
-    if (giaTri1 > EPS && giaTri2 < -EPS) {
-        return true;
-    }
-
-    if (giaTri1 < -EPS && giaTri2 > EPS) {
-        return true;
-    }
-
-    return false;
+bool traiDauRoRang(double u, double v) {
+    const bool truongHopDuongAm = u > EPS && v < -EPS;
+    const bool truongHopAmDuong = u < -EPS && v > EPS;
+    const bool result = truongHopDuongAm || truongHopAmDuong;
+    return result;
 }
 
-// ============================================================
-// 6. Kiểm tra giao nhau giữa hai đoạn thẳng
-// ============================================================
+KetQuaGiaoHaiDoanThang giaoHaiDuongThang(Diem a, Diem b, Diem c, Diem d) {
+    KetQuaGiaoHaiDoanThang result;
 
-SegmentIntersection giaoHaiDoanThang(Point diemA, Point diemB,
-                                     Point diemC, Point diemD) {
-    SegmentIntersection ketQua;
-
-    // Bước 1: Tính độ dài hai đoạn.
-    double doDaiAB = distance(diemA, diemB);
-    double doDaiCD = distance(diemC, diemD);
-
-    // Nếu một đoạn gần như không có độ dài thì không xét giao nhau.
-    if (doDaiAB < EPS || doDaiCD < EPS) {
-        return ketQua;
+    const double chieuDaiAB = khoangCach(a, b);
+    const double chieuDaiCD = khoangCach(c, d);
+    if (chieuDaiAB < EPS || chieuDaiCD < EPS) {
+        return result;
     }
 
-    // Bước 2: Tính khoảng cách có dấu của các đầu mút.
-    // C và D so với đường thẳng AB.
-    double d1 = khoangCachCoDauToiDuongThang(diemA, diemB, diemC);
-    double d2 = khoangCachCoDauToiDuongThang(diemA, diemB, diemD);
+    const double d1 = khoangCachCoDauToiDuongThang(a, b, c);
+    const double d2 = khoangCachCoDauToiDuongThang(a, b, d);
+    const double d3 = khoangCachCoDauToiDuongThang(c, d, a);
+    const double d4 = khoangCachCoDauToiDuongThang(c, d, b);
 
-    // A và B so với đường thẳng CD.
-    double d3 = khoangCachCoDauToiDuongThang(diemC, diemD, diemA);
-    double d4 = khoangCachCoDauToiDuongThang(diemC, diemD, diemB);
+    const double triTuyetDoiD1 = fabs(d1);
+    const double triTuyetDoiD2 = fabs(d2);
+    const bool haiDiemCungNamTrenDuongThang =
+        triTuyetDoiD1 <= EPS && triTuyetDoiD2 <= EPS;
 
-    // Bước 3: Kiểm tra trường hợp hai đoạn thẳng hàng.
-    double doLonD1 = d1;
-    double doLonD2 = d2;
+    if (haiDiemCungNamTrenDuongThang) {
+        const double t1 = thamSoHinhChieu(a, b, c);
+        const double t2 = thamSoHinhChieu(a, b, d);
 
-    if (doLonD1 < 0.0) {
-        doLonD1 = -doLonD1;
-    }
-
-    if (doLonD2 < 0.0) {
-        doLonD2 = -doLonD2;
-    }
-
-    if (doLonD1 <= EPS && doLonD2 <= EPS) {
-        // Tìm vị trí C và D trên đường thẳng AB.
-        double viTriC = thamSoHinhChieu(diemA, diemB, diemC);
-        double viTriD = thamSoHinhChieu(diemA, diemB, diemD);
-
-        // Tìm phần giao nhau giữa CD và đoạn AB.
-        double viTriNho = viTriC;
-        if (viTriD < viTriNho) {
-            viTriNho = viTriD;
+        double giaTriNho = t1;
+        if (t2 < giaTriNho) {
+            giaTriNho = t2;
         }
 
-        double viTriLon = viTriC;
-        if (viTriD > viTriLon) {
-            viTriLon = viTriD;
+        double giaTriLon = t1;
+        if (t2 > giaTriLon) {
+            giaTriLon = t2;
         }
 
-        double canDuoi = 0.0;
-        if (viTriNho > canDuoi) {
-            canDuoi = viTriNho;
+        double lo = giaTriNho;
+        if (lo < 0.0) {
+            lo = 0.0;
         }
 
-        double canTren = 1.0;
-        if (viTriLon < canTren) {
-            canTren = viTriLon;
+        double hi = giaTriLon;
+        if (hi > 1.0) {
+            hi = 1.0;
         }
 
-        // Tính độ dài phần chồng lấn.
-        double doDaiChongLan = (canTren - canDuoi) * doDaiAB;
+        const double doChongLanTheoLambda = hi - lo;
+        const double chieuDaiChongLan = doChongLanTheoLambda * chieuDaiAB;
 
-        if (doDaiChongLan > EPS) {
-            ketQua.relation = SegmentRelation::CollinearOverlap;
-        } else if (doDaiChongLan >= -EPS) {
-            ketQua.relation = SegmentRelation::Touch;
+        if (chieuDaiChongLan > EPS) {
+            result.quanHe = QuanHeDoanThang::ChongLan;
+        } else if (chieuDaiChongLan >= -EPS) {
+            result.quanHe = QuanHeDoanThang::ChamDauMut;
 
-            Point vectorAB = subtractPoints(diemB, diemA);
-            Point doDoi = multiplyPoint(vectorAB, canDuoi);
-
-            ketQua.point = addPoints(diemA, doDoi);
-            ketQua.lambda = canDuoi;
+            const Diem vectorAB = truDiem(b, a);
+            const Diem doanTuA = nhanDiem(vectorAB, lo);
+            result.diem = congDiem(a, doanTuA);
+            result.lambda = lo;
         }
 
-        return ketQua;
+        return result;
     }
 
-    // Bước 4: Kiểm tra hai đoạn có cắt chéo thật sự hay không.
-    bool cdKhacPhiaAB = traiDauRoRang(d1, d2);
-    bool abKhacPhiaCD = traiDauRoRang(d3, d4);
+    const bool giaoBenTrongAB = traiDauRoRang(d1, d2);
+    const bool giaoBenTrongCD = traiDauRoRang(d3, d4);
+    if (giaoBenTrongAB && giaoBenTrongCD) {
+        result.quanHe = QuanHeDoanThang::CatTrong;
 
-    if (cdKhacPhiaAB && abKhacPhiaCD) {
-        ketQua.relation = SegmentRelation::Proper;
+        const double tuSoLambda = d3;
+        const double mauSoLambda = d3 - d4;
+        const double tuSoMu = d1;
+        const double mauSoMu = d1 - d2;
+        result.lambda = tuSoLambda / mauSoLambda;
+        result.mu = tuSoMu / mauSoMu;
 
-        ketQua.mu = d1 / (d1 - d2);
-        ketQua.lambda = d3 / (d3 - d4);
-
-        Point vectorAB = subtractPoints(diemB, diemA);
-        Point doDoi = multiplyPoint(vectorAB, ketQua.lambda);
-
-        ketQua.point = addPoints(diemA, doDoi);
-
-        return ketQua;
+        const Diem vectorAB = truDiem(b, a);
+        const Diem doanTuA = nhanDiem(vectorAB, result.lambda);
+        result.diem = congDiem(a, doanTuA);
+        return result;
     }
 
-    // Bước 5: Kiểm tra C có nằm trên đoạn AB không.
-    if (diemNamTrenDoan(diemA, diemB, diemC)) {
-        ketQua.relation = SegmentRelation::Touch;
-        ketQua.point = diemC;
-        ketQua.lambda = thamSoHinhChieu(diemA, diemB, diemC);
-
-        return ketQua;
+    const bool diemCNamTrenAB = diemNamTrenDoan(a, b, c);
+    if (diemCNamTrenAB) {
+        result.quanHe = QuanHeDoanThang::ChamDauMut;
+        result.diem = c;
+        result.lambda = thamSoHinhChieu(a, b, c);
+        return result;
     }
 
-    // Bước 6: Kiểm tra D có nằm trên đoạn AB không.
-    if (diemNamTrenDoan(diemA, diemB, diemD)) {
-        ketQua.relation = SegmentRelation::Touch;
-        ketQua.point = diemD;
-        ketQua.lambda = thamSoHinhChieu(diemA, diemB, diemD);
-
-        return ketQua;
+    const bool diemDNamTrenAB = diemNamTrenDoan(a, b, d);
+    if (diemDNamTrenAB) {
+        result.quanHe = QuanHeDoanThang::ChamDauMut;
+        result.diem = d;
+        result.lambda = thamSoHinhChieu(a, b, d);
+        return result;
     }
 
-    // Bước 7: Kiểm tra A có nằm trên đoạn CD không.
-    if (diemNamTrenDoan(diemC, diemD, diemA)) {
-        ketQua.relation = SegmentRelation::Touch;
-        ketQua.point = diemA;
-        ketQua.lambda = 0.0;
-
-        return ketQua;
+    const bool diemANamTrenCD = diemNamTrenDoan(c, d, a);
+    if (diemANamTrenCD) {
+        result.quanHe = QuanHeDoanThang::ChamDauMut;
+        result.diem = a;
+        result.lambda = 0.0;
+        return result;
     }
 
-    // Bước 8: Kiểm tra B có nằm trên đoạn CD không.
-    if (diemNamTrenDoan(diemC, diemD, diemB)) {
-        ketQua.relation = SegmentRelation::Touch;
-        ketQua.point = diemB;
-        ketQua.lambda = 1.0;
-
-        return ketQua;
+    const bool diemBNamTrenCD = diemNamTrenDoan(c, d, b);
+    if (diemBNamTrenCD) {
+        result.quanHe = QuanHeDoanThang::ChamDauMut;
+        result.diem = b;
+        result.lambda = 1.0;
+        return result;
     }
 
-    // Không có trường hợp nào phù hợp: hai đoạn không giao nhau.
-    return ketQua;
-}
-
-// ============================================================
-// 7. Các hàm tương thích với tên tiếng Anh cũ
-// ============================================================
-
-double signedDistanceToLine(Point a, Point b, Point p) {
-    return khoangCachCoDauToiDuongThang(a, b, p);
-}
-
-double projectParam(Point a, Point b, Point p) {
-    return thamSoHinhChieu(a, b, p);
-}
-
-ClosestPointResult closestPointOnSegment(Point a, Point b, Point p) {
-    return diemGanNhatTrenDoan(a, b, p);
-}
-
-bool pointOnSegmentInterior(Point a, Point b, Point p,
-                            double* lambdaOut, double tol) {
-    return diemNamTrongDoan(a, b, p, lambdaOut, tol);
-}
-
-bool pointOnSegment(Point a, Point b, Point p, double tol) {
-    return diemNamTrenDoan(a, b, p, tol);
-}
-
-bool strictlyOpposite(double u, double v) {
-    return traiDauRoRang(u, v);
-}
-
-SegmentIntersection intersectSegments(Point a, Point b, Point c, Point d) {
-    return giaoHaiDoanThang(a, b, c, d);
+    return result;
 }

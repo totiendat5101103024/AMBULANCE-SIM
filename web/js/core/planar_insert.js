@@ -3,54 +3,54 @@
 
 import {
   EPS,
-  MERGE_RADIUS,
-  TJUNC_RADIUS,
-  getRoadSpec,
-  distance,
-  polylineLength,
-  samePoint,
-  projectParam,
-  closestPointOnSegment,
-  pointOnSegmentInterior,
-  intersectSegments,
-  pixelsToKm,
-  travelTimeHours,
-  travelTimeMinutes,
+  BAN_KINH_GOP,
+  BAN_KINH_NGA_BA,
+  layThongSoLoaiDuong,
+  khoangCach,
+  chieuDaiDuongGhep,
+  cungMotDiem,
+  thamSoHinhChieu,
+  diemGanNhatTrenDoan,
+  diemNamTrongLongDoan,
+  giaoHaiDuongThang,
+  doiPixelSangKm,
+  tinhThoiGianDiGio,
+  tinhThoiGianDiPhut,
 } from './geometry.js';
 
 
-function splitPolylineAtFraction(points, fraction) {
-  if (!Array.isArray(points) || points.length < 2) {
+function tachDuongGhepTheoTiLe(danhSachDiem, tiLe) {
+  if (!Array.isArray(danhSachDiem) || danhSachDiem.length < 2) {
     throw new Error('Cạnh không có hình học hợp lệ để đặt tai nạn.');
   }
 
-  const total = polylineLength(points);
-  if (total <= EPS) throw new Error('Không thể đặt tai nạn trên cạnh có độ dài bằng 0.');
+  const tong = chieuDaiDuongGhep(danhSachDiem);
+  if (tong <= EPS) throw new Error('Không thể đặt tai nạn trên cạnh có độ dài bằng 0.');
 
-  const target = Math.max(0, Math.min(1, fraction)) * total;
-  let travelled = 0;
-  for (let i = 1; i < points.length; i += 1) {
-    const a = points[i - 1];
-    const b = points[i];
-    const segmentLength = distance(a, b);
-    if (travelled + segmentLength >= target || i === points.length - 1) {
-      const local = segmentLength > EPS ? (target - travelled) / segmentLength : 0;
-      const point = {
+  const dich = Math.max(0, Math.min(1, tiLe)) * tong;
+  let quangDuongDaDi = 0;
+  for (let i = 1; i < danhSachDiem.length; i += 1) {
+    const a = danhSachDiem[i - 1];
+    const b = danhSachDiem[i];
+    const chieuDaiDoan = khoangCach(a, b);
+    if (quangDuongDaDi + chieuDaiDoan >= dich || i === danhSachDiem.length - 1) {
+      const local = chieuDaiDoan > EPS ? (dich - quangDuongDaDi) / chieuDaiDoan : 0;
+      const diem = {
         x: a.x + (b.x - a.x) * local,
         y: a.y + (b.y - a.y) * local,
       };
-      const left = points.slice(0, i).map((p) => ({ ...p }));
-      left.push(point);
-      const right = [point, ...points.slice(i).map((p) => ({ ...p }))];
-      return { left, right, point, totalLength: total, splitLength: target };
+      const left = danhSachDiem.slice(0, i).map((p) => ({ ...p }));
+      left.push(diem);
+      const right = [diem, ...danhSachDiem.slice(i).map((p) => ({ ...p }))];
+      return { left, right, diem, tongChieuDai: tong, chieuDaiDaTach: dich };
     }
-    travelled += segmentLength;
+    quangDuongDaDi += chieuDaiDoan;
   }
 
   throw new Error('Không tìm được vị trí chia cạnh.');
 }
 
-export function excelStyleLabel(index) {
+export function taoNhanKieuExcel(index) {
   let s = '';
   let n = index + 1;
   while (n > 0) {
@@ -61,23 +61,23 @@ export function excelStyleLabel(index) {
   return s;
 }
 
-export class PlanarGraph {
+export class DoThiPhang {
   constructor() {
-    this.nodes = new Map(); // id -> { id, label, x, y, isIntersection }
-    this.edges = new Map(); // id -> { id, u, v, type, typeName, speedKmh, lengthKm, timeH, timeMin }
-    this.adj = new Map();   // nodeId -> Set<edgeId>
-    this.nextNodeId = 0;
-    this.nextEdgeId = 0;
-    this.autoLabelCounter = 0;
-    this.intersectionCounter = 0;
+    this.cacDinh = new Map(); // id -> { id, label, x, y, isIntersection }
+    this.cacCanh = new Map(); // id -> { id, u, v, type, tenLoaiDuong, speedKmh, lengthKm, thoiGianGio, timeMin }
+    this.danhSachKe = new Map();   // nodeId -> Set<edgeId>
+    this.maDinhTiepTheo = 0;
+    this.maCanhTiepTheo = 0;
+    this.soThuTuNhanTuDong = 0;
+    this.soThuTuGiaoLo = 0;
   }
 
-  nextAutoLabel() {
+  nhanTuDongTiepTheo() {
     while (true) {
-      const label = excelStyleLabel(this.autoLabelCounter++);
+      const label = taoNhanKieuExcel(this.soThuTuNhanTuDong++);
       if (label === 'I') continue; // Tránh trùng ký hiệu giao lộ I1, I2...
       let used = false;
-      for (const n of this.nodes.values()) {
+      for (const n of this.cacDinh.values()) {
         if (n.label === label) {
           used = true;
           break;
@@ -87,50 +87,50 @@ export class PlanarGraph {
     }
   }
 
-  nextIntersectionLabel() {
-    this.intersectionCounter += 1;
-    return `I${this.intersectionCounter}`;
+  nhanGiaoLoTiepTheo() {
+    this.soThuTuGiaoLo += 1;
+    return `I${this.soThuTuGiaoLo}`;
   }
 
-  hasNode(id) {
-    return this.nodes.has(id);
+  coDinh(id) {
+    return this.cacDinh.has(id);
   }
 
-  hasEdge(id) {
-    return this.edges.has(id);
+  coCanh(id) {
+    return this.cacCanh.has(id);
   }
 
-  node(id) {
-    return this.nodes.get(id) || null;
+  dinh(id) {
+    return this.cacDinh.get(id) || null;
   }
 
-  edge(id) {
-    return this.edges.get(id) || null;
+  canh(id) {
+    return this.cacCanh.get(id) || null;
   }
 
-  degree(nodeId) {
-    const s = this.adj.get(nodeId);
+  bacDinh(maDinh) {
+    const s = this.danhSachKe.get(maDinh);
     return s ? s.size : 0;
   }
 
-  incidentEdges(nodeId) {
-    const s = this.adj.get(nodeId);
+  danhSachCanhLienKe(maDinh) {
+    const s = this.danhSachKe.get(maDinh);
     return s ? Array.from(s) : [];
   }
 
-  nodeList() {
-    return Array.from(this.nodes.values()).sort((a, b) => a.id - b.id);
+  danhSachDinh() {
+    return Array.from(this.cacDinh.values()).sort((a, b) => a.id - b.id);
   }
 
-  edgeList() {
-    return Array.from(this.edges.values()).sort((a, b) => a.id - b.id);
+  danhSachCanh() {
+    return Array.from(this.cacCanh.values()).sort((a, b) => a.id - b.id);
   }
 
-  findEdge(u, v) {
-    const inc = this.adj.get(u);
-    if (!inc) return -1;
-    for (const eid of inc) {
-      const e = this.edges.get(eid);
+  timCanh(u, v) {
+    const taiNan = this.danhSachKe.get(u);
+    if (!taiNan) return -1;
+    for (const eid of taiNan) {
+      const e = this.cacCanh.get(eid);
       if (e && ((e.u === u && e.v === v) || (e.u === v && e.v === u))) {
         return eid;
       }
@@ -138,228 +138,228 @@ export class PlanarGraph {
     return -1;
   }
 
-  findNodeNear(p, radius = MERGE_RADIUS, excludeIds = null) {
-    let bestId = -1;
-    let bestDist = radius;
-    for (const n of this.nodes.values()) {
-      if (excludeIds && excludeIds.has(n.id)) continue;
-      const d = distance(n, p);
-      if (d <= bestDist) {
-        bestDist = d;
-        bestId = n.id;
+  timDinhGan(p, banKinh = BAN_KINH_GOP, danhSachMaBoQua = null) {
+    let maTotNhat = -1;
+    let khoangCachTotNhat = banKinh;
+    for (const n of this.cacDinh.values()) {
+      if (danhSachMaBoQua && danhSachMaBoQua.has(n.id)) continue;
+      const d = khoangCach(n, p);
+      if (d <= khoangCachTotNhat) {
+        khoangCachTotNhat = d;
+        maTotNhat = n.id;
       }
     }
-    return bestId;
+    return maTotNhat;
   }
 
-  addNode(x, y, label = null, isIntersection = false) {
+  themDinh(x, y, label = null, laGiaoLo = false) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) {
       throw new Error('Tọa độ đỉnh không hợp lệ');
     }
-    for (const n of this.nodes.values()) {
-      if (samePoint(n, { x, y }, 0.5)) {
+    for (const n of this.cacDinh.values()) {
+      if (cungMotDiem(n, { x, y }, 0.5)) {
         throw new Error(`Đã có đỉnh '${n.label}' tại vị trí này`);
       }
     }
-    const id = this.nextNodeId++;
+    const id = this.maDinhTiepTheo++;
     const nodeObj = {
       id,
-      label: label || this.nextAutoLabel(),
+      label: label || this.nhanTuDongTiepTheo(),
       x: Math.round(x * 100) / 100,
       y: Math.round(y * 100) / 100,
-      isIntersection: Boolean(isIntersection),
+      laGiaoLo: Boolean(laGiaoLo),
     };
-    this.nodes.set(id, nodeObj);
-    this.adj.set(id, new Set());
+    this.cacDinh.set(id, nodeObj);
+    this.danhSachKe.set(id, new Set());
     return id;
   }
 
-  moveNode(nodeId, x, y, recalcEdges = true) {
-    const n = this.nodes.get(nodeId);
-    if (!n) throw new Error(`Không tồn tại đỉnh id ${nodeId}`);
+  diChuyenDinh(maDinh, x, y, tinhLaiCacCanh = true) {
+    const n = this.cacDinh.get(maDinh);
+    if (!n) throw new Error(`Không tồn tại đỉnh id ${maDinh}`);
     if (!Number.isFinite(x) || !Number.isFinite(y)) {
       throw new Error('Tọa độ X, Y không hợp lệ');
     }
     n.x = Math.round(x * 100) / 100;
     n.y = Math.round(y * 100) / 100;
-    if (recalcEdges) {
-      const inc = this.adj.get(nodeId);
-      if (inc) {
-        for (const eid of inc) {
-          const e = this.edges.get(eid);
+    if (tinhLaiCacCanh) {
+      const taiNan = this.danhSachKe.get(maDinh);
+      if (taiNan) {
+        for (const eid of taiNan) {
+          const e = this.cacCanh.get(eid);
           if (!e) continue;
-          const nu = this.nodes.get(e.u);
-          const nv = this.nodes.get(e.v);
-          const distPx = distance(nu, nv);
-          e.lengthKm = Math.max(0.01, pixelsToKm(distPx));
-          e.timeH = travelTimeHours(e.lengthKm, e.speedKmh);
-          e.timeMin = travelTimeMinutes(e.lengthKm, e.speedKmh);
+          const nu = this.cacDinh.get(e.u);
+          const nv = this.cacDinh.get(e.v);
+          const khoangCachPx = khoangCach(nu, nv);
+          e.lengthKm = Math.max(0.01, doiPixelSangKm(khoangCachPx));
+          e.thoiGianGio = tinhThoiGianDiGio(e.lengthKm, e.speedKmh);
+          e.timeMin = tinhThoiGianDiPhut(e.lengthKm, e.speedKmh);
         }
       }
     }
   }
 
-  removeNode(nodeId) {
-    if (!this.nodes.has(nodeId)) return 0;
-    const inc = Array.from(this.adj.get(nodeId) || []);
-    for (const eid of inc) {
-      this.removeEdge(eid);
+  xoaDinh(maDinh) {
+    if (!this.cacDinh.has(maDinh)) return 0;
+    const taiNan = Array.from(this.danhSachKe.get(maDinh) || []);
+    for (const eid of taiNan) {
+      this.xoaCanh(eid);
     }
-    this.adj.delete(nodeId);
-    this.nodes.delete(nodeId);
-    return inc.length;
+    this.danhSachKe.delete(maDinh);
+    this.cacDinh.delete(maDinh);
+    return taiNan.length;
   }
 
-  addEdge(u, v, roadKey = 'main', lengthKm = 0, speedKmh = 0, name = '') {
-    if (!this.nodes.has(u) || !this.nodes.has(v)) {
+  themCanh(u, v, khoaLoaiDuong = 'main', lengthKm = 0, speedKmh = 0, tenDuong = '') {
+    if (!this.cacDinh.has(u) || !this.cacDinh.has(v)) {
       throw new Error('Đỉnh đầu hoặc đỉnh cuối không tồn tại');
     }
     if (u === v) {
       throw new Error('Không thể nối một đỉnh với chính nó');
     }
-    const existing = this.findEdge(u, v);
+    const existing = this.timCanh(u, v);
     if (existing !== -1) {
-      throw new Error(`Đã có đoạn đường nối ${this.node(u).label} – ${this.node(v).label}`);
+      throw new Error(`Đã có đoạn đường nối ${this.dinh(u).label} – ${this.dinh(v).label}`);
     }
-    const spec = getRoadSpec(roadKey);
+    const spec = layThongSoLoaiDuong(khoaLoaiDuong);
     const spd = speedKmh > 0 ? speedKmh : spec.speedKmh;
-    const nu = this.nodes.get(u);
-    const nv = this.nodes.get(v);
-    const km = lengthKm > 0 ? lengthKm : Math.max(0.01, pixelsToKm(distance(nu, nv)));
+    const nu = this.cacDinh.get(u);
+    const nv = this.cacDinh.get(v);
+    const km = lengthKm > 0 ? lengthKm : Math.max(0.01, doiPixelSangKm(khoangCach(nu, nv)));
 
-    const id = this.nextEdgeId++;
-    const edgeObj = {
+    const id = this.maCanhTiepTheo++;
+    const doiTuongCanh = {
       id,
       u,
       v,
       type: spec.code,
-      typeName: spec.key,
-      labelVi: spec.labelVi,
-      name: String(name || '').trim(),
+      tenLoaiDuong: spec.key,
+      nhanTiengViet: spec.nhanTiengViet,
+      tenDuong: String(tenDuong || '').trim(),
       speedKmh: spd,
       lengthKm: km,
-      timeH: travelTimeHours(km, spd),
-      timeMin: travelTimeMinutes(km, spd),
+      thoiGianGio: tinhThoiGianDiGio(km, spd),
+      timeMin: tinhThoiGianDiPhut(km, spd),
     };
-    this.edges.set(id, edgeObj);
-    this.adj.get(u).add(id);
-    this.adj.get(v).add(id);
+    this.cacCanh.set(id, doiTuongCanh);
+    this.danhSachKe.get(u).add(id);
+    this.danhSachKe.get(v).add(id);
     return id;
   }
 
 
   // Tao mot dinh ao tai mot vi tri tren hinh hoc cua canh.
   // Dung trong do thi dinh tuyen cho tai nan nam giua duong; graph goc khong bi sua.
-  splitEdgeAtFraction(edgeId, fraction, label = 'ACC') {
-    const edge = this.edges.get(edgeId);
-    if (!edge) throw new Error(`Khong ton tai canh ${edgeId}.`);
+  tachCanhTheoTiLe(maCanh, tiLe, label = 'ACC') {
+    const canh = this.cacCanh.get(maCanh);
+    if (!canh) throw new Error(`Khong ton tai canh ${maCanh}.`);
 
-    const nodeU = this.nodes.get(edge.u);
-    const nodeV = this.nodes.get(edge.v);
-    if (!nodeU || !nodeV) throw new Error('Canh khong co dinh dau/cuoi hop le.');
+    const dinhU = this.cacDinh.get(canh.u);
+    const dinhV = this.cacDinh.get(canh.v);
+    if (!dinhU || !dinhV) throw new Error('Canh khong co dinh dau/cuoi hop le.');
 
-    let points = Array.isArray(edge.geometry) && edge.geometry.length >= 2
-      ? edge.geometry.map((point) => ({ x: point.x, y: point.y }))
-      : [{ x: nodeU.x, y: nodeU.y }, { x: nodeV.x, y: nodeV.y }];
+    let danhSachDiem = Array.isArray(canh.geometry) && canh.geometry.length >= 2
+      ? canh.geometry.map((diem) => ({ x: diem.x, y: diem.y }))
+      : [{ x: dinhU.x, y: dinhU.y }, { x: dinhV.x, y: dinhV.y }];
 
     // Chuan hoa huong geometry tu u den v de pathFromTree co the dao chieu chinh xac.
-    if (distance(points[0], nodeU) > distance(points[points.length - 1], nodeU)) {
-      points.reverse();
+    if (khoangCach(danhSachDiem[0], dinhU) > khoangCach(danhSachDiem[danhSachDiem.length - 1], dinhU)) {
+      danhSachDiem.reverse();
     }
 
-    const safeFraction = Math.max(0.02, Math.min(0.98, Number(fraction)));
-    const split = splitPolylineAtFraction(points, safeFraction);
-    const geometryRatio = split.splitLength / split.totalLength;
-    const nodeId = this.addNode(split.point.x, split.point.y, label, true);
-    this.nodes.get(nodeId).hideLabel = true;
-    this.nodes.get(nodeId).isIncidentWaypoint = true;
+    const tiLeAnToan = Math.max(0.02, Math.min(0.98, Number(tiLe)));
+    const split = tachDuongGhepTheoTiLe(danhSachDiem, tiLeAnToan);
+    const tiLeHinhHoc = split.chieuDaiDaTach / split.tongChieuDai;
+    const maDinh = this.themDinh(split.diem.x, split.diem.y, label, true);
+    this.cacDinh.get(maDinh).hideLabel = true;
+    this.cacDinh.get(maDinh).laDiemTaiNanTrenCanh = true;
 
-    const leftKm = Number(edge.lengthKm || 0) * geometryRatio;
-    const rightKm = Number(edge.lengthKm || 0) - leftKm;
-    const leftTime = Number(edge.timeMin || 0) * geometryRatio;
-    const rightTime = Number(edge.timeMin || 0) - leftTime;
+    const chieuDaiTraiKm = Number(canh.lengthKm || 0) * tiLeHinhHoc;
+    const chieuDaiPhaiKm = Number(canh.lengthKm || 0) - chieuDaiTraiKm;
+    const thoiGianTrai = Number(canh.timeMin || 0) * tiLeHinhHoc;
+    const thoiGianPhai = Number(canh.timeMin || 0) - thoiGianTrai;
 
-    this.removeEdge(edgeId);
-    const leftId = this.addEdge(edge.u, nodeId, edge.typeName, leftKm, edge.speedKmh, edge.name || '');
-    const rightId = this.addEdge(nodeId, edge.v, edge.typeName, rightKm, edge.speedKmh, edge.name || '');
+    this.xoaCanh(maCanh);
+    const maTrai = this.themCanh(canh.u, maDinh, canh.tenLoaiDuong, chieuDaiTraiKm, canh.speedKmh, canh.tenDuong || '');
+    const maPhai = this.themCanh(maDinh, canh.v, canh.tenLoaiDuong, chieuDaiPhaiKm, canh.speedKmh, canh.tenDuong || '');
 
-    const leftEdge = this.edges.get(leftId);
-    const rightEdge = this.edges.get(rightId);
-    Object.assign(leftEdge, {
-      ...edge,
-      id: leftId,
-      u: edge.u,
-      v: nodeId,
-      lengthKm: leftKm,
-      timeMin: leftTime,
-      timeH: leftTime / 60,
+    const canhTrai = this.cacCanh.get(maTrai);
+    const canhPhai = this.cacCanh.get(maPhai);
+    Object.assign(canhTrai, {
+      ...canh,
+      id: maTrai,
+      u: canh.u,
+      v: maDinh,
+      lengthKm: chieuDaiTraiKm,
+      timeMin: thoiGianTrai,
+      thoiGianGio: thoiGianTrai / 60,
       geometry: split.left,
     });
-    Object.assign(rightEdge, {
-      ...edge,
-      id: rightId,
-      u: nodeId,
-      v: edge.v,
-      lengthKm: rightKm,
-      timeMin: rightTime,
-      timeH: rightTime / 60,
+    Object.assign(canhPhai, {
+      ...canh,
+      id: maPhai,
+      u: maDinh,
+      v: canh.v,
+      lengthKm: chieuDaiPhaiKm,
+      timeMin: thoiGianPhai,
+      thoiGianGio: thoiGianPhai / 60,
       geometry: split.right,
     });
 
     return {
-      nodeId,
-      point: split.point,
-      leftEdgeId: leftId,
-      rightEdgeId: rightId,
-      leftLengthKm: leftKm,
-      rightLengthKm: rightKm,
+      maDinh,
+      diem: split.diem,
+      maCanhBenTrai: maTrai,
+      maCanhBenPhai: maPhai,
+      leftLengthKm: chieuDaiTraiKm,
+      rightLengthKm: chieuDaiPhaiKm,
     };
   }
 
-  setEdgeName(edgeId, name = '') {
-    const e = this.edges.get(edgeId);
+  datTenCanh(maCanh, tenDuong = '') {
+    const e = this.cacCanh.get(maCanh);
     if (!e) return false;
-    e.name = String(name || '').trim();
+    e.tenDuong = String(tenDuong || '').trim();
     return true;
   }
 
-  setEdgeRoadType(edgeId, roadKey) {
-    const e = this.edges.get(edgeId);
+  datLoaiDuongCanh(maCanh, khoaLoaiDuong) {
+    const e = this.cacCanh.get(maCanh);
     if (!e) return false;
-    const spec = getRoadSpec(roadKey);
+    const spec = layThongSoLoaiDuong(khoaLoaiDuong);
     e.type = spec.code;
-    e.typeName = spec.key;
-    e.labelVi = spec.labelVi;
+    e.tenLoaiDuong = spec.key;
+    e.nhanTiengViet = spec.nhanTiengViet;
     e.speedKmh = spec.speedKmh;
-    e.timeH = travelTimeHours(e.lengthKm, e.speedKmh);
-    e.timeMin = travelTimeMinutes(e.lengthKm, e.speedKmh);
+    e.thoiGianGio = tinhThoiGianDiGio(e.lengthKm, e.speedKmh);
+    e.timeMin = tinhThoiGianDiPhut(e.lengthKm, e.speedKmh);
     return true;
   }
 
-  setEdgeLengthKm(edgeId, lengthKm) {
-    const e = this.edges.get(edgeId);
+  datChieuDaiCanhKm(maCanh, lengthKm) {
+    const e = this.cacCanh.get(maCanh);
     if (!e) return false;
     const km = Number(lengthKm);
     if (!Number.isFinite(km) || km <= 0) return false;
     e.lengthKm = Math.max(0.01, Math.round(km * 1000) / 1000);
-    e.customLength = true;
-    e.timeH = travelTimeHours(e.lengthKm, e.speedKmh);
-    e.timeMin = travelTimeMinutes(e.lengthKm, e.speedKmh);
+    e.chieuDaiTuyChinh = true;
+    e.thoiGianGio = tinhThoiGianDiGio(e.lengthKm, e.speedKmh);
+    e.timeMin = tinhThoiGianDiPhut(e.lengthKm, e.speedKmh);
     return true;
   }
 
   // Tìm chuỗi các cạnh liên tiếp cùng loại đường & gần thẳng hàng để đặt tên cho cả tuyến
-  getCorridorEdgeIds(startEdgeId) {
-    const startEdge = this.edges.get(startEdgeId);
-    if (!startEdge) return [];
-    const result = new Set([startEdgeId]);
-    const queue = [startEdgeId];
+  layDanhSachMaCanhTheoTuyen(maCanhBatDau) {
+    const canhBatDau = this.cacCanh.get(maCanhBatDau);
+    if (!canhBatDau) return [];
+    const result = new Set([maCanhBatDau]);
+    const queue = [maCanhBatDau];
 
-    const edgeDir = (eid, fromNodeId) => {
-      const e = this.edges.get(eid);
-      const otherId = e.u === fromNodeId ? e.v : e.u;
-      const a = this.nodes.get(fromNodeId);
-      const b = this.nodes.get(otherId);
+    const huongCanh = (eid, maDinhDau) => {
+      const e = this.cacCanh.get(eid);
+      const maKhac = e.u === maDinhDau ? e.v : e.u;
+      const a = this.cacDinh.get(maDinhDau);
+      const b = this.cacDinh.get(maKhac);
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const len = Math.hypot(dx, dy) || 1;
@@ -367,131 +367,131 @@ export class PlanarGraph {
     };
 
     while (queue.length > 0) {
-      const curId = queue.shift();
-      const cur = this.edges.get(curId);
-      for (const pivotId of [cur.u, cur.v]) {
-        const incomingDir = edgeDir(curId, pivotId); // hướng đi ra khỏi pivot về cạnh hiện tại
-        let bestNext = -1;
-        let bestAlign = 0.72; // cos(~44°) — ưu tiên đoạn thẳng hàng nhất cùng loại đường
-        for (const candId of this.incidentEdges(pivotId)) {
-          if (candId === curId || result.has(candId)) continue;
-          const cand = this.edges.get(candId);
-          if (!cand || cand.typeName !== cur.typeName) continue;
-          const outDir = edgeDir(candId, pivotId);
-          // Thẳng hàng ngược chiều với incomingDir => dot gần -1
-          const align = -(incomingDir.x * outDir.x + incomingDir.y * outDir.y);
-          if (align > bestAlign) {
-            bestAlign = align;
-            bestNext = candId;
+      const maHienTai = queue.shift();
+      const cur = this.cacCanh.get(maHienTai);
+      for (const maDinhTrungGian of [cur.u, cur.v]) {
+        const huongDen = huongCanh(maHienTai, maDinhTrungGian); // hướng đi ra khỏi pivot về cạnh hiện tại
+        let buocTiepTheoTotNhat = -1;
+        let canLeTotNhat = 0.72; // cos(~44°) — ưu tiên đoạn thẳng hàng nhất cùng loại đường
+        for (const maPhuongAn of this.cacCanhLienKe(maDinhTrungGian)) {
+          if (maPhuongAn === maHienTai || result.has(maPhuongAn)) continue;
+          const cand = this.cacCanh.get(maPhuongAn);
+          if (!cand || cand.tenLoaiDuong !== cur.tenLoaiDuong) continue;
+          const huongDi = huongCanh(maPhuongAn, maDinhTrungGian);
+          // Thẳng hàng ngược chiều với huongDen => dot gần -1
+          const doThangHang = -(huongDen.x * huongDi.x + huongDen.y * huongDi.y);
+          if (doThangHang > canLeTotNhat) {
+            canLeTotNhat = doThangHang;
+            buocTiepTheoTotNhat = maPhuongAn;
           }
         }
-        if (bestNext !== -1) {
-          result.add(bestNext);
-          queue.push(bestNext);
+        if (buocTiepTheoTotNhat !== -1) {
+          result.add(buocTiepTheoTotNhat);
+          queue.push(buocTiepTheoTotNhat);
         }
       }
     }
     return Array.from(result);
   }
 
-  removeEdge(edgeId) {
-    const e = this.edges.get(edgeId);
+  xoaCanh(maCanh) {
+    const e = this.cacCanh.get(maCanh);
     if (!e) return false;
-    if (this.adj.has(e.u)) this.adj.get(e.u).delete(edgeId);
-    if (this.adj.has(e.v)) this.adj.get(e.v).delete(edgeId);
-    this.edges.delete(edgeId);
+    if (this.danhSachKe.has(e.u)) this.danhSachKe.get(e.u).delete(maCanh);
+    if (this.danhSachKe.has(e.v)) this.danhSachKe.get(e.v).delete(maCanh);
+    this.cacCanh.delete(maCanh);
     return true;
   }
 
-  splitEdgeAt(edgeId, nodeId, recalcFromCoords = true) {
-    const e = this.edges.get(edgeId);
+  tachCanhTaiDinh(maCanh, maDinh, tinhLaiTuToaDo = true) {
+    const e = this.cacCanh.get(maCanh);
     if (!e) return [-1, -1];
-    if (nodeId === e.u || nodeId === e.v) return [edgeId, -1];
+    if (maDinh === e.u || maDinh === e.v) return [maCanh, -1];
 
-    const c = this.nodes.get(e.u);
-    const d = this.nodes.get(e.v);
-    const x = this.nodes.get(nodeId);
-    const lenCX = distance(c, x);
-    const lenXD = distance(x, d);
+    const c = this.cacDinh.get(e.u);
+    const d = this.cacDinh.get(e.v);
+    const x = this.cacDinh.get(maDinh);
+    const lenCX = khoangCach(c, x);
+    const lenXD = khoangCach(x, d);
 
     let s1;
     let s2;
-    if (recalcFromCoords || lenCX + lenXD < EPS) {
-      s1 = Math.max(0.01, pixelsToKm(lenCX));
-      s2 = Math.max(0.01, pixelsToKm(lenXD));
+    if (tinhLaiTuToaDo || lenCX + lenXD < EPS) {
+      s1 = Math.max(0.01, doiPixelSangKm(lenCX));
+      s2 = Math.max(0.01, doiPixelSangKm(lenXD));
     } else {
       s1 = Math.max(0.005, (e.lengthKm * lenCX) / (lenCX + lenXD));
       s2 = Math.max(0.005, e.lengthKm - s1);
     }
 
-    this.removeEdge(edgeId);
-    const e1 = this.findEdge(e.u, nodeId) === -1
-      ? this.addEdge(e.u, nodeId, e.typeName, s1, e.speedKmh, e.name || '')
-      : this.findEdge(e.u, nodeId);
-    const e2 = this.findEdge(nodeId, e.v) === -1
-      ? this.addEdge(nodeId, e.v, e.typeName, s2, e.speedKmh, e.name || '')
-      : this.findEdge(nodeId, e.v);
+    this.xoaCanh(maCanh);
+    const e1 = this.timCanh(e.u, maDinh) === -1
+      ? this.themCanh(e.u, maDinh, e.tenLoaiDuong, s1, e.speedKmh, e.tenDuong || '')
+      : this.timCanh(e.u, maDinh);
+    const e2 = this.timCanh(maDinh, e.v) === -1
+      ? this.themCanh(maDinh, e.v, e.tenLoaiDuong, s2, e.speedKmh, e.tenDuong || '')
+      : this.timCanh(maDinh, e.v);
     return [e1, e2];
   }
 
   clear() {
-    this.nodes.clear();
-    this.edges.clear();
-    this.adj.clear();
-    this.nextNodeId = 0;
-    this.nextEdgeId = 0;
-    this.autoLabelCounter = 0;
-    this.intersectionCounter = 0;
+    this.cacDinh.clear();
+    this.cacCanh.clear();
+    this.danhSachKe.clear();
+    this.maDinhTiepTheo = 0;
+    this.maCanhTiepTheo = 0;
+    this.soThuTuNhanTuDong = 0;
+    this.soThuTuGiaoLo = 0;
   }
 
-  serialize() {
+  dongGoiDuLieu() {
     return {
-      nextNodeId: this.nextNodeId,
-      nextEdgeId: this.nextEdgeId,
-      autoLabelCounter: this.autoLabelCounter,
-      intersectionCounter: this.intersectionCounter,
-      nodes: this.nodeList().map((n) => ({ ...n })),
-      edges: this.edgeList().map((e) => ({ ...e, geometry: Array.isArray(e.geometry) ? e.geometry.map((p) => ({ ...p })) : e.geometry })),
+      maDinhTiepTheo: this.maDinhTiepTheo,
+      maCanhTiepTheo: this.maCanhTiepTheo,
+      soThuTuNhanTuDong: this.soThuTuNhanTuDong,
+      soThuTuGiaoLo: this.soThuTuGiaoLo,
+      nodes: this.danhSachDinh().map((n) => ({ ...n })),
+      edges: this.danhSachCanh().map((e) => ({ ...e, geometry: Array.isArray(e.geometry) ? e.geometry.map((p) => ({ ...p })) : e.geometry })),
     };
   }
 
-  restore(snap) {
+  khoiPhucDuLieu(snap) {
     this.clear();
-    this.nextNodeId = snap.nextNodeId ?? 0;
-    this.nextEdgeId = snap.nextEdgeId ?? 0;
-    this.autoLabelCounter = snap.autoLabelCounter ?? 0;
-    this.intersectionCounter = snap.intersectionCounter ?? 0;
+    this.maDinhTiepTheo = snap.maDinhTiepTheo ?? 0;
+    this.maCanhTiepTheo = snap.maCanhTiepTheo ?? 0;
+    this.soThuTuNhanTuDong = snap.soThuTuNhanTuDong ?? 0;
+    this.soThuTuGiaoLo = snap.soThuTuGiaoLo ?? 0;
     for (const n of snap.nodes || []) {
-      this.nodes.set(n.id, { ...n });
-      this.adj.set(n.id, new Set());
+      this.cacDinh.set(n.id, { ...n });
+      this.danhSachKe.set(n.id, new Set());
     }
     for (const e of snap.edges || []) {
-      this.edges.set(e.id, { ...e, geometry: Array.isArray(e.geometry) ? e.geometry.map((p) => ({ ...p })) : e.geometry });
-      this.adj.get(e.u)?.add(e.id);
-      this.adj.get(e.v)?.add(e.id);
+      this.cacCanh.set(e.id, { ...e, geometry: Array.isArray(e.geometry) ? e.geometry.map((p) => ({ ...p })) : e.geometry });
+      this.danhSachKe.get(e.u)?.add(e.id);
+      this.danhSachKe.get(e.v)?.add(e.id);
     }
   }
 }
 
 // Tìm điểm chiếu vuông góc trên cạnh gần nhất trong bán kính <= 10px (phục vụ tự tách ngã ba)
-export function findEdgeSnap(graph, p, maxRadius = TJUNC_RADIUS, endpointExcludeRadius = MERGE_RADIUS) {
-  let best = { hit: false, edgeId: -1, point: { x: p.x, y: p.y }, lambda: 0, distPx: maxRadius + 1 };
-  for (const e of graph.edges.values()) {
-    const a = graph.node(e.u);
-    const b = graph.node(e.v);
+export function timCanhGan(doThi, p, banKinhToiDa = BAN_KINH_NGA_BA, banKinhBoQuaDauMut = BAN_KINH_GOP) {
+  let best = { daBatDuoc: false, maCanh: -1, diem: { x: p.x, y: p.y }, lambda: 0, khoangCachPx: banKinhToiDa + 1 };
+  for (const e of doThi.cacCanh.values()) {
+    const a = doThi.dinh(e.u);
+    const b = doThi.dinh(e.v);
     if (!a || !b) continue;
-    const cp = closestPointOnSegment(a, b, p);
-    if (cp.dist > maxRadius) continue;
-    if (distance(cp.point, a) <= endpointExcludeRadius || distance(cp.point, b) <= endpointExcludeRadius) {
+    const diemGanNhat = diemGanNhatTrenDoan(a, b, p);
+    if (diemGanNhat.dist > banKinhToiDa) continue;
+    if (khoangCach(diemGanNhat.diem, a) <= banKinhBoQuaDauMut || khoangCach(diemGanNhat.diem, b) <= banKinhBoQuaDauMut) {
       continue;
     }
-    if (cp.dist < best.distPx) {
+    if (diemGanNhat.dist < best.khoangCachPx) {
       best = {
-        hit: true,
-        edgeId: e.id,
-        point: cp.point,
-        lambda: cp.lambda,
-        distPx: cp.dist,
+        daBatDuoc: true,
+        maCanh: e.id,
+        diem: diemGanNhat.diem,
+        lambda: diemGanNhat.lambda,
+        khoangCachPx: diemGanNhat.dist,
       };
     }
   }
@@ -499,235 +499,235 @@ export function findEdgeSnap(graph, p, maxRadius = TJUNC_RADIUS, endpointExclude
 }
 
 // Thêm đỉnh mới có tự bắt vào đỉnh gần <= 12px hoặc tách ngã ba khi cách thân cạnh <= 10px
-export function addNodeWithSnap(graph, x, y, opts = {}) {
-  const mergeRadius = opts.mergeRadius ?? MERGE_RADIUS;
-  const tJunctionRadius = opts.tJunctionRadius ?? TJUNC_RADIUS;
-  const autoSplit = opts.autoSplit !== false;
+export function themDinhCoBatCanh(doThi, x, y, tuyChon = {}) {
+  const banKinhGop = tuyChon.banKinhGop ?? BAN_KINH_GOP;
+  const banKinhGiaoChuT = tuyChon.banKinhGiaoChuT ?? BAN_KINH_NGA_BA;
+  const tuDongTachDuong = tuyChon.tuDongTachDuong !== false;
 
   const p = { x, y };
-  const nearId = graph.findNodeNear(p, mergeRadius);
-  if (nearId !== -1) {
+  const maGan = doThi.timDinhGan(p, banKinhGop);
+  if (maGan !== -1) {
     return {
-      nodeId: nearId,
+      maDinh: maGan,
       created: false,
-      reusedExisting: true,
-      snappedToEdge: false,
+      dungLaiDinhDaCo: true,
+      daBatVaoCanh: false,
       splitEdgeId: -1,
-      createdEdges: [],
+      cacCanhDaTao: [],
     };
   }
 
-  if (autoSplit) {
-    const snap = findEdgeSnap(graph, p, tJunctionRadius, mergeRadius);
-    if (snap.hit) {
-      const nid = graph.addNode(snap.point.x, snap.point.y, null, false);
-      const [e1, e2] = graph.splitEdgeAt(snap.edgeId, nid, true);
-      const createdEdges = [];
-      if (e1 !== -1) createdEdges.push(e1);
-      if (e2 !== -1) createdEdges.push(e2);
+  if (tuDongTachDuong) {
+    const snap = timCanhGan(doThi, p, banKinhGiaoChuT, banKinhGop);
+    if (snap.daBatDuoc) {
+      const nid = doThi.themDinh(snap.diem.x, snap.diem.y, null, false);
+      const [e1, e2] = doThi.tachCanhTaiDinh(snap.maCanh, nid, true);
+      const cacCanhDaTao = [];
+      if (e1 !== -1) cacCanhDaTao.push(e1);
+      if (e2 !== -1) cacCanhDaTao.push(e2);
       return {
-        nodeId: nid,
+        maDinh: nid,
         created: true,
-        reusedExisting: false,
-        snappedToEdge: true,
-        splitEdgeId: snap.edgeId,
-        createdEdges,
+        dungLaiDinhDaCo: false,
+        daBatVaoCanh: true,
+        splitEdgeId: snap.maCanh,
+        cacCanhDaTao,
       };
     }
   }
 
-  const nid = graph.addNode(x, y, null, false);
+  const nid = doThi.themDinh(x, y, null, false);
   return {
-    nodeId: nid,
+    maDinh: nid,
     created: true,
-    reusedExisting: false,
-    snappedToEdge: false,
+    dungLaiDinhDaCo: false,
+    daBatVaoCanh: false,
     splitEdgeId: -1,
-    createdEdges: [],
+    cacCanhDaTao: [],
   };
 }
 
 // Xem trước (không sửa đồ thị) khoảng cách, thời gian & các điểm cắt/gộp dự kiến khi đang kéo nối đường
-export function previewRoadPlanar(graph, aId, targetPoint, targetNodeId = -1, roadKey = 'main', opts = {}) {
-  const a = graph.node(aId);
+export function xemTruocChenDuongPhang(doThi, maA, diemMucTieu, maDinhMucTieu = -1, khoaLoaiDuong = 'main', tuyChon = {}) {
+  const a = doThi.dinh(maA);
   if (!a) return null;
-  const spec = getRoadSpec(roadKey);
-  const b = targetNodeId !== -1 && graph.hasNode(targetNodeId) ? graph.node(targetNodeId) : targetPoint;
-  const distPx = distance(a, b);
-  const lengthKm = pixelsToKm(distPx);
-  const timeMin = travelTimeMinutes(lengthKm, spec.speedKmh);
-  const mergeR = opts.mergeRadius ?? MERGE_RADIUS;
-  const autoSplit = opts.autoSplit !== false;
+  const spec = layThongSoLoaiDuong(khoaLoaiDuong);
+  const b = maDinhMucTieu !== -1 && doThi.coDinh(maDinhMucTieu) ? doThi.dinh(maDinhMucTieu) : diemMucTieu;
+  const khoangCachPx = khoangCach(a, b);
+  const lengthKm = doiPixelSangKm(khoangCachPx);
+  const timeMin = tinhThoiGianDiPhut(lengthKm, spec.speedKmh);
+  const banKinhGop = tuyChon.banKinhGop ?? BAN_KINH_GOP;
+  const tuDongTachDuong = tuyChon.tuDongTachDuong !== false;
 
-  const previewCuts = [];
-  let blockedReason = null;
+  const cacDiemCatXemTruoc = [];
+  let lyDoBiChan = null;
 
-  if (targetNodeId === aId || distPx < 2) {
-    blockedReason = 'Chọn điểm đích khác điểm đầu';
-  } else if (targetNodeId !== -1 && graph.findEdge(aId, targetNodeId) !== -1) {
-    blockedReason = `Đã có đường ${a.label} – ${graph.node(targetNodeId).label}`;
+  if (maDinhMucTieu === maA || khoangCachPx < 2) {
+    lyDoBiChan = 'Chọn điểm đích khác điểm đầu';
+  } else if (maDinhMucTieu !== -1 && doThi.timCanh(maA, maDinhMucTieu) !== -1) {
+    lyDoBiChan = `Đã có đường ${a.label} – ${doThi.dinh(maDinhMucTieu).label}`;
   }
 
-  if (autoSplit && distPx >= 2) {
-    const rawCuts = [];
-    for (const e of graph.edges.values()) {
-      if (e.u === aId || e.v === aId || e.u === targetNodeId || e.v === targetNodeId) continue;
-      const c = graph.node(e.u);
-      const d = graph.node(e.v);
-      const inter = intersectSegments(a, b, c, d);
-      if (inter.relation === 'collinear_overlap') {
-        blockedReason = `Chồng lấn thẳng hàng với đường ${c.label} – ${d.label}`;
-      } else if (inter.relation === 'proper') {
-        if (distance(inter.point, a) <= mergeR || distance(inter.point, b) <= mergeR) continue;
-        const nearNode = graph.findNodeNear(inter.point, mergeR);
-        if (nearNode !== -1) {
-          const nn = graph.node(nearNode);
-          rawCuts.push({ x: nn.x, y: nn.y, mergedNodeId: nearNode });
+  if (tuDongTachDuong && khoangCachPx >= 2) {
+    const cacDiemCatGoc = [];
+    for (const e of doThi.cacCanh.values()) {
+      if (e.u === maA || e.v === maA || e.u === maDinhMucTieu || e.v === maDinhMucTieu) continue;
+      const c = doThi.dinh(e.u);
+      const d = doThi.dinh(e.v);
+      const inter = giaoHaiDuongThang(a, b, c, d);
+      if (inter.quanHe === 'chongLan') {
+        lyDoBiChan = `Chồng lấn thẳng hàng với đường ${c.label} – ${d.label}`;
+      } else if (inter.quanHe === 'catTrong') {
+        if (khoangCach(inter.diem, a) <= banKinhGop || khoangCach(inter.diem, b) <= banKinhGop) continue;
+        const dinhGan = doThi.timDinhGan(inter.diem, banKinhGop);
+        if (dinhGan !== -1) {
+          const nn = doThi.dinh(dinhGan);
+          cacDiemCatGoc.push({ x: nn.x, y: nn.y, maDinhDaGop: dinhGan });
         } else {
-          rawCuts.push({ x: inter.point.x, y: inter.point.y, mergedNodeId: -1 });
+          cacDiemCatGoc.push({ x: inter.diem.x, y: inter.diem.y, maDinhDaGop: -1 });
         }
       }
     }
     // Gộp các điểm cắt gần nhau <= 12px
-    for (const rc of rawCuts) {
-      const existing = previewCuts.find((pc) => distance(pc, rc) <= mergeR);
+    for (const rc of cacDiemCatGoc) {
+      const existing = cacDiemCatXemTruoc.find((pc) => khoangCach(pc, rc) <= banKinhGop);
       if (existing) {
-        if (existing.mergedNodeId === -1 && rc.mergedNodeId !== -1) {
+        if (existing.maDinhDaGop === -1 && rc.maDinhDaGop !== -1) {
           existing.x = rc.x;
           existing.y = rc.y;
-          existing.mergedNodeId = rc.mergedNodeId;
-        } else if (existing.mergedNodeId === -1 && rc.mergedNodeId === -1) {
+          existing.maDinhDaGop = rc.maDinhDaGop;
+        } else if (existing.maDinhDaGop === -1 && rc.maDinhDaGop === -1) {
           existing.x = (existing.x + rc.x) * 0.5;
           existing.y = (existing.y + rc.y) * 0.5;
         }
         existing.clustered = true;
       } else {
-        previewCuts.push({ ...rc, clustered: false });
+        cacDiemCatXemTruoc.push({ ...rc, clustered: false });
       }
     }
   }
 
   return {
-    distPx,
+    khoangCachPx,
     lengthKm,
     timeMin,
     speedKmh: spec.speedKmh,
-    roadSpec: spec,
-    cuts: previewCuts,
-    blockedReason,
+    thongSoDuong: spec,
+    cuts: cacDiemCatXemTruoc,
+    lyDoBiChan,
   };
 }
 
-// Chèn đoạn đường mới trên đồ thị phẳng: tự phát hiện giao điểm, gộp trong MERGE_RADIUS = 12px & tách cạnh.
+// Chèn đoạn đường mới trên đồ thị phẳng: tự phát hiện giao điểm, gộp trong BAN_KINH_GOP = 12px & tách cạnh.
 // Độ phức tạp: O(V + E + k log k) với k là số giao điểm dọc theo đoạn AB.
-export function insertRoadPlanar(graph, aId, bId, roadKey = 'main', opts = {}) {
-  if (!graph.hasNode(aId) || !graph.hasNode(bId)) {
+export function chenDuongPhang(doThi, maA, maB, khoaLoaiDuong = 'main', tuyChon = {}) {
+  if (!doThi.coDinh(maA) || !doThi.coDinh(maB)) {
     throw new Error('Điểm đầu hoặc điểm cuối không tồn tại');
   }
-  if (aId === bId) {
+  if (maA === maB) {
     throw new Error('Không thể nối một điểm với chính nó');
   }
-  if (graph.findEdge(aId, bId) !== -1) {
-    throw new Error(`Đã có đoạn đường nối ${graph.node(aId).label} – ${graph.node(bId).label}`);
+  if (doThi.timCanh(maA, maB) !== -1) {
+    throw new Error(`Đã có đoạn đường nối ${doThi.dinh(maA).label} – ${doThi.dinh(maB).label}`);
   }
 
-  const autoSplit = opts.autoSplit !== false;
-  const mergeR = Math.max(EPS, opts.mergeRadius ?? MERGE_RADIUS);
-  const spec = getRoadSpec(roadKey);
-  const speed = opts.speedKmh > 0 ? opts.speedKmh : spec.speedKmh;
+  const tuDongTachDuong = tuyChon.tuDongTachDuong !== false;
+  const banKinhGop = Math.max(EPS, tuyChon.banKinhGop ?? BAN_KINH_GOP);
+  const spec = layThongSoLoaiDuong(khoaLoaiDuong);
+  const tocDo = tuyChon.speedKmh > 0 ? tuyChon.speedKmh : spec.speedKmh;
 
-  const A = graph.node(aId);
-  const B = graph.node(bId);
+  const A = doThi.dinh(maA);
+  const B = doThi.dinh(maB);
 
-  if (!autoSplit) {
-    const eid = graph.addEdge(aId, bId, spec.key, 0, speed);
+  if (!tuDongTachDuong) {
+    const eid = doThi.themCanh(maA, maB, spec.key, 0, tocDo);
     return {
-      createdEdges: [eid],
-      createdNodes: [],
-      mergedNodes: [],
-      removedEdges: [],
-      highlightPoints: [],
+      cacCanhDaTao: [eid],
+      cacDinhDaTao: [],
+      cacDinhDaGop: [],
+      cacCanhDaXoa: [],
+      cacDiemNoiBat: [],
     };
   }
 
-  const points = [];
-  const endpointSplits = [];
+  const danhSachDiem = [];
+  const cacLanTachTaiDauMut = [];
 
   // 1) Các đỉnh có sẵn nằm dọc phần trong đoạn AB
-  for (const p of graph.nodes.values()) {
-    if (p.id === aId || p.id === bId) continue;
-    const check = pointOnSegmentInterior(A, B, p, 2.5);
-    if (check.hit && distance(A, p) > mergeR && distance(B, p) > mergeR) {
-      points.push({
+  for (const p of doThi.cacDinh.values()) {
+    if (p.id === maA || p.id === maB) continue;
+    const check = diemNamTrongLongDoan(A, B, p, 2.5);
+    if (check.daBatDuoc && khoangCach(A, p) > banKinhGop && khoangCach(B, p) > banKinhGop) {
+      danhSachDiem.push({
         lambda: check.lambda,
-        nodeId: p.id,
+        maDinh: p.id,
         pos: { x: p.x, y: p.y },
-        crossedEdges: [],
+        cacCanhGiaoCat: [],
       });
     }
   }
 
   // 2) Dò giao điểm với mọi cạnh đang có
-  for (const e of graph.edges.values()) {
-    const C = graph.node(e.u);
-    const D = graph.node(e.v);
-    const inter = intersectSegments(A, B, C, D);
+  for (const e of doThi.cacCanh.values()) {
+    const C = doThi.dinh(e.u);
+    const D = doThi.dinh(e.v);
+    const inter = giaoHaiDuongThang(A, B, C, D);
 
-    if (inter.relation === 'collinear_overlap') {
+    if (inter.quanHe === 'chongLan') {
       throw new Error(`Đường mới chồng lấn thẳng hàng lên đường ${C.label} – ${D.label}`);
     }
 
-    const sharesEndpoint = e.u === aId || e.u === bId || e.v === aId || e.v === bId;
-    if (sharesEndpoint) continue;
+    const chungDinhDauCuoi = e.u === maA || e.u === maB || e.v === maA || e.v === maB;
+    if (chungDinhDauCuoi) continue;
 
-    if (inter.relation === 'proper') {
-      if (distance(inter.point, A) <= mergeR) {
-        endpointSplits.push({ edgeId: e.id, nodeId: aId });
+    if (inter.quanHe === 'catTrong') {
+      if (khoangCach(inter.diem, A) <= banKinhGop) {
+        cacLanTachTaiDauMut.push({ maCanh: e.id, maDinh: maA });
         continue;
       }
-      if (distance(inter.point, B) <= mergeR) {
-        endpointSplits.push({ edgeId: e.id, nodeId: bId });
+      if (khoangCach(inter.diem, B) <= banKinhGop) {
+        cacLanTachTaiDauMut.push({ maCanh: e.id, maDinh: maB });
         continue;
       }
-      const nearNode = graph.findNodeNear(inter.point, mergeR);
-      if (nearNode !== -1) {
-        const nn = graph.node(nearNode);
-        points.push({
-          lambda: Math.max(0, Math.min(1, projectParam(A, B, nn))),
-          nodeId: nearNode,
+      const dinhGan = doThi.timDinhGan(inter.diem, banKinhGop);
+      if (dinhGan !== -1) {
+        const nn = doThi.dinh(dinhGan);
+        danhSachDiem.push({
+          lambda: Math.max(0, Math.min(1, thamSoHinhChieu(A, B, nn))),
+          maDinh: dinhGan,
           pos: { x: nn.x, y: nn.y },
-          crossedEdges: [e.id],
+          cacCanhGiaoCat: [e.id],
         });
       } else {
-        points.push({
+        danhSachDiem.push({
           lambda: inter.lambda,
-          nodeId: -1,
-          pos: { x: inter.point.x, y: inter.point.y },
-          crossedEdges: [e.id],
+          maDinh: -1,
+          pos: { x: inter.diem.x, y: inter.diem.y },
+          cacCanhGiaoCat: [e.id],
         });
       }
-    } else if (inter.relation === 'touch') {
-      if (pointOnSegmentInterior(C, D, A, 1.5).hit) endpointSplits.push({ edgeId: e.id, nodeId: aId });
-      if (pointOnSegmentInterior(C, D, B, 1.5).hit) endpointSplits.push({ edgeId: e.id, nodeId: bId });
+    } else if (inter.quanHe === 'chamDauMut') {
+      if (diemNamTrongLongDoan(C, D, A, 1.5).daBatDuoc) cacLanTachTaiDauMut.push({ maCanh: e.id, maDinh: maA });
+      if (diemNamTrongLongDoan(C, D, B, 1.5).daBatDuoc) cacLanTachTaiDauMut.push({ maCanh: e.id, maDinh: maB });
     }
   }
 
-  // 3) Sắp theo lambda & gộp các giao điểm nằm gần nhau <= MERGE_RADIUS (12px) thành 1 đỉnh giao lộ duy nhất
-  points.sort((p, q) => p.lambda - q.lambda);
+  // 3) Sắp theo lambda & gộp các giao điểm nằm gần nhau <= BAN_KINH_GOP (12px) thành 1 đỉnh giao lộ duy nhất
+  danhSachDiem.sort((p, q) => p.lambda - q.lambda);
   const merged = [];
-  for (const sp of points) {
+  for (const sp of danhSachDiem) {
     let grouped = false;
     for (const ex of merged) {
-      if (distance(ex.pos, sp.pos) <= mergeR) {
-        if (ex.nodeId === -1 && sp.nodeId !== -1) {
-          ex.nodeId = sp.nodeId;
+      if (khoangCach(ex.pos, sp.pos) <= banKinhGop) {
+        if (ex.maDinh === -1 && sp.maDinh !== -1) {
+          ex.maDinh = sp.maDinh;
           ex.pos = { ...sp.pos };
           ex.lambda = sp.lambda;
-        } else if (ex.nodeId === -1 && sp.nodeId === -1) {
+        } else if (ex.maDinh === -1 && sp.maDinh === -1) {
           ex.pos = { x: (ex.pos.x + sp.pos.x) * 0.5, y: (ex.pos.y + sp.pos.y) * 0.5 };
-          ex.lambda = Math.max(0, Math.min(1, projectParam(A, B, ex.pos)));
+          ex.lambda = Math.max(0, Math.min(1, thamSoHinhChieu(A, B, ex.pos)));
         }
-        ex.crossedEdges.push(...sp.crossedEdges);
+        ex.cacCanhGiaoCat.push(...sp.cacCanhGiaoCat);
         grouped = true;
         break;
       }
@@ -735,22 +735,22 @@ export function insertRoadPlanar(graph, aId, bId, roadKey = 'main', opts = {}) {
     if (!grouped) {
       merged.push({
         lambda: sp.lambda,
-        nodeId: sp.nodeId,
+        maDinh: sp.maDinh,
         pos: { ...sp.pos },
-        crossedEdges: [...sp.crossedEdges],
+        cacCanhGiaoCat: [...sp.cacCanhGiaoCat],
       });
     }
   }
 
   // Sau khi tính trung điểm cụm, kiểm tra lại với đỉnh có sẵn trong bán kính 12px
   for (const sp of merged) {
-    if (sp.nodeId === -1) {
-      const near = graph.findNodeNear(sp.pos, mergeR);
-      if (near !== -1 && near !== aId && near !== bId) {
-        const nn = graph.node(near);
-        sp.nodeId = near;
+    if (sp.maDinh === -1) {
+      const near = doThi.timDinhGan(sp.pos, banKinhGop);
+      if (near !== -1 && near !== maA && near !== maB) {
+        const nn = doThi.dinh(near);
+        sp.maDinh = near;
         sp.pos = { x: nn.x, y: nn.y };
-        sp.lambda = Math.max(0, Math.min(1, projectParam(A, B, sp.pos)));
+        sp.lambda = Math.max(0, Math.min(1, thamSoHinhChieu(A, B, sp.pos)));
       }
     }
   }
@@ -758,84 +758,84 @@ export function insertRoadPlanar(graph, aId, bId, roadKey = 'main', opts = {}) {
 
   // 4) Thực thi tạo đỉnh giao lộ, tách cạnh bị cắt và nối chuỗi cạnh mới
   const result = {
-    createdEdges: [],
-    createdNodes: [],
-    mergedNodes: [],
-    removedEdges: [],
-    highlightPoints: [],
+    cacCanhDaTao: [],
+    cacDinhDaTao: [],
+    cacDinhDaGop: [],
+    cacCanhDaXoa: [],
+    cacDiemNoiBat: [],
   };
 
-  const alreadySplit = new Set();
+  const daTachCanh = new Set();
   for (const sp of merged) {
-    if (sp.nodeId === -1) {
-      sp.nodeId = graph.addNode(sp.pos.x, sp.pos.y, graph.nextIntersectionLabel(), true);
-      result.createdNodes.push(sp.nodeId);
-      const nObj = graph.node(sp.nodeId);
-      result.highlightPoints.push({ x: nObj.x, y: nObj.y, label: nObj.label, merged: sp.crossedEdges.length > 1 });
-    } else if (sp.crossedEdges.length > 0) {
-      result.mergedNodes.push(sp.nodeId);
-      const nObj = graph.node(sp.nodeId);
-      result.highlightPoints.push({ x: nObj.x, y: nObj.y, label: nObj.label, merged: true });
+    if (sp.maDinh === -1) {
+      sp.maDinh = doThi.themDinh(sp.pos.x, sp.pos.y, doThi.nhanGiaoLoTiepTheo(), true);
+      result.cacDinhDaTao.push(sp.maDinh);
+      const nObj = doThi.dinh(sp.maDinh);
+      result.cacDiemNoiBat.push({ x: nObj.x, y: nObj.y, label: nObj.label, merged: sp.cacCanhGiaoCat.length > 1 });
+    } else if (sp.cacCanhGiaoCat.length > 0) {
+      result.cacDinhDaGop.push(sp.maDinh);
+      const nObj = doThi.dinh(sp.maDinh);
+      result.cacDiemNoiBat.push({ x: nObj.x, y: nObj.y, label: nObj.label, merged: true });
     }
 
-    for (const eid of sp.crossedEdges) {
-      if (alreadySplit.has(eid) || !graph.hasEdge(eid)) continue;
-      const ce = graph.edge(eid);
-      if (sp.nodeId === ce.u || sp.nodeId === ce.v) continue;
-      const [e1, e2] = graph.splitEdgeAt(eid, sp.nodeId, true);
-      alreadySplit.add(eid);
-      result.removedEdges.push(eid);
-      if (e1 !== -1) result.createdEdges.push(e1);
-      if (e2 !== -1) result.createdEdges.push(e2);
+    for (const eid of sp.cacCanhGiaoCat) {
+      if (daTachCanh.has(eid) || !doThi.coCanh(eid)) continue;
+      const ce = doThi.canh(eid);
+      if (sp.maDinh === ce.u || sp.maDinh === ce.v) continue;
+      const [e1, e2] = doThi.tachCanhTaiDinh(eid, sp.maDinh, true);
+      daTachCanh.add(eid);
+      result.cacCanhDaXoa.push(eid);
+      if (e1 !== -1) result.cacCanhDaTao.push(e1);
+      if (e2 !== -1) result.cacCanhDaTao.push(e2);
     }
   }
 
-  for (const es of endpointSplits) {
-    if (alreadySplit.has(es.edgeId) || !graph.hasEdge(es.edgeId)) continue;
-    const ce = graph.edge(es.edgeId);
-    if (es.nodeId === ce.u || es.nodeId === ce.v) continue;
-    const [e1, e2] = graph.splitEdgeAt(es.edgeId, es.nodeId, true);
-    alreadySplit.add(es.edgeId);
-    result.removedEdges.push(es.edgeId);
-    result.mergedNodes.push(es.nodeId);
-    const nObj = graph.node(es.nodeId);
-    result.highlightPoints.push({ x: nObj.x, y: nObj.y, label: nObj.label, merged: true });
-    if (e1 !== -1) result.createdEdges.push(e1);
-    if (e2 !== -1) result.createdEdges.push(e2);
+  for (const es of cacLanTachTaiDauMut) {
+    if (daTachCanh.has(es.maCanh) || !doThi.coCanh(es.maCanh)) continue;
+    const ce = doThi.canh(es.maCanh);
+    if (es.maDinh === ce.u || es.maDinh === ce.v) continue;
+    const [e1, e2] = doThi.tachCanhTaiDinh(es.maCanh, es.maDinh, true);
+    daTachCanh.add(es.maCanh);
+    result.cacCanhDaXoa.push(es.maCanh);
+    result.cacDinhDaGop.push(es.maDinh);
+    const nObj = doThi.dinh(es.maDinh);
+    result.cacDiemNoiBat.push({ x: nObj.x, y: nObj.y, label: nObj.label, merged: true });
+    if (e1 !== -1) result.cacCanhDaTao.push(e1);
+    if (e2 !== -1) result.cacCanhDaTao.push(e2);
   }
 
   // Nối chuỗi aId -> sp_1 -> ... -> sp_m -> bId
-  const roadName = String(opts.name || '').trim();
-  const customKm = Number(opts.lengthKm) > 0 ? Number(opts.lengthKm) : 0;
-  const newChainPairs = [];
-  let prev = aId;
+  const tenDuong = String(tuyChon.tenDuong || '').trim();
+  const chieuDaiKmTuyChinh = Number(tuyChon.lengthKm) > 0 ? Number(tuyChon.lengthKm) : 0;
+  const cacCapCanhMoi = [];
+  let prev = maA;
   for (const sp of merged) {
-    if (sp.nodeId === prev || sp.nodeId === bId) continue;
-    if (graph.findEdge(prev, sp.nodeId) === -1) {
-      newChainPairs.push([prev, sp.nodeId]);
+    if (sp.maDinh === prev || sp.maDinh === maB) continue;
+    if (doThi.timCanh(prev, sp.maDinh) === -1) {
+      cacCapCanhMoi.push([prev, sp.maDinh]);
     }
-    prev = sp.nodeId;
+    prev = sp.maDinh;
   }
-  if (prev !== bId && graph.findEdge(prev, bId) === -1) {
-    newChainPairs.push([prev, bId]);
+  if (prev !== maB && doThi.timCanh(prev, maB) === -1) {
+    cacCapCanhMoi.push([prev, maB]);
   }
 
-  let totalChainPx = 0;
-  if (customKm > 0) {
-    for (const [u, v] of newChainPairs) {
-      totalChainPx += distance(graph.node(u), graph.node(v));
+  let tongChieuDaiChuoiPixel = 0;
+  if (chieuDaiKmTuyChinh > 0) {
+    for (const [u, v] of cacCapCanhMoi) {
+      tongChieuDaiChuoiPixel += khoangCach(doThi.dinh(u), doThi.dinh(v));
     }
   }
-  for (const [u, v] of newChainPairs) {
-    let segKm = 0;
-    if (customKm > 0 && totalChainPx > EPS) {
-      segKm = Math.max(0.01, (customKm * distance(graph.node(u), graph.node(v))) / totalChainPx);
+  for (const [u, v] of cacCapCanhMoi) {
+    let chieuDaiDoanKm = 0;
+    if (chieuDaiKmTuyChinh > 0 && tongChieuDaiChuoiPixel > EPS) {
+      chieuDaiDoanKm = Math.max(0.01, (chieuDaiKmTuyChinh * khoangCach(doThi.dinh(u), doThi.dinh(v))) / tongChieuDaiChuoiPixel);
     }
-    const eid = graph.addEdge(u, v, spec.key, segKm, speed, roadName);
-    if (customKm > 0 && graph.hasEdge(eid)) {
-      graph.edge(eid).customLength = true;
+    const eid = doThi.themCanh(u, v, spec.key, chieuDaiDoanKm, tocDo, tenDuong);
+    if (chieuDaiKmTuyChinh > 0 && doThi.coCanh(eid)) {
+      doThi.canh(eid).chieuDaiTuyChinh = true;
     }
-    result.createdEdges.push(eid);
+    result.cacCanhDaTao.push(eid);
   }
 
   return result;

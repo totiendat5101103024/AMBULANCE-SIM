@@ -5,31 +5,31 @@
 
 #include "ambulance/geometry.hpp"
 #include "ambulance/graph.hpp"
-struct PlanarInsertOptions {
-    double mergeRadius = MERGE_RADIUS;
-    double tJunctionRadius = TJUNC_RADIUS;
-    bool autoSplit = true;
+struct TuyChonChenDuongPhang {
+    double banKinhGop = BAN_KINH_GOP;
+    double banKinhNgaBa = BAN_KINH_NGA_BA;
+    bool tuDongTach = true;
 };
 
-struct EdgeSnapResult {
-    bool hit = false;
-    int edgeId = -1;
-    Point point;
+struct KetQuaBatDinhCanh {
+    bool daBatDuoc = false;
+    int maCanh = -1;
+    Diem diem;
     double lambda = 0.0;
-    double distPx = 0.0;
+    double khoangCachPixel = 0.0;
 };
 
-struct AddNodeSnapResult {
-    int nodeId = -1;
-    bool created = false;
-    bool snappedToEdge = false;
-    int splitEdgeId = -1;
-    std::vector<int> createdEdges;
+struct KetQuaThemDinhBatCanh {
+    int maDinh = -1;
+    bool daTao = false;
+    bool daBatVaoCanh = false;
+    int maCanhBiTach = -1;
+    std::vector<int> cacCanhDaTao;
 };
 
-EdgeSnapResult findEdgeSnap(const Graph& graph, Point point, double maxRadius = TJUNC_RADIUS,
-                            double endpointExcludeRadius = MERGE_RADIUS);
-bool addNodeWithSnap(Graph& graph, double x, double y, AddNodeSnapResult& result,
-                     const PlanarInsertOptions& options = {});
-bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm, double speedKmh,
-                      AddRoadResult& result, const PlanarInsertOptions& options = {});
+KetQuaBatDinhCanh timCanhGan(const DoThi& doThi, Diem diem, double banKinhToiDa = BAN_KINH_NGA_BA,
+                            double banKinhLoaiTruDauMut = BAN_KINH_GOP);
+bool themDinhCoBatCanh(DoThi& doThi, double x, double y, KetQuaThemDinhBatCanh& result,
+                     const TuyChonChenDuongPhang& tuyChon = {});
+bool chenDuongPhang(DoThi& doThi, int a, int b, LoaiDuong loai, double lengthKm, double speedKmh,
+                      KetQuaThemDuong& result, const TuyChonChenDuongPhang& tuyChon = {});

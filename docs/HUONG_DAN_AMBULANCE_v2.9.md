@@ -44,11 +44,17 @@ Các đặc điểm phải nhớ:
 
 Dữ liệu HCMUE: `web/data/hcmue_schematic_connected_network.json` (schemaVersion 2). Hình học đường được giản lược từ dữ liệu OpenStreetMap. Nếu phân phối hoặc công bố, giữ attribution `© OpenStreetMap contributors` và giấy phép ODbL 1.0 tại `https://www.openstreetmap.org/copyright`.
 
+## Quy ước đặt tên và cách viết mã đã áp dụng
+
+Các class, struct, enum, hàm, biến, tham số và thuộc tính nội bộ của đồ án dùng tiếng Việt không dấu. Hàm/biến theo camelCase; kiểu dữ liệu theo PascalCase. Các ngoại lệ gồm `CoreApi`, `JsonValue`, `JsonWriter`, `CanvasRenderer`, `ToolbarUI`, `dijkstra`, `lengthKm`, `speedKmh`, `EPS`, tên ngắn dễ hiểu (`dx`, `dy`, `result`, `dist`, `lambda`, `mu`), khóa JSON và API Emscripten.
+
+Mã C++ được viết theo từng bước để dễ học và tự gõ lại: khai báo biến kết quả, tính các giá trị trung gian khi cần, gán riêng từng trường như `result.x` và `result.y`, hạn chế gộp nhiều phép tính hoặc nhiều câu lệnh vào một dòng. JavaScript cũng ưu tiên tên rõ nghĩa và thao tác tường minh.
+
 ## 3. Kiến trúc ở mức tổng quan
 
 Dự án gồm ba tầng:
 
-1. **Lõi thuật toán C++17**: mô hình Graph, hình học, Dijkstra, K-Center Exact, StationRegistry và Greedy Dispatch.
+1. **Lõi thuật toán C++17**: mô hình DoThi, hình học, Dijkstra, K-Center Exact, quanLyTram và Greedy Dispatch.
 2. **Lớp giao tiếp C++/WASM**: `CoreApi` nhận và trả JSON; `wasm_bindings.cpp` export lớp này; JS adapter nạp module và gọi API.
 3. **Ứng dụng Web**: quản lý trạng thái, bản đồ Canvas, tương tác chuột, tai nạn ở giữa đường, giới hạn demo, hoạt ảnh xe và giao diện.
 
@@ -58,13 +64,13 @@ Luồng dữ liệu chính:
 Người dùng thao tác trên Web
         |
         v
-AppState / PlanarGraph / dispatchGraph (JavaScript)
+TrangThaiUngDung / DoThiPhang / doThiDieuPhoi (JavaScript)
         |
         v
 ambulance_wasm.js  -- JSON -->  CoreApi (C++)
                                  |
-                                 +--> Graph
-                                 +--> Dijkstra / allPairsDijkstra
+                                 +--> DoThi
+                                 +--> Dijkstra / dijkstraTatCaCapDinh
                                  +--> K-Center Exact
                                  +--> Greedy Dispatch
         |
@@ -73,10 +79,9 @@ ambulance_wasm.js  -- JSON -->  CoreApi (C++)
         v
 JavaScript áp kế hoạch, dựng tuyến để vẽ và chạy hoạt ảnh
 ```
-
 ## 4. Trạng thái build và giới hạn cần nói trung thực
 
-Source native C++ của v2.9 đã được build và kiểm thử. Có 5 bộ test C++, 42 test case và 17.014 phép kiểm tra; có 8 bài test Node.js. Môi trường đóng gói không có Emscripten nên `web/wasm/ambulance.js` và `web/wasm/ambulance.wasm` được kế thừa từ bản trước, chưa build mới từ source v2.9. Các bài Node kiểm tra hợp đồng adapter/JSON đang được đóng gói, nhưng không thay thế việc build WASM mới khi có Emscripten.
+Source native C++ của v2.9 đã được build và kiểm thử. Có 5 bộ test C++, 42 test case và 17.014 phép kiểm tra; có 8 bài test Node.js. Môi trường đóng gói không có Emscripten nên `web/wasm/ambulance.js` và `web/wasm/ambulance.wasm` được kế thừa từ bản trước, chưa build mới từ source v2.9. Các bài Node.js kiểm tra hợp đồng adapter/JSON đang được đóng gói, nhưng không thay thế việc build WASM mới khi có Emscripten.
 
 ## 5. Cách sử dụng tài liệu
 
@@ -89,7 +94,7 @@ Không nên đọc toàn bộ tài liệu rồi mới mở VS Code. Hãy dùng v
 5. Chạy đúng test/checkpoint ở cuối chương.
 6. Khi sai, so sánh với source và đọc phần lỗi thường gặp.
 
-Các đoạn code trong tài liệu được đối chiếu với source đi kèm. Các file `.cpp` dùng `using namespace std;`, vì vậy trong đó có thể viết trực tiếp `vector`, `string`, `map`. Các file `.hpp` không dùng `using namespace std;`; kiểu thư viện chuẩn được ghi rõ như `std::vector`, `std::string`, `std::map` để tránh làm ảnh hưởng file khác khi `#include`. Các kiểu, hàm đồ án và thuộc tính dữ liệu như `Graph`, `Edge`, `dijkstra()`, `dist`, `timeH` vẫn giữ tên tiếng Anh. Tên biến cục bộ và tham số trong các module thuật toán chính dùng tiếng Việt không dấu. Khi chép code, hãy kiểm tra `#include` và chữ ký hàm.
+Các đoạn code trong tài liệu được đối chiếu với source đi kèm. Các file `.cpp` dùng `using namespace std;`, vì vậy trong đó có thể viết trực tiếp `vector`, `string`, `map`. Các file `.hpp` không dùng `using namespace std;`; kiểu thư viện chuẩn được ghi rõ như `std::vector`, `std::string`, `std::map` để tránh làm ảnh hưởng file khác khi `#include`. Các kiểu, hàm và thuộc tính nội bộ do đồ án định nghĩa dùng tiếng Việt không dấu. Ngoại lệ gồm `CoreApi`, `JsonValue`, `JsonWriter`, `CanvasRenderer`, `ToolbarUI`, `dijkstra()`, `lengthKm`, `speedKmh`, `EPS`, các tên ngắn dễ hiểu, khóa JSON và tên API Emscripten. Khi chép code, hãy kiểm tra `#include` và chữ ký hàm.
 
 ## 6. Những gì đã thay đổi qua các bản
 
@@ -98,13 +103,13 @@ Các đoạn code trong tài liệu được đối chiếu với source đi kè
 | Dataset HCMUE | Sơ đồ ít nút hơn và lớp nền/face cũ | 26 nút, 31 tuyến, mạng liên thông, nút giao biểu diễn rõ |
 | Road type | Nhiều alias, kiểm tra dải tốc độ | 3 chuỗi chuẩn; tốc độ mặc định; không kiểm tra min/max |
 | Kiểu chỉ số | Có nơi dùng `size_t`/cast | Dùng `int` cho ID, chỉ số và biến đếm trong mã nghiệp vụ |
-| Báo lỗi thuật toán | Hàm mang chuỗi `errorMessage` | Hàm chủ yếu trả `bool`; CoreApi trả vị trí lỗi ngắn bằng `errorAt()` |
-| Shortest path | Có nội dung Floyd/Euler trong tài liệu cũ | Dijkstra + allPairsDijkstra; không có Floyd–Warshall hay phân tích Euler |
+| Báo lỗi thuật toán | Hàm mang chuỗi `errorMessage` | Hàm chủ yếu trả `bool`; CoreApi trả vị trí lỗi ngắn bằng `loiTaiViTri()` |
+| Shortest path | Có nội dung Floyd/Euler trong tài liệu cũ | Dijkstra + dijkstraTatCaCapDinh; không có Floyd–Warshall hay phân tích Euler |
 | Dispatch | Ví dụ có thể tạo người chờ sang lượt khác | UI giới hạn tổng người theo tổng đội xe của lượt demo |
 | Xe cứu thương | Có phiên bản chưa mô phỏng hành trình về | Xe quay về đúng bệnh viện gốc, về tới nơi mới tăng số người đã cứu |
 | UI | Có toast/banner và tùy chọn nâng cao ở bản cũ | Không có popup toast/banner nổi và không có nhóm thiết lập nâng cao |
 | Code style | Tên biến tiếng Anh; header dùng `using namespace std;` | Biến cục bộ thuật toán dùng tiếng Việt không dấu; `.cpp` dùng `using namespace std;`; `.hpp` ghi rõ `std::` |
-| Dijkstra | Hàng đợi ưu tiên và `1e15` được lặp lại ở nhiều nơi | Hai vòng `for` chọn đỉnh; dùng hằng chung `INFINITE_TIME` |
+| Dijkstra | Hàng đợi ưu tiên và `1e15` được lặp lại ở nhiều nơi | Hai vòng `for` chọn đỉnh; dùng hằng chung `THOI_GIAN_VO_CUNG` |
 
 ## 7. Lộ trình tự học
 
@@ -123,7 +128,7 @@ Các đoạn code trong tài liệu được đối chiếu với source đi kè
 | 11 | Hình học và đồ thị chỉnh sửa ở Web | `web/js/core/` |
 | 12 | Adapter và đồng bộ đồ thị | `web/js/adapters/ambulance_wasm.js` |
 | 13 | Trạng thái, tai nạn và hoạt ảnh xe | `web/js/state.js`, `web/js/core/dispatch.js` |
-| 14 | Camera, renderer và UI | `web/js/canvas/`, `web/js/ui/`, `web/js/main.js` |
+| 14 | GocNhin, renderer và UI | `web/js/canvas/`, `web/js/ui/`, `web/js/main.js` |
 | 15 | Build WASM, test và triển khai | `CMakeLists.txt`, `web/wasm/` |
 
 ## 8. Kiến thức cần chuẩn bị
@@ -140,13 +145,13 @@ Các đoạn code trong tài liệu được đối chiếu với source đi kè
 
 | Kiến thức | Được thể hiện ở đâu | Ý nghĩa trong đồ án |
 |---|---|---|
-| Đồ thị vô hướng có trọng số | `Graph`, `Edge` | Mạng đường hai chiều, trọng số là thời gian |
-| Danh sách kề | `Graph::adj_` | Từ một đỉnh tìm các cạnh nối với nó |
+| Đồ thị vô hướng có trọng số | `DoThi`, `Canh` | Mạng đường hai chiều, trọng số là thời gian |
+| Danh sách kề | `DoThi::danhSachKe_` | Từ một đỉnh tìm các cạnh nối với nó |
 | Tích có hướng và giao đoạn | `geometry.cpp` | Nhận biết hai tuyến có cắt nhau không |
 | Đồ thị phẳng | `planar_insert.cpp`, JS `planar_insert.js` | Tách giao điểm thành nút chung khi vẽ/chỉnh sửa |
 | Đường đi ngắn nhất | `dijkstra()` | Tìm thời gian tối thiểu giữa các điểm |
-| Ma trận khoảng cách | `allPairsDijkstra()` | Dữ liệu đầu vào của K-Center Exact |
-| Tâm và K-Center | `calculateStationPlacement()`; CoreApi là `placeStationsExact()` | Chọn k vị trí trạm sao cho đỉnh xa nhất gần trạm nhất có thời gian nhỏ nhất |
+| Ma trận khoảng cách | `dijkstraTatCaCapDinh()` | Dữ liệu đầu vào của K-Center Exact |
+| Tâm và K-Center | `tinhViTriDatTramChinhXac()`; CoreApi là `placeStationsExact()` | Chọn k vị trí trạm sao cho đỉnh xa nhất gần trạm nhất có thời gian nhỏ nhất |
 | Tham lam | `allocateGreedy()` | Phân xe theo cặp trạm-hiện trường gần nhất trước |
 | Mô phỏng trạng thái | `dispatch.js` | Thể hiện chuyến đi, đón người, về trạm |
 
@@ -184,7 +189,6 @@ Dữ liệu nằm trong:
 ```text
 web/data/hcmue_schematic_connected_network.json
 ```
-
 Mạng HCMUE có:
 
 | Thành phần | Số lượng |
@@ -209,7 +213,6 @@ A ----- J ----- B
         |
         C
 ```
-
 Trong đồ thị phải có ba cạnh `A-J`, `J-B`, `J-C`. Khi xe đến J, Dijkstra có thể chọn bất kỳ cạnh nào trong ba cạnh theo cả hai chiều. Không được chỉ vẽ một hình chữ X mà không chia cạnh và tạo node J.
 
 ### 3.2. Polyline và kết nối đồ thị là hai việc khác nhau
@@ -221,7 +224,6 @@ A o----+---+------o B
        |   |
        +---+
 ```
-
 Các điểm trung gian chỉ giúp đường vẽ cong. Chúng không phải giao lộ nếu không có ID node tại đó. Ngược lại, nếu có giao lộ J, hai cạnh phải cùng tham chiếu ID node J.
 
 ## 4. Loại đường và tốc độ
@@ -230,13 +232,13 @@ Dự án có ba loại đường:
 
 | Giá trị enum | Chuỗi JSON | Tốc độ mặc định |
 |---|---|---:|
-| `RoadType::Local` | `local` | 30 km/h |
-| `RoadType::Main` | `main` | 50 km/h |
-| `RoadType::Highway` | `highway` | 80 km/h |
+| `LoaiDuong::Local` | `local` | 30 km/h |
+| `LoaiDuong::Main` | `main` | 50 km/h |
+| `LoaiDuong::Highway` | `highway` | 80 km/h |
 
 Các tốc độ này được dùng khi thêm một cạnh mới mà đầu vào không cung cấp tốc độ dương. Dữ liệu HCMUE đã lưu `timeMin` nên khi nạp, chương trình giữ thời gian gốc trong dữ liệu; không tính lại thời gian bằng tốc độ mặc định.
 
-Hàm `roadTypeFromString()` hiện nhận đúng ba chuỗi chữ thường ở trên. Không hỗ trợ alias `residential`, `arterial` hoặc tự đổi chữ hoa thành chữ thường. Điều này phù hợp với JSON hiện tại và giúp hàm ngắn, dễ hiểu.
+Hàm `docLoaiDuongTuChuoi()` hiện nhận đúng ba chuỗi chữ thường ở trên. Không hỗ trợ alias `residential`, `arterial` hoặc tự đổi chữ hoa thành chữ thường. Điều này phù hợp với JSON hiện tại và giúp hàm ngắn, dễ hiểu.
 
 ## 5. Đặt trạm: K-Center Exact
 
@@ -268,7 +270,7 @@ Ví dụ: có 2 trạm, mỗi trạm 2 xe thì tổng đội xe bằng 4; một 
 
 ## 7. Ranh giới giữa C++ và JavaScript
 
-C++ là nơi thực hiện thuật toán chính: Graph, Dijkstra, all-pairs Dijkstra, K-Center Exact và Greedy Dispatch. Web gọi các hàm này thông qua `CoreApi` được biên dịch sang WebAssembly.
+C++ là nơi thực hiện thuật toán chính: DoThi, Dijkstra, all-pairs Dijkstra, K-Center Exact và Greedy Dispatch. Web gọi các hàm này thông qua `CoreApi` được biên dịch sang WebAssembly.
 
 JavaScript không có bản thay thế cho các thuật toán trên. JavaScript phụ trách:
 
@@ -278,7 +280,7 @@ JavaScript không có bản thay thế cho các thuật toán trên. JavaScript 
 - Tạo node ảo khi người dùng đặt tai nạn giữa đường.
 - Gọi C++ qua adapter, nhận kế hoạch và chạy hoạt ảnh xe.
 
-Khi tai nạn nằm giữa cạnh, JS tạo một đồ thị dispatch tạm thời bằng cách chia cạnh tại điểm tai nạn. Node ảo này chỉ tồn tại trong lượt tính đó; mạng HCMUE gốc không bị sửa.
+Khi tai nạn nằm giữa cạnh, JS tạo một đồ thị dispatch tạm thời bằng cách chia cạnh tại điểm tai nạn. Dinh ảo này chỉ tồn tại trong lượt tính đó; mạng HCMUE gốc không bị sửa.
 
 ## 8. Những gì phiên bản này không làm
 
@@ -349,7 +351,7 @@ AMBULANCE_SIM_LITE/
 |   |-- data/ (hcmue_schematic_connected_network.json)
 |   |-- js/
 |   |   |-- adapters/ (ambulance_wasm.js)
-|   |   |-- canvas/ (bg_image.js, camera.js, renderer.js)
+|   |   |-- canvas/ (camera.js, renderer.js)
 |   |   |-- core/ (dispatch.js, geometry.js, planar_faces.js, planar_insert.js)
 |   |   |-- ui/ (panels.js, toolbar.js)
 |   |   |-- main.js
@@ -362,11 +364,10 @@ AMBULANCE_SIM_LITE/
 |-- serve_web.ps1
 `-- .gitignore
 ```
-
 Vai trò cần nhớ:
 
 - `include/ambulance/`: khai báo `struct`, `class`, hằng số và chữ ký hàm; không đặt `using namespace std;` trong các header này.
-- `src/`: phần cài đặt C++; đây là nơi đọc thuật toán `Graph`, Dijkstra, K-Center và Greedy Dispatch.
+- `src/`: phần cài đặt C++; đây là nơi đọc thuật toán `DoThi`, Dijkstra, K-Center và Greedy Dispatch.
 - `tests/`: kiểm tra từng giai đoạn của lõi C++ và các hành vi Web/adapter bằng Node.js.
 - `apps/` và `bindings/`: hai cách gọi `CoreApi`, lần lượt qua terminal và WebAssembly.
 - `web/`: giao diện, dữ liệu bản đồ, adapter WASM và hoạt ảnh xe.
@@ -379,9 +380,8 @@ Header `.hpp` công bố kiểu dữ liệu và chữ ký hàm để file khác 
 Ví dụ trong `road_type.hpp`, một khai báo hàm có thể viết:
 
 ```cpp
-bool roadTypeFromString(const std::string& name, RoadType& out);
+bool docLoaiDuongTuChuoi(const std::string& name, LoaiDuong& out);
 ```
-
 `std::string` được viết đầy đủ vì header không dùng `using namespace std;`. Tương tự, trong `graph.hpp` bạn sẽ gặp `std::vector`, `std::map`, `std::set` và `std::pair`.
 
 Trong `road_type.cpp`, dự án dùng:
@@ -391,18 +391,17 @@ Trong `road_type.cpp`, dự án dùng:
 
 using namespace std;
 
-bool roadTypeFromString(const string& name, RoadType& out) {
+bool docLoaiDuongTuChuoi(const string& name, LoaiDuong& out) {
     // Phan xu ly cua ham.
 }
 ```
-
 Ở file `.cpp`, `using namespace std;` cho phép viết `string` thay vì `std::string`. Quy tắc của dự án là:
 
 | Loại file | Cách viết |
 |---|---|
 | `.hpp` | Không có `using namespace std;`; ghi `std::vector`, `std::string`, `std::map`... |
 | `.cpp` | Dùng `using namespace std;` sau các dòng `#include` |
-| Tên lớp/hàm/thuộc tính | Giữ tiếng Anh để ổn định giao diện giữa các module |
+| Tên lớp/hàm/thuộc tính nội bộ | Dùng tiếng Việt không dấu; ngoại lệ là API/JSON và các tên được giữ theo quy ước |
 | Tên biến cục bộ/tham số trong thuật toán chính | Dùng tiếng Việt không dấu, ví dụ `dinhHienTai`, `thoiGianMoi` |
 
 Không đặt `using namespace std;` trong header vì mọi file include header đó đều có thể bị ảnh hưởng bởi toàn bộ tên trong `std`. Khi include header trong `.cpp`, file `.cpp` vẫn có thể dùng directive riêng của nó.
@@ -417,7 +416,6 @@ Mở Terminal ở thư mục gốc dự án:
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build --parallel 2
 ```
-
 Ý nghĩa:
 
 - `cmake -S .`: thư mục source là thư mục hiện tại.
@@ -430,7 +428,6 @@ Chạy test C++:
 ```bash
 ctest --test-dir build --output-on-failure
 ```
-
 Nếu muốn build lại từ đầu:
 
 ```bash
@@ -439,7 +436,6 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure
 ```
-
 Không xóa source; chỉ xóa thư mục sinh ra từ build.
 
 ## 4. Build và test bằng Makefile
@@ -451,7 +447,6 @@ make clean
 make test
 make demo
 ```
-
 - `make clean`: xóa các file build do Makefile tạo.
 - `make test`: build và chạy các bộ test C++.
 - `make demo`: build chương trình CLI và chạy ví dụ.
@@ -467,7 +462,6 @@ for file in tests/*.mjs; do
     node "$file" || exit 1
 done
 ```
-
 Lệnh chạy từng bài test. `|| exit 1` làm Terminal dừng ngay tại test đầu tiên bị lỗi.
 
 ## 6. Chạy Web tại máy
@@ -477,13 +471,11 @@ Không mở `web/index.html` bằng đường dẫn `file://`. Dùng HTTP server
 ```bash
 python3 -m http.server 8080 --directory web
 ```
-
 Mở trình duyệt tại:
 
 ```text
 http://127.0.0.1:8080
 ```
-
 Giữ Terminal chạy server trong lúc sử dụng Web. Dừng bằng `Ctrl+C`.
 
 Nếu màn hình trắng:
@@ -497,7 +489,7 @@ Nếu màn hình trắng:
 
 Dự án dùng C++17. CMake bật các cảnh báo nghiêm ngặt như `-Wall`, `-Wextra`, `-Wpedantic`, `-Wshadow` và `-Werror`. `-Werror` biến warning thành lỗi build. Điều này giúp phát hiện sớm biến chưa dùng, chuyển kiểu thiếu rõ ràng hoặc khai báo có vấn đề.
 
-Các file `.cpp` dùng `using namespace std;` để viết trực tiếp `vector`, `string`, `map` mà không thêm `std::`. Ngược lại, mọi file `.hpp` trong `include/ambulance/` và header test đều không dùng directive này, nên phải ghi rõ `std::vector`, `std::string`, `std::map`... Dự án cũng không dùng `namespace amb`; các kiểu `Graph`, `Edge`, `CoreApi` và hàm thuật toán nằm ở phạm vi toàn cục. Đây là quy ước riêng của đồ án để giữ `.cpp` ngắn mà không làm ô nhiễm namespace của các file include header.
+Các file `.cpp` dùng `using namespace std;` để viết trực tiếp `vector`, `string`, `map` mà không thêm `std::`. Ngược lại, mọi file `.hpp` trong `include/ambulance/` và header test đều không dùng directive này, nên phải ghi rõ `std::vector`, `std::string`, `std::map`... Dự án cũng không dùng `namespace amb`; các kiểu `DoThi`, `Canh`, `CoreApi` và hàm thuật toán nằm ở phạm vi toàn cục. Đây là quy ước riêng của đồ án để giữ `.cpp` ngắn mà không làm ô nhiễm namespace của các file include header.
 
 ## 8. Build WebAssembly
 
@@ -507,10 +499,9 @@ Source C++ được nối vào Web qua `bindings/wasm_bindings.cpp` và Embind. 
 emcmake cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release
 cmake --build build-wasm --parallel 2
 ```
-
 Sau khi build, kiểm tra artifact có được sinh vào `web/wasm/` đúng theo cấu hình trong `CMakeLists.txt` hay không. Không tự chép file `.wasm` từ thư mục khác khi chưa chắc nó được build từ cùng source.
 
-**Trạng thái của ZIP v2.9 đã bàn giao:** môi trường tạo ZIP không có Emscripten nên hai artifact WebAssembly được kế thừa từ baseline trước. Source native đã được build/test; Node tests xác nhận hợp đồng gọi hiện có, nhưng không đồng nghĩa đã build lại artifact WASM. Khi tự cài Emscripten, hãy build lại và test trực tiếp trên trình duyệt.
+**Trạng thái của ZIP v2.9 đã bàn giao:** môi trường tạo ZIP không có Emscripten nên hai artifact WebAssembly được kế thừa từ baseline trước. Source native đã được build/test; Node.js tests xác nhận hợp đồng gọi hiện có, nhưng không đồng nghĩa đã build lại artifact WASM. Khi tự cài Emscripten, hãy build lại và test trực tiếp trên trình duyệt.
 
 ## 9. Quy trình đề nghị mỗi khi sửa code
 
@@ -529,7 +520,6 @@ Kiểm tra Console và tình huống demo
       ↓
 Git status → git diff --check → commit
 ```
-
 Không nên sửa nhiều module một lúc rồi mới chạy test, vì khi lỗi xuất hiện sẽ khó xác định thay đổi nào gây ra lỗi.
 
 # Chuẩn code áp dụng
@@ -560,8 +550,7 @@ void DFS_DeQuy(int u) {
     }
 }
 ```
-
-Dự án áp dụng cùng cách chia bước, nhưng không thay Graph bằng ma trận `a[100][100]`: node có ID riêng, cạnh có thời gian và hình học, người dùng có thể thêm/xóa node khi chỉnh sửa bản đồ mẫu.
+Dự án áp dụng cùng cách chia bước, nhưng không thay DoThi bằng ma trận `a[100][100]`: node có ID riêng, cạnh có thời gian và hình học, người dùng có thể thêm/xóa node khi chỉnh sửa bản đồ mẫu.
 
 ## 2. Quy tắc đặt tên
 
@@ -583,11 +572,11 @@ Tên biến cục bộ và tham số trong các module thuật toán chính dùn
 | `soXeConLai` | Số xe mỗi trạm còn có thể điều |
 | `soXeCan` | Số xe cần phân cho từng tai nạn |
 
-Các tên sau **giữ tiếng Anh** vì chúng là giao diện dữ liệu được dùng xuyên nhiều file:
+Các tên sau **giữ nguyên** theo quy ước dự án hoặc vì là hợp đồng giao tiếp bên ngoài:
 
-- Tên `class` và `struct`: `Graph`, `Node`, `Edge`, `PathResult`, `DispatchPlan`.
-- Tên hàm: `dijkstra()`, `findShortestPath()`, `calculateStationPlacement()`, `planDispatch()`.
-- Tên thuộc tính/trường dữ liệu: `nodeId`, `timeH`, `parentNode`, `stationNodeIds`.
+- Tên `class` và `struct`: `DoThi`, `Dinh`, `Canh`, `KetQuaDuongDi`, `KeHoachDieuPhoi`.
+- Tên hàm: `dijkstra()`, `timDuongDiNganNhatTrenDoThi()`, `tinhViTriDatTramChinhXac()`, `keHoachDieuPhoi()`.
+- Tên thuộc tính/trường dữ liệu: `nodeId`, `thoiGianGio`, `dinhCha`, `maDinhTramIds`.
 - Khóa JSON và tên hàm được gọi từ JavaScript/WASM.
 
 Không dùng dấu tiếng Việt trong identifier. Viết `dinhHienTai`, không viết `đỉnhHiệnTại`; như vậy dễ gõ, tìm kiếm và tránh lỗi mã hóa.
@@ -600,9 +589,9 @@ Không dùng dấu tiếng Việt trong identifier. Viết `dinhHienTai`, không
 | `double` | Số thực | km, km/h, giờ, phút |
 | `bool` | Đúng/sai | Hàm thêm cạnh thành công? |
 | `string` | Chuỗi văn bản | Nhãn node, mã xe |
-| `struct` | Gom các trường liên quan | `Node`, `Edge`, `PathResult` |
-| `class` | Kiểu dữ liệu có dữ liệu và hàm quản lý | `Graph`, `StationRegistry`, `CoreApi` |
-| `enum class` | Tập giá trị cố định, có tên | `RoadType`, `IncidentStatus` |
+| `struct` | Gom các trường liên quan | `Dinh`, `Canh`, `KetQuaDuongDi` |
+| `class` | Kiểu dữ liệu có dữ liệu và hàm quản lý | `DoThi`, `quanLyTram`, `CoreApi` |
+| `enum class` | Tập giá trị cố định, có tên | `LoaiDuong`, `IncidentStatus` |
 
 ## 4. `vector`, `map` và `set`
 
@@ -619,7 +608,6 @@ danhSachMaDinh.push_back(12);
 int maDinhDauTien = danhSachMaDinh[0];
 int soLuongPhanTu = danhSachMaDinh.size();
 ```
-
 - `push_back(x)`: thêm phần tử cuối.
 - `size()`: số phần tử.
 - `empty()`: danh sách có rỗng không.
@@ -630,24 +618,23 @@ Dự án dùng `vector` cho danh sách đường đi, danh sách cạnh, kết q
 
 ### 4.2. `map`
 
-`map` lưu cặp khóa-giá trị. Trong Graph, khóa là ID, giá trị là dữ liệu node hoặc edge.
+`map` lưu cặp khóa-giá trị. Trong DoThi, khóa là ID, giá trị là dữ liệu node hoặc edge.
 
 ```cpp
-map<int, Node> cacDinh;
-Node dinhMoi;
+map<int, Dinh> cacDinh;
+Dinh dinhMoi;
 dinhMoi.id = 5;
 cacDinh[5] = dinhMoi;
 
 if (cacDinh.count(5) > 0) {
-    // Node ID 5 ton tai.
+    // Dinh ID 5 ton tai.
 }
 ```
-
 - `cacDinh[5]`: truy cập giá trị theo khóa 5.
 - `count(5)`: trả 1 nếu có khóa, 0 nếu không.
 - `find(5)`: tìm phần tử theo khóa; so với `end()` để biết có tìm thấy không.
 
-Vì ID node không nhất thiết liên tiếp, `map` phù hợp hơn mảng chỉ số 0..n-1 cho dữ liệu Graph.
+Vì ID node không nhất thiết liên tiếp, `map` phù hợp hơn mảng chỉ số 0..n-1 cho dữ liệu DoThi.
 
 ### 4.3. `set`
 
@@ -659,38 +646,34 @@ danhSachCanhKe.insert(4);
 danhSachCanhKe.insert(9);
 danhSachCanhKe.insert(4); // Khong them ban sao thu hai.
 ```
-
-Trong `Graph`, `adj_[maDinh]` là tập ID cạnh kề của node đó.
+Trong `DoThi`, `adj_[maDinh]` là tập ID cạnh kề của node đó.
 
 ## 5. `const`, tham chiếu `&` và con trỏ
 
 ### 5.1. `const` và tham chiếu
 
 ```cpp
-bool dijkstra(const Graph& doThi, int dinhNguon,
-              ShortestPathTree& ketQua);
+bool dijkstra(const DoThi& doThi, int dinhNguon,
+              CayDuongDiNganNhat& ketQua);
 ```
-
-`const Graph& doThi` nghĩa là hàm nhận Graph bằng tham chiếu, không copy cả Graph và không được sửa Graph qua tham số đó. `ShortestPathTree& ketQua` là tham chiếu không const, nên hàm có thể ghi kết quả vào biến bên gọi.
+`const DoThi& doThi` nghĩa là hàm nhận DoThi bằng tham chiếu, không copy cả DoThi và không được sửa DoThi qua tham số đó. `CayDuongDiNganNhat& ketQua` là tham chiếu không const, nên hàm có thể ghi kết quả vào biến bên gọi.
 
 Ví dụ:
 
 ```cpp
 int maDinhMoi = -1;
-doThi.addNode(10.0, 20.0, maDinhMoi);
+doThi.themDinh(10.0, 20.0, maDinhMoi);
 ```
-
 Hàm có thể gán ID mới vào đúng biến `maDinhMoi` ở bên gọi. Nếu không dùng tham chiếu, tham số chỉ là bản sao và giá trị bên ngoài không đổi.
 
 ### 5.2. Con trỏ `*` và `nullptr`
 
 ```cpp
-const JsonValue* giaTriNode = doiTuong.find("node");
+const JsonValue* giaTriNode = doiTuong.timGiaTri("node");
 if (giaTriNode == nullptr) {
     return false;
 }
 ```
-
 Con trỏ có thể trỏ đến một đối tượng hoặc không trỏ đến đâu. `nullptr` biểu thị con trỏ rỗng. Khi đã kiểm tra khác `nullptr`, có thể truy cập thành viên qua `->`:
 
 ```cpp
@@ -698,37 +681,33 @@ if (giaTriNode->isObject()) {
     // ...
 }
 ```
-
-Không cần học con trỏ nâng cao để đọc phần lớn thuật toán Graph; chỉ cần hiểu vì sao parser trả về con trỏ và vì sao phải kiểm tra `nullptr` trước khi dùng.
+Không cần học con trỏ nâng cao để đọc phần lớn thuật toán DoThi; chỉ cần hiểu vì sao parser trả về con trỏ và vì sao phải kiểm tra `nullptr` trước khi dùng.
 
 ## 6. `auto`, iterator và vòng lặp
 
 Trong các thuật toán chính như Dijkstra, kiểu dữ liệu được ghi tường minh:
 
 ```cpp
-vector<Edge> danhSachCanhKe = doThi.getIncidentEdges(dinhHienTai);
-Edge canh = danhSachCanhKe[chiSoCanh];
+vector<Canh> danhSachCanhKe = doThi.layDanhSachCanhLienKe(dinhHienTai);
+Canh canh = danhSachCanhKe[chiSoCanh];
 ```
-
 Ở phần quản lý `map` trong `graph.cpp` hoặc `stations.cpp`, source vẫn có thể dùng `auto` cho iterator vì kiểu iterator rất dài:
 
 ```cpp
-auto viTriDinh = nodes_.find(maDinh);
-if (viTriDinh == nodes_.end()) {
+auto viTriDinh = danhSachDinh_.timGiaTri(maDinh);
+if (viTriDinh == danhSachDinh_.end()) {
     return false;
 }
 ```
-
 `viTriDinh` là iterator của `map`; `viTriDinh->first` là khóa, `viTriDinh->second` là giá trị. Đây là chi tiết quản lý cấu trúc dữ liệu, không phải một bí danh tự định nghĩa cho thuật toán Dijkstra.
 
 Vòng lặp range-based vẫn được dùng khi nó rõ hơn:
 
 ```cpp
-for (const Station& tram : danhSachTram) {
+for (const Tram& tram : danhSachTram) {
     // Xu ly tung tram.
 }
 ```
-
 ## 7. Phép gán và điều kiện
 
 Các dạng sau được giữ vì ngắn và thông dụng:
@@ -739,7 +718,6 @@ soLuongXe--;
 soXeDaPhanCong += soXeDuocPhanCong;
 soXeConLai -= soXeDuocPhanCong;
 ```
-
 Điều kiện nhiều bước nên có ngoặc để dễ đọc:
 
 ```cpp
@@ -747,38 +725,35 @@ if (!doThi.hasNode(dinhNguon)) {
     return false;
 }
 ```
-
 Nếu C++17 cho phép khai báo biến ngay trong điều kiện, dự án thường tách thành hai bước ở phần học thuật để người mới dễ nhìn:
 
 ```cpp
-const JsonValue* giaTri = doiTuong.find("speed");
+const JsonValue* giaTri = doiTuong.timGiaTri("speed");
 if (giaTri != nullptr && giaTri->isNumber()) {
     tocDo = giaTri->asNumber();
 }
 ```
+## 8. Giá trị `THOI_GIAN_VO_CUNG`
 
-## 8. Giá trị `INFINITE_TIME`
-
-Dự án dùng hằng `INFINITE_TIME` để biểu diễn trường hợp chưa tìm thấy đường đi:
+Dự án dùng hằng `THOI_GIAN_VO_CUNG` để biểu diễn trường hợp chưa tìm thấy đường đi:
 
 ```cpp
-const double INFINITE_TIME = 1e15;
+const double THOI_GIAN_VO_CUNG = 1e15;
 ```
-
-Con số lớn chỉ được định nghĩa một lần trong `shortest_path.hpp`. Các module Dijkstra, K-Center, Dispatch và CoreApi dùng tên `INFINITE_TIME` thay vì rải `1e15` khắp source. Khi tạo JSON, CoreApi chuyển trường hợp không có đường thành `null`.
+Con số lớn chỉ được định nghĩa một lần trong `shortest_path.hpp`. Các module Dijkstra, K-Center, Dispatch và CoreApi dùng tên `THOI_GIAN_VO_CUNG` thay vì rải `1e15` khắp source. Khi tạo JSON, CoreApi chuyển trường hợp không có đường thành `null`.
 
 Đây là một giá trị quy ước của đồ án, không phải từ khóa hay kiểu dữ liệu đặc biệt của C++.
 
 ## 9. Hàm trả về `bool` và cách báo lỗi
 
-Các hàm nghiệp vụ như `Graph::addEdge()`, `dijkstra()` hoặc `calculateStationPlacement()` thường trả `bool`:
+Các hàm nghiệp vụ như `DoThi::themCanh()`, `dijkstra()` hoặc `tinhViTriDatTramChinhXac()` thường trả `bool`:
 
 - `true`: thao tác thành công.
 - `false`: không thể thực hiện với đầu vào/trạng thái đó.
 
-Không có tham số `string& errorMessage` đi qua nhiều tầng. `CoreApi` ở ranh giới Web/WASM dùng `errorAt(location)` để trả vị trí lỗi ngắn nếu cần, ví dụ `shortestPath/source`.
+Không có tham số `string& errorMessage` đi qua nhiều tầng. `CoreApi` ở ranh giới Web/WASM dùng `loiTaiViTri(viTri)` để trả vị trí lỗi ngắn nếu cần, ví dụ `shortestPath/source`.
 
-Không xóa mọi kiểm tra. Cần kiểm tra dữ liệu bên ngoài trước khi đưa vào thuật toán, bảo vệ ID và duy trì cấu trúc Graph. Điều cần tránh là lặp lại cùng một kiểm tra ở nhiều hàm con sau khi bất biến đã được Graph đảm bảo.
+Không xóa mọi kiểm tra. Cần kiểm tra dữ liệu bên ngoài trước khi đưa vào thuật toán, bảo vệ ID và duy trì cấu trúc DoThi. Điều cần tránh là lặp lại cùng một kiểm tra ở nhiều hàm con sau khi bất biến đã được DoThi đảm bảo.
 
 ## 10. `int`, `size_t` và `static_cast`
 
@@ -795,94 +770,99 @@ Một số `static_cast` vẫn có thể xuất hiện ở phần xử lý JSON/
 
 # Mô hình dữ liệu và dữ liệu mẫu
 
-## 1. Node - một điểm trên mạng đường
+## 1. Dinh - một điểm trên mạng đường
 
 Trong `graph.hpp`:
 
 ```cpp
-struct Node {
+struct Dinh {
     int id = -1;
-    string label;
+    std::string nhan;
     double x = 0.0;
     double y = 0.0;
-    bool isIntersection = false;
+    bool laGiaoLo = false;
 
-    Point pos() const { return {x, y}; }
+    Diem layToaDo() const {
+        Diem result;
+        result.x = x;
+        result.y = y;
+        return result;
+    }
 };
 ```
-
 Giải thích:
 
 - `id`: ID nội bộ của node. ID không nhất thiết liên tục sau khi xóa phần tử.
-- `label`: tên hiển thị, ví dụ `HCMUE-05` hoặc tên giao lộ tự sinh.
+- `nhan`: tên hiển thị, ví dụ `HCMUE-05` hoặc tên giao lộ tự sinh.
 - `x`, `y`: tọa độ trong không gian sơ đồ.
-- `isIntersection`: đánh dấu node là giao lộ được thêm để tạo chỗ rẽ.
-- `pos()`: tạo một `Point` từ `x`, `y`.
+- `laGiaoLo`: đánh dấu đỉnh là giao lộ được thêm để tạo chỗ rẽ. Trong JSON, khóa tương ứng vẫn là `laGiaoLo`.
+- `layToaDo()`: tạo một `Diem` từ `x`, `y`.
 
-Node không lưu danh sách cạnh bên trong. Các cạnh kề được lưu riêng trong `Graph::adj_`.
+Dinh không lưu danh sách cạnh bên trong. Các cạnh kề được lưu riêng trong `DoThi::danhSachKe_`.
 
-## 2. Edge - một tuyến đường giữa hai node
+## 2. Canh - một tuyến đường giữa hai node
 
 ```cpp
-struct Edge {
+struct Canh {
     int id = -1;
     int u = -1;
     int v = -1;
-    RoadType type = RoadType::Local;
+    LoaiDuong loai = LoaiDuong::DuongNoiBo;
     double speedKmh = 30.0;
     double lengthKm = 0.0;
-    double timeH = 0.0;
-    double timeMin = 0.0;
+    double thoiGianGio = 0.0;
+    double thoiGianPhut = 0.0;
 
-    int other(int nodeId) const { return nodeId == u ? v : u; }
+    int layDinhConLai(int maDinh) const {
+        if (maDinh == u) {
+            return v;
+        }
+        return u;
+    }
 };
 ```
-
 - `u`, `v`: hai đầu mút của cạnh.
 - Đồ thị vô hướng nên xe đi được từ `u` sang `v` và từ `v` sang `u`.
 - `lengthKm`: độ dài tuyến theo dữ liệu hình học/mô hình.
 - `speedKmh`: tốc độ gán cho tuyến.
-- `timeH`, `timeMin`: trọng số thời gian dùng trong thuật toán.
-- `other(nodeId)`: nếu xe đang ở đầu `u`, trả về `v`; ngược lại trả về `u`.
+- `thoiGianGio`, `thoiGianPhut`: thời gian tính theo phút. Trong JSON, khóa tương ứng vẫn là `timeMin`.
+- `layDinhConLai(maDinh)`: nếu xe đang ở đầu `u`, trả về `v`; ngược lại trả về `u`.
 
-Điểm mấu chốt: thuật toán đường đi sử dụng `timeH`, không trực tiếp sử dụng `lengthKm`. Hai đại lượng có quan hệ vật lý nhưng được giữ riêng vì một cạnh HCMUE có thể có thời gian gốc đã được chuẩn bị sẵn.
+Điểm mấu chốt: thuật toán đường đi sử dụng `thoiGianGio`, không trực tiếp sử dụng `lengthKm`. Hai đại lượng có quan hệ vật lý nhưng được giữ riêng vì một cạnh HCMUE có thể có thời gian gốc đã được chuẩn bị sẵn.
 
-## 3. Cấu trúc lưu Graph
+## 3. Cấu trúc lưu DoThi
 
-Trong lớp `Graph`:
+Trong lớp `DoThi`:
 
 ```cpp
-map<int, Node> nodes_;
-map<int, Edge> edges_;
-map<int, set<int>> adj_;
-int nextNodeId_ = 0;
-int nextEdgeId_ = 0;
+map<int, Dinh> danhSachDinh_;
+map<int, Canh> danhSachCanh_;
+map<int, set<int>> danhSachKe_;
+int maDinhTiepTheo_ = 0;
+int maCanhTiepTheo_ = 0;
 ```
-
 Ví dụ mạng:
 
 ```text
-Node 0 ---- Edge 0 ---- Node 1
+Dinh 0 ---- Canh 0 ---- Dinh 1
   |                         |
-Edge 1                    Edge 2
+Canh 1                    Canh 2
   |                         |
-Node 2 ---------------- Node 3
-           Edge 3
+Dinh 2 ---------------- Dinh 3
+           Canh 3
 ```
-
-Danh sách kề nội bộ lưu ID cạnh. Hàm `getIncidentEdges()` trả về một `vector<Edge>` để Dijkstra lấy cạnh và node tiếp theo trực tiếp bằng `canh.other(dinhHienTai)`.
+Danh sách kề nội bộ lưu ID cạnh. Hàm `layDanhSachCanhLienKe()` trả về một `vector<Canh>` để Dijkstra lấy cạnh và node tiếp theo trực tiếp bằng `canh.other(dinhHienTai)`.
 
 Ví dụ:
 
 ```cpp
-vector<Edge> danhSachCanhKe = doThi.getIncidentEdges(dinhHienTai);
+vector<Canh> danhSachCanhKe = doThi.layDanhSachCanhLienKe(dinhHienTai);
 
 for (int chiSoCanh = 0; chiSoCanh < danhSachCanhKe.size(); chiSoCanh++) {
-    Edge canh = danhSachCanhKe[chiSoCanh];
-    int dinhKeTiep = canh.other(dinhHienTai);
+    Canh canh = danhSachCanhKe[chiSoCanh];
+    int dinhKeTiep = canh.layDinhConLai(dinhHienTai);
 }
 ```
-
 Đây là cách duyệt kề đang được dùng trong Dijkstra: kiểu dữ liệu và từng bước đều được thể hiện rõ.
 
 ## 4. Vì sao dùng ID thay vì vị trí mảng?
@@ -894,8 +874,7 @@ Ví dụ:
 ```text
 ID node: 0, 1, 4, 7, 12
 ```
-
-Đồ thị có 5 node, nhưng ID lớn nhất là 12. `nodeCount()` trả 5; ID 12 không có nghĩa là có 13 node.
+Đồ thị có 5 node, nhưng ID lớn nhất là 12. `soLuongDinh()` trả 5; ID 12 không có nghĩa là có 13 node.
 
 ## 5. Dữ liệu cạnh HCMUE
 
@@ -916,7 +895,6 @@ Mỗi cạnh trong JSON có các trường chính:
   ]
 }
 ```
-
 Đây là ví dụ minh họa cấu trúc, không phải một cạnh cụ thể cần nhập bằng tay. `u` và `v` xác định kết nối. `geometry` chỉ định dạng đường cong để renderer vẽ. `timeMin` giữ trọng số thời gian.
 
 ## 6. Vì sao dữ liệu giữ cả `lengthKm` và `timeMin`?
@@ -927,42 +905,46 @@ $$
 t_{min}=\frac{length_{km}}{speed_{km/h}}\times 60
 $$
 
-Với cạnh tạo mới bằng `addEdge`, chương trình có thể tính thời gian từ độ dài và tốc độ. Với cạnh dữ liệu HCMUE đã có `timeMin`, `addEdgeWithTime()` giữ đúng thời gian đó và suy ra tốc độ phù hợp để giữ quan hệ nhất quán.
+Với cạnh tạo mới bằng `themCanh`, chương trình có thể tính thời gian từ độ dài và tốc độ. Với cạnh dữ liệu HCMUE đã có `timeMin`, `themCanhCoThoiGian()` giữ đúng thời gian đó và suy ra tốc độ phù hợp để giữ quan hệ nhất quán.
 
-Không nên nạp cạnh HCMUE bằng `addEdge()` nếu mục đích là giữ `timeMin` đã biên tập trong JSON, vì hàm đó tính thời gian theo tốc độ mặc định/được truyền.
+Không nên nạp cạnh HCMUE bằng `themCanh()` nếu mục đích là giữ `timeMin` đã biên tập trong JSON, vì hàm đó tính thời gian theo tốc độ mặc định/được truyền.
 
-## 7. Một polyline duy nhất cho mỗi Edge
+## 7. Một polyline duy nhất cho mỗi Canh
 
 Phiên bản hiện tại không còn `routeSegments`. Mỗi cạnh có một `geometry` chứa điểm đầu, điểm trung gian và điểm cuối.
 
-Điều này phù hợp với mô hình hiện tại: một Edge đại diện một tuyến có một loại đường và một tốc độ. Khi người dùng đặt tai nạn giữa đường, JavaScript chia geometry thành hai polyline, đồng thời chia `lengthKm` và `timeMin` theo tỷ lệ vị trí tai nạn trên tuyến.
+Điều này phù hợp với mô hình hiện tại: một Canh đại diện một tuyến có một loại đường và một tốc độ. Khi người dùng đặt tai nạn giữa đường, JavaScript chia geometry thành hai polyline, đồng thời chia `lengthKm` và `timeMin` theo tỷ lệ vị trí tai nạn trên tuyến.
 
-## 8. Node và Edge trong JSON so với C++
+## 8. Dinh và Canh trong JSON so với C++
 
-JSON dùng ID payload của dữ liệu bản đồ. `CoreApi` đọc payload, tạo Graph C++ và duy trì ánh xạ ID để Web không phụ thuộc cách C++ tự cấp ID. Khi xuất kết quả, `CoreApi` chuyển ID nội bộ trở lại ID payload.
+JSON dùng ID payload của dữ liệu bản đồ. `CoreApi` đọc payload, tạo DoThi C++ và duy trì ánh xạ ID để Web không phụ thuộc cách C++ tự cấp ID. Khi xuất kết quả, `CoreApi` chuyển ID nội bộ trở lại ID payload.
 
 Do đó, không giả định ID trong `map` nội bộ luôn trùng ID xuất hiện trên Web. Luôn dùng `CoreApi` để chuyển đổi ở ranh giới.
 
 ## 9. Trạm và biên chế xe
 
-Một trạm được gắn vào một node của Graph. `Station` gồm:
+Một trạm được gắn vào một node của DoThi. `Tram` gồm:
 
-- `nodeId`: node nơi đặt trạm.
-- `number`: số trạm để hiển thị S1, S2...
-- `capacity`: số xe được bố trí tại trạm.
-- `available`: số xe đang sẵn sàng.
+- `maDinh`: đỉnh nơi đặt trạm.
+- `soThuTu`: số trạm để hiển thị S1, S2...
+- `sucChua`: số xe được bố trí tại trạm.
+- `xeSanSang`: số xe đang sẵn sàng.
+
+Các khóa JSON `nodeId`, `number`, `capacity`, `available` vẫn giữ tiếng Anh khi trao đổi dữ liệu.
 
 Mỗi trạm có từ 1 đến 2 xe, mặc định 2. Tổng số xe của mạng là tổng `capacity` của mọi trạm. Số xe sẵn sàng có thể thấp hơn `capacity` khi có xe đang được điều phối.
 
 ## 10. Tai nạn và bệnh nhân
 
-`Accident` giữ node hiện trường và số bệnh nhân:
+`TaiNan` giữ node hiện trường và số bệnh nhân:
 
-- `totalPatients`: tổng người bị thương.
-- `rescuedCount`: số người đã được xe đưa về trạm.
-- `assignedCount`: số người đã có xe nhận nhiệm vụ nhưng xe chưa hoàn thành hành trình.
-- `remainingPatients()`: tổng còn chưa cứu.
-- `waitingPatients()`: số chưa được phân xe.
+- `tongSoBenhNhan`: tổng người bị thương.
+- `soBenhNhanDaCuu`: số người đã được xe đưa về trạm.
+- `soBenhNhanDaPhanCong`: số người đã có xe nhận nhiệm vụ nhưng xe chưa hoàn thành hành trình.
+- `soBenhNhanConLai()`: tổng còn chưa cứu.
+- `soBenhNhanDangCho()`: số chưa được phân xe.
+
+Các khóa JSON `totalPatients`, `rescuedCount`, `assignedCount` vẫn giữ tiếng Anh khi trao đổi dữ liệu.
 
 Không nhầm `assignedCount` với `rescuedCount`. Xe vừa nhận bệnh nhân ở hiện trường vẫn chưa làm tăng `rescuedCount`; chỉ khi hoàn tất đường về trạm gốc, Web mới cập nhật số người đã cứu.
 
@@ -983,7 +965,7 @@ Thời gian gợi ý cho người mới:
 | 2 | Bước 4: chèn cạnh phẳng | `test_phase2_intersection` PASS |
 | 3 | Bước 5–6: Dijkstra, all-pairs Dijkstra, K-Center Exact | `test_phase3_paths_stations` PASS |
 | 4 | Bước 7–8: điều phối, JSON, `CoreApi`, CLI | 5 bộ test PASS, CLI chạy |
-| 5–7 | Phần B: Web + build WASM | Chạy hết 8 test Node và bộ test tay |
+| 5–7 | Phần B: Web + build WASM | Chạy hết 8 test Dinh và bộ test tay |
 
 > **Mẹo.** Gõ `CMakeLists.txt` ngay từ đầu nhưng chỉ liệt kê những file `.cpp` đã có. Mỗi bước
 > thêm một dòng vào `add_library(...)` và một test vào `AMB_TESTS`. Lỗi biên dịch nhỏ dễ sửa hơn
@@ -1001,82 +983,77 @@ Hai file:
 include/ambulance/road_type.hpp
 src/road_type.cpp
 ```
-
 Header khai báo hằng số, enum và hàm. Source chứa phần xử lý.
 
-### 2. `RoadType` và các hằng số
+### 2. `LoaiDuong` và các hằng số
 
 Trong header:
 
 ```cpp
-const double PX_PER_KM = 60.0;
-const double KM_PER_PX = 1.0 / PX_PER_KM;
-const double MINUTES_PER_HOUR = 60.0;
+const double SO_PIXEL_MOI_KM = 60.0;
+const double SO_KM_MOI_PIXEL = 1.0 / SO_PIXEL_MOI_KM;
+const double SO_PHUT_MOI_GIO = 60.0;
 
-enum class RoadType {
-    Local = 0,
-    Main = 1,
-    Highway = 2
+enum class LoaiDuong {
+    DuongNoiBo = 0,
+    DuongChinh = 1,
+    CaoToc = 2
 };
 ```
-
 `const` là biến có giá trị cố định, không được gán lại sau khi khởi tạo. `enum class` tạo một kiểu dữ liệu gồm ba lựa chọn. Khi sử dụng cần ghi rõ:
 
 ```cpp
-RoadType type = RoadType::Main;
+LoaiDuong type = LoaiDuong::DuongChinh;
 ```
-
 Các giá trị số 0, 1, 2 được ghi tường minh để mã hóa dữ liệu không bị thay đổi nếu ai đó đổi thứ tự enum.
 
-### 3. Hàm `defaultSpeedKmh()`
+### 3. Hàm `tocDoMacDinhKmH()`
 
 Trong `road_type.cpp`:
 
 ```cpp
-double defaultSpeedKmh(RoadType type) {
+double tocDoMacDinhKmH(LoaiDuong type) {
     switch (type) {
-        case RoadType::Local:
+        case LoaiDuong::DuongNoiBo:
             return 30.0;
-        case RoadType::Main:
+        case LoaiDuong::DuongChinh:
             return 50.0;
-        case RoadType::Highway:
+        case LoaiDuong::CaoToc:
             return 80.0;
     }
     return 0.0;
 }
 ```
-
 `switch` xét giá trị của `type`:
 
-- Local -> 30 km/h.
-- Main -> 50 km/h.
-- Highway -> 80 km/h.
+- DuongNoiBo -> 30 km/h.
+- DuongChinh -> 50 km/h.
+- CaoToc -> 80 km/h.
 
 `return 0.0` cuối hàm là giá trị dự phòng nếu enum không thuộc ba trường hợp trên. Các dữ liệu thông thường phải đi qua ba trường hợp hợp lệ.
 
-### 4. Hàm `roadTypeFromString()`
+### 4. Hàm `docLoaiDuongTuChuoi()`
 
 ```cpp
-bool roadTypeFromString(const string& name, RoadType& out) {
+bool docLoaiDuongTuChuoi(const string& name, LoaiDuong& out) {
     if (name == "local") {
-        out = RoadType::Local;
+        out = LoaiDuong::DuongNoiBo;
         return true;
     }
 
     if (name == "main") {
-        out = RoadType::Main;
+        out = LoaiDuong::DuongChinh;
         return true;
     }
 
     if (name == "highway") {
-        out = RoadType::Highway;
+        out = LoaiDuong::CaoToc;
         return true;
     }
 
     return false;
 }
 ```
-
 Hàm nhận chuỗi trong JSON và ghi loại đường vào biến `out`.
 
 - `name == "local"`: so sánh nội dung chuỗi với `local`.
@@ -1088,11 +1065,10 @@ Phiên bản này cố ý đơn giản: không hỗ trợ `residential`, `arteri
 ### 5. Đổi pixel thành km
 
 ```cpp
-double pixelsToKm(double distPx) {
-    return distPx * KM_PER_PX;
+double doiPixelSangKm(double distPx) {
+    return distPx * SO_KM_MOI_PIXEL;
 }
 ```
-
 Vì 60 pixel tương ứng 1 km, 120 pixel tương ứng 2 km. Công thức nhân với `1/60`.
 
 ### 6. Tính thời gian
@@ -1100,7 +1076,7 @@ Vì 60 pixel tương ứng 1 km, 120 pixel tương ứng 2 km. Công thức nhâ
 Công thức cơ bản:
 
 $$
-timeHours = \frac{lengthKm}{speedKmh}
+thoiGianGioours = \frac{lengthKm}{speedKmh}
 $$
 
 ```cpp
@@ -1109,10 +1085,9 @@ double travelTimeHours(double lengthKm, double speedKmh) {
 }
 
 double travelTimeMinutes(double lengthKm, double speedKmh) {
-    return (lengthKm / speedKmh) * MINUTES_PER_HOUR;
+    return (lengthKm / speedKmh) * SO_PHUT_MOI_GIO;
 }
 ```
-
 Ví dụ: đường dài 1.5 km, xe chạy 30 km/h:
 
 - Thời gian giờ = 1.5 / 30 = 0.05 giờ.
@@ -1120,25 +1095,25 @@ Ví dụ: đường dài 1.5 km, xe chạy 30 km/h:
 
 ### 7. Vì sao không còn `SpeedRange`, `isValidSpeed()` và `resolveSpeed()`?
 
-Bài toán hiện tại không cần kiểm tra tốc độ tối thiểu/tối đa của từng loại đường. Dữ liệu HCMUE đã có thời gian di chuyển; cạnh tạo mới có thể lấy tốc độ mặc định hoặc tốc độ dương do người dùng cung cấp. Vì vậy bản hiện tại chỉ giữ `defaultSpeedKmh()` và các hàm tính đơn vị.
+Bài toán hiện tại không cần kiểm tra tốc độ tối thiểu/tối đa của từng loại đường. Dữ liệu HCMUE đã có thời gian di chuyển; cạnh tạo mới có thể lấy tốc độ mặc định hoặc tốc độ dương do người dùng cung cấp. Vì vậy bản hiện tại chỉ giữ `tocDoMacDinhKmH()` và các hàm tính đơn vị.
 
-Điều này không có nghĩa mọi giá trị đầu vào đều được chấp nhận. `Graph::addEdge()` vẫn từ chối tốc độ không hữu hạn như NaN/vô cực và các thông số hình học/độ dài không hợp lệ. Việc kiểm tra nằm ở nơi sở hữu dữ liệu cạnh, không đặt thêm một hệ thống khoảng min/max trong `road_type`.
+Điều này không có nghĩa mọi giá trị đầu vào đều được chấp nhận. `DoThi::themCanh()` vẫn từ chối tốc độ không hữu hạn như NaN/vô cực và các thông số hình học/độ dài không hợp lệ. Việc kiểm tra nằm ở nơi sở hữu dữ liệu cạnh, không đặt thêm một hệ thống khoảng min/max trong `road_type`.
 
-### 8. Tại sao `addEdgeWithTime()` tồn tại?
+### 8. Tại sao `themCanhCoThoiGian()` tồn tại?
 
 Dữ liệu HCMUE có `timeMin` chuẩn bị sẵn. Khi nạp sơ đồ, chương trình muốn giữ nguyên thời gian đó để thuật toán cho kết quả nhất quán với dữ liệu.
 
-- `addEdge()`: nhận chiều dài và tốc độ; tính thời gian.
-- `addEdgeWithTime()`: nhận chiều dài và thời gian; giữ thời gian đã có.
+- `themCanh()`: nhận chiều dài và tốc độ; tính thời gian.
+- `themCanhCoThoiGian()`: nhận chiều dài và thời gian; giữ thời gian đã có.
 
-Không thay lời gọi `addEdgeWithTime()` thành `addEdge()` khi đọc mạng HCMUE, vì thời gian sẽ bị tính lại theo tốc độ mặc định và kết quả đường đi có thể khác.
+Không thay lời gọi `themCanhCoThoiGian()` thành `themCanh()` khi đọc mạng HCMUE, vì thời gian sẽ bị tính lại theo tốc độ mặc định và kết quả đường đi có thể khác.
 
 ### 9. Bài tập nhỏ
 
-1. Nếu `RoadType::Local`, tốc độ mặc định trả về bao nhiêu?
+1. Nếu `LoaiDuong::Local`, tốc độ mặc định trả về bao nhiêu?
 2. Nếu đường dài 2 km và tốc độ 40 km/h, thời gian đi là bao nhiêu phút?
-3. `roadTypeFromString("arterial", type)` trả về gì trong phiên bản hiện tại? Vì sao?
-4. Tại sao HCMUE cần `addEdgeWithTime()`?
+3. `docLoaiDuongTuChuoi("arterial", type)` trả về gì trong phiên bản hiện tại? Vì sao?
+4. Tại sao HCMUE cần `themCanhCoThoiGian()`?
 
 **Checkpoint:** tự gõ lại hai file, build dự án và chạy `make test`. Nếu lỗi, kiểm tra tên hàm giữa `.hpp` và `.cpp`, các dòng `#include` và dấu `;` sau khai báo.
 
@@ -1146,7 +1121,7 @@ Không thay lời gọi `addEdgeWithTime()` thành `addEdge()` khi đọc mạng
 
 **Mục tiêu.** Mọi phép tính hình học mà thuật toán chèn phẳng cần: tích vô hướng, tích có
 hướng, khoảng cách có dấu tới đường thẳng, hình chiếu vuông góc và giao của hai đoạn thẳng.
-File này thực hiện các công thức hình học 2D. Để code gần với C++ cơ bản, bản hiện tại dùng các hàm `addPoints()`, `subtractPoints()` và `multiplyPoint()` thay vì nạp chồng toán tử.
+File này thực hiện các công thức hình học 2D. Để code gần với C++ cơ bản, bản hiện tại dùng các hàm `congDiem()`, `truDiem()` và `nhanDiem()` thay vì nạp chồng toán tử.
 
 ```cpp
 // geometry.hpp — Hình học phẳng 2D: khoảng cách, hình chiếu vuông góc, giao điểm đoạn thẳng
@@ -1154,200 +1129,227 @@ File này thực hiện các công thức hình học 2D. Để code gần với
 
 
 const double EPS = 1e-6;
-const double MERGE_RADIUS = 12.0;   // Bán kính gộp giao điểm & đỉnh gần nhau (px)
-const double TJUNC_RADIUS = 10.0;   // Bán kính bắt ngã ba khi bấm gần thân cạnh (px)
+const double BAN_KINH_GOP = 12.0;   // Bán kính gộp giao điểm & đỉnh gần nhau (px)
+const double BAN_KINH_NGA_BA = 10.0;   // Bán kính bắt ngã ba khi bấm gần thân cạnh (px)
 
-struct Point {
+struct Diem {
     double x = 0.0;
     double y = 0.0;
 };
 
-Point addPoints(Point a, Point b);
-Point subtractPoints(Point a, Point b);
-Point multiplyPoint(Point point, double value);
+Diem congDiem(Diem a, Diem b);
+Diem truDiem(Diem a, Diem b);
+Diem nhanDiem(Diem diem, double ghiGiaTri);
 
-double dot(Point a, Point b);
-double cross(Point a, Point b);
-double cross(Point o, Point a, Point b);
-double distance(Point a, Point b);
-bool samePoint(Point a, Point b, double eps = EPS);
+double tichVoHuong(Diem a, Diem b);
+double tichCoHuong(Diem a, Diem b);
+double tichCoHuong(Diem o, Diem a, Diem b);
+double khoangCach(Diem a, Diem b);
+bool cungMotDiem(Diem a, Diem b, double eps = EPS);
 
-double signedDistanceToLine(Point a, Point b, Point p);
-double projectParam(Point a, Point b, Point p);
+double khoangCachCoDauToiDuongThang(Diem a, Diem b, Diem p);
+double thamSoHinhChieu(Diem a, Diem b, Diem p);
 
-struct ClosestPointResult {
-    Point point;
+struct KetQuaDiemGanNhat {
+    Diem diem;
     double lambda = 0.0;  // kẹp trong [0, 1]
     double dist = 0.0;    // khoảng cách Euclid từ P tới hình chiếu vuông góc trên đoạn AB
 };
 
-ClosestPointResult closestPointOnSegment(Point a, Point b, Point p);
+KetQuaDiemGanNhat diemGanNhatTrenDoan(Diem a, Diem b, Diem p);
 
-bool pointOnSegmentInterior(Point a, Point b, Point p, double* lambdaOut = nullptr, double tol = EPS);
-bool pointOnSegment(Point a, Point b, Point p, double tol = EPS);
+bool diemNamTrongLongDoan(Diem a, Diem b, Diem p, double* lambdaRa = nullptr, double saiSoChoPhep = EPS);
+bool diemNamTrenDoan(Diem a, Diem b, Diem p, double saiSoChoPhep = EPS);
 
-enum class SegmentRelation {
-    None,
-    Proper,            // Cắt chéo thật sự tại phần trong hai đoạn
-    Touch,             // Chạm đầu mút (chữ T / chữ V)
-    CollinearOverlap   // Thẳng hàng & chồng lấn
+enum class QuanHeDoanThang {
+    KhongGiao,
+    CatTrong,            // Cắt chéo thật sự tại phần trong hai đoạn
+    ChamDauMut,             // Chạm đầu mút (chữ T / chữ V)
+    ChongLan   // Thẳng hàng & chồng lấn
 };
 
-struct SegmentIntersection {
-    SegmentRelation relation = SegmentRelation::None;
-    Point point;
+struct KetQuaGiaoHaiDoanThang {
+    QuanHeDoanThang quanHe = QuanHeDoanThang::KhongGiao;
+    Diem diem;
     double lambda = 0.0;
     double mu = 0.0;
 };
 
-SegmentIntersection intersectSegments(Point a, Point b, Point c, Point d);
-
+KetQuaGiaoHaiDoanThang giaoHaiDuongThang(Diem a, Diem b, Diem c, Diem d);
 ```
-
-`Point` là `struct` có hai trường `x`, `y`. `Point{}` tương ứng điểm (0, 0). Ba hàm `addPoints()`, `subtractPoints()` và `multiplyPoint()` lần lượt cộng hai điểm, trừ hai điểm và nhân tọa độ với một số.
+`Diem` là `struct` có hai trường `x`, `y`. `Diem{}` tương ứng điểm (0, 0). Ba hàm `congDiem()`, `truDiem()` và `nhanDiem()` lần lượt cộng hai điểm, trừ hai điểm và nhân tọa độ với một số.
 
 ```cpp
-Point addPoints(Point a, Point b) {
-    return {a.x + b.x, a.y + b.y};
+Diem congDiem(Diem a, Diem b) {
+    Diem result;
+    result.x = a.x + b.x;
+    result.y = a.y + b.y;
+    return result;
 }
 
-Point subtractPoints(Point a, Point b) {
-    return {a.x - b.x, a.y - b.y};
+Diem truDiem(Diem a, Diem b) {
+    Diem result;
+    result.x = a.x - b.x;
+    result.y = a.y - b.y;
+    return result;
 }
 
-Point multiplyPoint(Point point, double value) {
-    return {point.x * value, point.y * value};
+Diem nhanDiem(Diem diem, double giaTri) {
+    Diem result;
+    result.x = diem.x * giaTri;
+    result.y = diem.y * giaTri;
+    return result;
 }
 
-double dot(Point a, Point b) { return a.x * b.x + a.y * b.y; }
-double cross(Point a, Point b) { return a.x * b.y - a.y * b.x; }
-double cross(Point o, Point a, Point b) {
-    Point first = subtractPoints(a, o);
-    Point second = subtractPoints(b, o);
-    return cross(first, second);
-}
-double distance(Point a, Point b) { return hypot(a.x - b.x, a.y - b.y); }
-bool samePoint(Point a, Point b, double eps) { return distance(a, b) < eps; }
-
-double signedDistanceToLine(Point a, Point b, Point p) {
-    const double len = distance(a, b);
-    if (len < EPS) return distance(a, p);
-    return cross(a, b, p) / len;
+double tichVoHuong(Diem a, Diem b) {
+    const double tichX = a.x * b.x;
+    const double tichY = a.y * b.y;
+    const double result = tichX + tichY;
+    return result;
 }
 
-double projectParam(Point a, Point b, Point p) {
-    const Point ab = subtractPoints(b, a);
-    const double len2 = dot(ab, ab);
-    if (len2 < EPS * EPS) return 0.0;
-    return dot(subtractPoints(p, a), ab) / len2;
+double tichCoHuong(Diem a, Diem b) {
+    const double tichCheoThuNhat = a.x * b.y;
+    const double tichCheoThuHai = a.y * b.x;
+    const double result = tichCheoThuNhat - tichCheoThuHai;
+    return result;
 }
 
-ClosestPointResult closestPointOnSegment(Point a, Point b, Point p) {
-    ClosestPointResult res;
-    const double rawT = projectParam(a, b, p);
-    res.lambda = max(0.0, min(1.0, rawT));
-    res.point = addPoints(a, multiplyPoint(subtractPoints(b, a), res.lambda));
-    res.dist = distance(p, res.point);
-    return res;
+double khoangCach(Diem a, Diem b) {
+    const double dx = a.x - b.x;
+    const double dy = a.y - b.y;
+    const double binhPhuongDx = dx * dx;
+    const double binhPhuongDy = dy * dy;
+    const double tongBinhPhuong = binhPhuongDx + binhPhuongDy;
+    const double result = sqrt(tongBinhPhuong);
+    return result;
+}
+
+bool cungMotDiem(Diem a, Diem b, double eps) {
+    const double dist = khoangCach(a, b);
+    const bool result = dist < eps;
+    return result;
 }
 ```
-
-- `cross(a, b)` $= a_x b_y - a_y b_x$ là **tích có hướng**. Bản ba tham số `cross(o, a, b)` tính
+- `tichCoHuong(a, b)` $= a_x b_y - a_y b_x$ là **tích có hướng**. Bản ba tham số `tichCoHuong(o, a, b)` tính
   tích có hướng của $\vec{OA}$ và $\vec{OB}$: dương nếu $B$ nằm bên trái $\vec{OA}$, âm nếu bên
   phải, bằng 0 nếu thẳng hàng. (Trên Canvas trục $y$ hướng xuống nên “trái/phải” đảo lại so với
   giấy, nhưng dấu vẫn nhất quán.)
-- `signedDistanceToLine(a, b, p)` $= \dfrac{\vec{AB} \times \vec{AP}}{|AB|}$ là **khoảng cách có
+- `khoangCachCoDauToiDuongThang(a, b, p)` $= \dfrac{\vec{AB} \times \vec{AP}}{|AB|}$ là **khoảng cách có
   dấu** từ $P$ tới đường thẳng $AB$ — đơn vị là px, nên so được với `EPS` một cách có nghĩa.
-- `projectParam(a, b, p)` $= \dfrac{\vec{AP} \cdot \vec{AB}}{|AB|^2}$ là tham số $\lambda$ của
+- `thamSoHinhChieu(a, b, p)` $= \dfrac{\vec{AP} \cdot \vec{AB}}{|AB|^2}$ là tham số $\lambda$ của
   hình chiếu vuông góc: $\lambda = 0$ tại $A$, $\lambda = 1$ tại $B$.
-- `closestPointOnSegment` kẹp $\lambda$ vào $[0, 1]$ nên trả điểm gần nhất **trên đoạn**.
+- `diemGanNhatTrenDoan` kẹp $\lambda$ vào $[0, 1]$ nên trả điểm gần nhất **trên đoạn**.
 
 Hàm quan trọng nhất của bước này:
 
 ```cpp
-bool pointOnSegmentInterior(Point a, Point b, Point p, double* lambdaOut, double tol) {
-    const double len = distance(a, b);
-    if (len < EPS) return false;
-    if (fabs(signedDistanceToLine(a, b, p)) > tol) return false;
-    const double lambda = projectParam(a, b, p);
-    if (lambda * len <= tol || (1.0 - lambda) * len <= tol) return false;
-    if (lambdaOut != nullptr) *lambdaOut = lambda;
+bool diemNamTrongLongDoan(Diem a, Diem b, Diem p, double* lambdaRa, double saiSoChoPhep) {
+    const double chieuDaiAB = khoangCach(a, b);
+    if (chieuDaiAB < EPS) {
+        return false;
+    }
+
+    const double khoangCachCoDau = khoangCachCoDauToiDuongThang(a, b, p);
+    const double khoangCachTuyetDoi = fabs(khoangCachCoDau);
+    if (khoangCachTuyetDoi > saiSoChoPhep) {
+        return false;
+    }
+
+    const double lambda = thamSoHinhChieu(a, b, p);
+    const double khoangCachTuDauA = lambda * chieuDaiAB;
+    const double phanConLaiCuaLambda = 1.0 - lambda;
+    const double khoangCachTuDauB = phanConLaiCuaLambda * chieuDaiAB;
+    if (khoangCachTuDauA <= saiSoChoPhep || khoangCachTuDauB <= saiSoChoPhep) {
+        return false;
+    }
+
+    if (lambdaRa != nullptr) {
+        *lambdaRa = lambda;
+    }
+
     return true;
 }
 
-bool pointOnSegment(Point a, Point b, Point p, double tol) {
-    if (samePoint(a, p, tol) || samePoint(b, p, tol)) return true;
-    return pointOnSegmentInterior(a, b, p, nullptr, tol);
+bool diemNamTrenDoan(Diem a, Diem b, Diem p, double saiSoChoPhep) {
+    const bool ganDauA = cungMotDiem(a, p, saiSoChoPhep);
+    const bool ganDauB = cungMotDiem(b, p, saiSoChoPhep);
+    if (ganDauA || ganDauB) {
+        return true;
+    }
+
+    return diemNamTrongLongDoan(a, b, p, nullptr, saiSoChoPhep);
 }
 
-bool strictlyOpposite(double u, double v) {
-    return (u > EPS && v < -EPS) || (u < -EPS && v > EPS);
+bool traiDauRoRang(double u, double v) {
+    const bool uDuongVDoi = u > EPS && v < -EPS;
+    const bool uAmVDuong = u < -EPS && v > EPS;
+    return uDuongVDoi || uAmVDuong;
 }
 
-SegmentIntersection intersectSegments(Point a, Point b, Point c, Point d) {
-    SegmentIntersection res;
-    const double lenAB = distance(a, b);
-    const double lenCD = distance(c, d);
+KetQuaGiaoHaiDoanThang giaoHaiDuongThang(Diem a, Diem b, Diem c, Diem d) {
+    KetQuaGiaoHaiDoanThang res;
+    const double lenAB = khoangCach(a, b);
+    const double lenCD = khoangCach(c, d);
     if (lenAB < EPS || lenCD < EPS) return res;
 
-    const double d1 = signedDistanceToLine(a, b, c);
-    const double d2 = signedDistanceToLine(a, b, d);
-    const double d3 = signedDistanceToLine(c, d, a);
-    const double d4 = signedDistanceToLine(c, d, b);
+    const double d1 = khoangCachCoDauToiDuongThang(a, b, c);
+    const double d2 = khoangCachCoDauToiDuongThang(a, b, d);
+    const double d3 = khoangCachCoDauToiDuongThang(c, d, a);
+    const double d4 = khoangCachCoDauToiDuongThang(c, d, b);
 
     if (fabs(d1) <= EPS && fabs(d2) <= EPS) {
-        const double t1 = projectParam(a, b, c);
-        const double t2 = projectParam(a, b, d);
+        const double t1 = thamSoHinhChieu(a, b, c);
+        const double t2 = thamSoHinhChieu(a, b, d);
         const double lo = max(0.0, min(t1, t2));
         const double hi = min(1.0, max(t1, t2));
         const double overlapLen = (hi - lo) * lenAB;
         if (overlapLen > EPS) {
-            res.relation = SegmentRelation::CollinearOverlap;
+            res.quanHe = QuanHeDoanThang::ChongLan;
         } else if (overlapLen >= -EPS) {
-            res.relation = SegmentRelation::Touch;
-            res.point = addPoints(a, multiplyPoint(subtractPoints(b, a), lo));
+            res.quanHe = QuanHeDoanThang::ChamDauMut;
+            res.diem = congDiem(a, nhanDiem(truDiem(b, a), lo));
             res.lambda = lo;
         }
         return res;
     }
 
-    if (strictlyOpposite(d1, d2) && strictlyOpposite(d3, d4)) {
-        res.relation = SegmentRelation::Proper;
+    if (traiDauRoRang(d1, d2) && traiDauRoRang(d3, d4)) {
+        res.quanHe = QuanHeDoanThang::CatTrong;
         res.mu = d1 / (d1 - d2);
         res.lambda = d3 / (d3 - d4);
-        res.point = addPoints(a, multiplyPoint(subtractPoints(b, a), res.lambda));
+        res.diem = congDiem(a, nhanDiem(truDiem(b, a), res.lambda));
         return res;
     }
 
-    if (pointOnSegment(a, b, c)) { res.relation = SegmentRelation::Touch; res.point = c; res.lambda = projectParam(a, b, c); return res; }
-    if (pointOnSegment(a, b, d)) { res.relation = SegmentRelation::Touch; res.point = d; res.lambda = projectParam(a, b, d); return res; }
-    if (pointOnSegment(c, d, a)) { res.relation = SegmentRelation::Touch; res.point = a; res.lambda = 0.0; return res; }
-    if (pointOnSegment(c, d, b)) { res.relation = SegmentRelation::Touch; res.point = b; res.lambda = 1.0; return res; }
+    if (diemNamTrenDoan(a, b, c)) { res.quanHe = QuanHeDoanThang::ChamDauMut; res.diem = c; res.lambda = thamSoHinhChieu(a, b, c); return res; }
+    if (diemNamTrenDoan(a, b, d)) { res.quanHe = QuanHeDoanThang::ChamDauMut; res.diem = d; res.lambda = thamSoHinhChieu(a, b, d); return res; }
+    if (diemNamTrenDoan(c, d, a)) { res.quanHe = QuanHeDoanThang::ChamDauMut; res.diem = a; res.lambda = 0.0; return res; }
+    if (diemNamTrenDoan(c, d, b)) { res.quanHe = QuanHeDoanThang::ChamDauMut; res.diem = b; res.lambda = 1.0; return res; }
     return res;
 }
 ```
-
-`intersectSegments` phân loại quan hệ giữa hai đoạn $AB$ và $CD$ thành bốn trường hợp:
+`giaoHaiDuongThang` phân loại quan hệ giữa hai đoạn $AB$ và $CD$ thành bốn trường hợp:
 
 | Quan hệ | Điều kiện | Ví dụ |
 |---|---|---|
-| `CollinearOverlap` | $C$, $D$ đều nằm trên đường $AB$ và phần chung dài hơn `EPS` | đường mới đè lên đường cũ |
-| `Proper` | $C$, $D$ ở **hai phía thật sự** của $AB$ **và** $A$, $B$ ở hai phía của $CD$ | chữ X |
-| `Touch` | một đầu mút nằm trên đoạn kia | chữ T, chữ V |
-| `None` | không chạm | hai đoạn rời nhau |
+| `ChongLan` | $C$, $D$ đều nằm trên đường $AB$ và phần chung dài hơn `EPS` | đường mới đè lên đường cũ |
+| `CatTrong` | $C$, $D$ ở **hai phía thật sự** của $AB$ **và** $A$, $B$ ở hai phía của $CD$ | chữ X |
+| `ChamDauMut` | một đầu mút nằm trên đoạn kia | chữ T, chữ V |
+| `KhongGiao` | không chạm | hai đoạn rời nhau |
 
 Với chữ X, giao điểm tính bằng $\lambda = \dfrac{d_3}{d_3 - d_4}$ — mục code khó chứng minh công
-thức này. `strictlyOpposite(u, v)` yêu cầu cả hai giá trị **vượt** `EPS` với dấu ngược nhau.
+thức này. `traiDauRoRang(u, v)` yêu cầu cả hai giá trị **vượt** `EPS` với dấu ngược nhau.
 
-**Checkpoint 2.** Với $A(0,0)$, $B(200,200)$, $C(0,200)$, $D(200,0)$: `intersectSegments` phải trả
-`Proper`, $\lambda = 0{,}5$, giao điểm (100, 100). Với $C(100,100)$, $D(200,0)$ phải trả `Touch`.
-Với $A(0,0)$, $B(100,0)$, $C(50,0)$, $D(150,0)$ phải trả `CollinearOverlap`.
+**Checkpoint 2.** Với $A(0,0)$, $B(200,200)$, $C(0,200)$, $D(200,0)$: `giaoHaiDuongThang` phải trả
+`CatTrong`, $\lambda = 0{,}5$, giao điểm (100, 100). Với $C(100,100)$, $D(200,0)$ phải trả `ChamDauMut`.
+Với $A(0,0)$, $B(100,0)$, $C(50,0)$, $D(150,0)$ phải trả `ChongLan`.
 
-## Bước 3: `Graph` và bộ test tự viết
+## Bước 3: `DoThi` và bộ test tự viết
 
 ### 1. Mục tiêu
 
-`Graph` là cấu trúc trung tâm. Những thuật toán khác không tự quản lý danh sách node/edge mà làm việc thông qua các hàm của lớp này.
+`DoThi` là cấu trúc trung tâm. Những thuật toán khác không tự quản lý danh sách node/edge mà làm việc thông qua các hàm của lớp này.
 
 Hai file:
 
@@ -1355,10 +1357,9 @@ Hai file:
 include/ambulance/graph.hpp
 src/graph.cpp
 ```
+### 2. Vì sao cần `class DoThi`?
 
-### 2. Vì sao cần `class Graph`?
-
-Nếu mỗi thuật toán tự tạo một mảng node, một mảng edge và một danh sách kề riêng, dữ liệu rất dễ lệch nhau. `Graph` gom dữ liệu và thao tác vào một nơi:
+Nếu mỗi thuật toán tự tạo một mảng node, một mảng edge và một danh sách kề riêng, dữ liệu rất dễ lệch nhau. `DoThi` gom dữ liệu và thao tác vào một nơi:
 
 - thêm node/cạnh;
 - xóa node/cạnh;
@@ -1368,57 +1369,53 @@ Nếu mỗi thuật toán tự tạo một mảng node, một mảng edge và m�
 - tách cạnh khi cần chèn giao điểm;
 - xóa toàn bộ đồ thị.
 
-Thuật toán gọi hàm của Graph thay vì tự sửa các map nội bộ.
+Thuật toán gọi hàm của DoThi thay vì tự sửa các map nội bộ.
 
-### 3. `Node` và `Edge`
+### 3. `Dinh` và `Canh`
 
-`Node` gồm ID, label, tọa độ và cờ giao lộ. `Edge` gồm ID, hai node đầu cuối, loại đường, tốc độ, độ dài, giờ và phút.
+`Dinh` gồm ID, label, tọa độ và cờ giao lộ. `Canh` gồm ID, hai node đầu cuối, loại đường, tốc độ, độ dài, giờ và phút.
 
 ```cpp
-int dinhKeTiep = canh.other(dinhHienTai);
+int dinhKeTiep = canh.layDinhConLai(dinhHienTai);
 ```
-
 Nếu `dinhHienTai` là `canh.u`, hàm trả `canh.v`, ngược lại trả `canh.u`. Cạnh vô hướng nên một cạnh phục vụ cả hai hướng.
 
 ### 4. Danh sách kề `adj_`
 
 ```cpp
-map<int, set<int>> adj_;
+map<int, set<int>> danhSachKe_;
 ```
-
 - Khóa `int`: ID node.
 - Giá trị `set<int>`: những ID cạnh nối với node.
 
 Ví dụ:
 
 ```text
-adj_[5] = {12, 14, 20}
+danhSachKe_[5] = {12, 14, 20}
 ```
-
 Nghĩa là node 5 nối với ba cạnh có ID 12, 14 và 20. Muốn biết node kế tiếp, lấy từng cạnh rồi gọi `other(5)`.
 
-Cách lưu cạnh kề thay vì node kề phù hợp vì mỗi cạnh có trọng số/thông tin riêng. Dijkstra cần lấy `timeH` của cạnh.
+Cách lưu cạnh kề thay vì node kề phù hợp vì mỗi cạnh có trọng số/thông tin riêng. Dijkstra cần lấy `thoiGianGio` của cạnh.
 
 ### 5. Vì sao `map` thay vì mảng?
 
-ID node có thể không liên tục do người dùng thêm/xóa. Ví dụ node còn ID 0, 2, 8, 11. `nodeCount()` bằng 4 chứ không phải 12. `map` tra theo ID mà không yêu cầu ID phải liên tiếp.
+ID node có thể không liên tục do người dùng thêm/xóa. Ví dụ node còn ID 0, 2, 8, 11. `soLuongDinh()` bằng 4 chứ không phải 12. `map` tra theo ID mà không yêu cầu ID phải liên tiếp.
 
 ### 6. Thêm node
 
 Chữ ký chính:
 
 ```cpp
-bool addNode(double x, double y, int& newNodeId);
-bool addNode(double x, double y, const string& label,
-             bool isIntersection, int& newNodeId);
+bool themDinh(double x, double y, int& newNodeId);
+bool themDinh(double x, double y, const string& nhan,
+             bool laGiaoLo, int& newNodeId);
 ```
-
 Một hàm là phiên bản ngắn, hàm kia cho phép gán nhãn và cờ giao lộ. `newNodeId` truyền bằng tham chiếu để hàm ghi ID mới ra ngoài.
 
 Quy trình ý tưởng:
 
 1. Cấp ID bằng `nextNodeId_`.
-2. Tạo `Node` với tọa độ và thuộc tính.
+2. Tạo `Dinh` với tọa độ và thuộc tính.
 3. Đưa node vào `nodes_`.
 4. Tạo danh sách kề rỗng trong `adj_`.
 5. Ghi ID mới vào `newNodeId`.
@@ -1426,18 +1423,17 @@ Quy trình ý tưởng:
 ### 7. Thêm cạnh
 
 ```cpp
-bool addEdge(int u, int v, RoadType type, double lengthKm,
+bool themCanh(int u, int v, LoaiDuong type, double lengthKm,
              double speedKmh, int& newEdgeId);
 ```
-
 Quy trình:
 
 1. Kiểm tra hai đầu mút có tồn tại.
 2. Kiểm tra cạnh không tự nối một node vào chính nó.
 3. Kiểm tra độ dài và tốc độ hợp lệ/hữu hạn.
-4. Nếu tốc độ không dương, lấy `defaultSpeedKmh(type)`.
-5. Tính `timeH = lengthKm / speedKmh` và đổi ra phút.
-6. Tạo Edge, lưu vào `edges_`.
+4. Nếu tốc độ không dương, lấy `tocDoMacDinhKmH(type)`.
+5. Tính `thoiGianGio = lengthKm / speedKmh` và đổi ra phút.
+6. Tạo Canh, lưu vào `edges_`.
 7. Thêm edge ID vào `adj_[u]` và `adj_[v]`.
 
 Vì đồ thị vô hướng, phải thêm ID cạnh vào danh sách kề của cả hai đầu.
@@ -1445,50 +1441,47 @@ Vì đồ thị vô hướng, phải thêm ID cạnh vào danh sách kề của 
 ### 8. Thêm cạnh có thời gian đã biết
 
 ```cpp
-bool addEdgeWithTime(int u, int v, RoadType type,
-                     double lengthKm, double timeMin,
+bool themCanhCoThoiGian(int u, int v, LoaiDuong type,
+                     double lengthKm, double thoiGianPhut,
                      int& newEdgeId);
 ```
-
 Dùng cho dữ liệu HCMUE. Hàm nhận `timeMin` có sẵn, giữ nó làm trọng số và suy ra tốc độ phù hợp. Cách này giúp thời gian trong thuật toán khớp file JSON.
 
 ### 9. Xóa cạnh và xóa node
 
 Xóa cạnh cần thực hiện đồng bộ:
 
-1. Tìm Edge.
+1. Tìm Canh.
 2. Xóa edge ID khỏi `adj_[u]`.
 3. Xóa edge ID khỏi `adj_[v]`.
-4. Xóa Edge khỏi `edges_`.
+4. Xóa Canh khỏi `edges_`.
 
-Xóa node cần xóa tất cả cạnh kề trước, sau đó xóa node và danh sách kề. Nếu chỉ xóa node khỏi `nodes_` mà để lại cạnh, Graph sẽ có dữ liệu mồ côi.
+Xóa node cần xóa tất cả cạnh kề trước, sau đó xóa node và danh sách kề. Nếu chỉ xóa node khỏi `nodes_` mà để lại cạnh, DoThi sẽ có dữ liệu mồ côi.
 
 ### 10. Hàm đọc dữ liệu
 
 ```cpp
-bool getNode(int nodeId, Node& result) const;
-bool getEdge(int edgeId, Edge& result) const;
-vector<Edge> getIncidentEdges(int nodeId) const;
+bool layDinh(int maDinh, Dinh& result) const;
+bool layCanh(int edgeId, Canh& result) const;
+vector<Canh> layDanhSachCanhLienKe(int maDinh) const;
 ```
-
 Các hàm đọc trả `bool` để báo có tìm thấy phần tử. Kết quả ghi qua tham chiếu `result`.
 
 Mẫu sử dụng:
 
 ```cpp
-Node node;
-if (graph.getNode(nodeId, node)) {
+Dinh node;
+if (graph.layDinh(maDinh, node)) {
     // Có node để dùng.
 }
 ```
-
 ### 11. `nodeIds()` và `edgeIds()`
 
-Hai hàm này tạo vector ID từ các map. Thuật toán dùng danh sách ID thay vì duyệt trực tiếp map nội bộ. `nodeCount()` và `edgeCount()` trả số lượng phần tử kiểu `int`.
+Hai hàm này tạo vector ID từ các map. Thuật toán dùng danh sách ID thay vì duyệt trực tiếp map nội bộ. `soLuongDinh()` và `edgeCount()` trả số lượng phần tử kiểu `int`.
 
 ### 12. Bất biến của đồ thị
 
-Một Graph hợp lệ phải đảm bảo:
+Một DoThi hợp lệ phải đảm bảo:
 
 - Mọi edge có hai đầu node tồn tại.
 - Mọi edge xuất hiện trong danh sách kề của cả hai đầu.
@@ -1505,10 +1498,10 @@ Một Graph hợp lệ phải đảm bảo:
 ### 14. Các lỗi dễ gặp
 
 - Chỉ thêm cạnh vào adjacency của một đầu -> đồ thị có vẻ đi được một chiều.
-- Xóa Edge nhưng quên xóa ID ở hai adjacency -> Dijkstra có thể hỏi một edge không còn.
+- Xóa Canh nhưng quên xóa ID ở hai adjacency -> Dijkstra có thể hỏi một edge không còn.
 - Dùng ID làm chỉ số vector -> sai khi ID không liên tục.
 - Nhầm số node với ID lớn nhất.
-- Sửa `nodes_` hoặc `edges_` trực tiếp bên ngoài Graph -> mất đồng bộ.
+- Sửa `nodes_` hoặc `edges_` trực tiếp bên ngoài DoThi -> mất đồng bộ.
 
 **Checkpoint:** chạy nhóm `test_phase1_graph`. Thử thêm hai node, thêm một cạnh, lấy danh sách cạnh kề từ cả hai đầu, xóa cạnh và kiểm tra invariants.
 
@@ -1524,7 +1517,6 @@ Hai file:
 include/ambulance/planar_insert.hpp
 src/planar_insert.cpp
 ```
-
 Phần Web cũng có module tương tự trong `web/js/core/planar_insert.js`, vì thao tác kéo/thả và vẽ diễn ra trong trình duyệt. C++ vẫn cung cấp phần thuật toán cho các luồng được expose qua CoreApi; không nên mặc định hai file là bản sao từng dòng.
 
 ### 2. Đoạn thẳng và polyline
@@ -1534,7 +1526,6 @@ Một đoạn thẳng có hai điểm đầu/cuối. Một polyline là chuỗi 
 ```text
 A o----o----o----o B
 ```
-
 Polyline giúp một tuyến có đường cong. Mỗi cặp điểm liên tiếp tạo thành một đoạn để kiểm tra giao cắt.
 
 ### 3. Ý tưởng thêm đường
@@ -1547,7 +1538,7 @@ Giả sử người dùng vẽ tuyến từ A đến B:
 4. Nếu giao điểm đủ gần node đã có, dùng node đó; nếu không, tạo node giao lộ.
 5. Chia tuyến mới thành các đoạn giữa những node liên tiếp.
 6. Chia cạnh cũ nếu giao điểm nằm giữa cạnh.
-7. Thêm các cạnh mới vào Graph.
+7. Thêm các cạnh mới vào DoThi.
 
 Kết quả là mọi giao điểm giao thông được biểu diễn thành node.
 
@@ -1561,7 +1552,6 @@ A o----------------o B
          \
           \------ C
 ```
-
 Nếu hai đường giao nhau ở J nhưng không tạo node J, xe không thể rẽ tại đó. Sau khi chia:
 
 ```text
@@ -1570,8 +1560,7 @@ A o------o J------o B
           |
           o C
 ```
-
-Graph có những cạnh riêng: A-J, J-B và J-C. Khi Dijkstra đến J, nó có thể chọn mọi cạnh kề.
+DoThi có những cạnh riêng: A-J, J-B và J-C. Khi Dijkstra đến J, nó có thể chọn mọi cạnh kề.
 
 ### 5. Chống tạo node gần trùng
 
@@ -1581,7 +1570,7 @@ Người dùng có thể click lệch vài pixel so với giao điểm/node hi�
 
 ### 6. Chia cạnh cũ
 
-Khi giao điểm nằm giữa cạnh cũ, module gọi `splitEdgeAt()`:
+Khi giao điểm nằm giữa cạnh cũ, module gọi `tachCanhTaiDinh()`:
 
 - Xóa cạnh cũ.
 - Tạo hai cạnh mới cùng nối qua node giao điểm.
@@ -1629,7 +1618,7 @@ Web có thể dùng kết quả này để cập nhật trạng thái hoặc hi�
 
 ### 1. Mục tiêu
 
-`shortest_path` tìm đường có tổng **thời gian di chuyển** nhỏ nhất trên Graph. Mỗi cạnh lưu `timeH` (giờ), vì vậy Dijkstra cộng thời gian chứ không cộng chiều dài km.
+`shortest_path` tìm đường có tổng **thời gian di chuyển** nhỏ nhất trên DoThi. Mỗi cạnh lưu `thoiGianGio` (giờ), vì vậy Dijkstra cộng thời gian chứ không cộng chiều dài km.
 
 Hai file:
 
@@ -1637,47 +1626,43 @@ Hai file:
 include/ambulance/shortest_path.hpp
 src/shortest_path.cpp
 ```
-
-Các hàm chính (tên hàm và kiểu dữ liệu giữ tiếng Anh; tên tham số đã chuyển sang tiếng Việt không dấu):
+Các hàm chính dùng tên tiếng Việt không dấu, ngoại trừ `dijkstra()` theo quy ước giữ nguyên:
 
 ```cpp
-bool dijkstra(const Graph& doThi, int dinhNguon,
-              ShortestPathTree& ketQua);
-bool pathFromTree(const Graph& doThi, const ShortestPathTree& cayDuongDi,
-                  int dinhDich, PathResult& ketQua);
-PathResult reversePath(const PathResult& duongDi);
-bool findShortestPath(const Graph& doThi, int dinhNguon, int dinhDich,
-                      PathResult& ketQua);
-bool allPairsDijkstra(const Graph& doThi, DistanceMatrix& maTranKetQua);
+bool dijkstra(const DoThi& doThi, int dinhNguon,
+              CayDuongDiNganNhat& ketQua);
+bool truyVetDuongDi(const DoThi& doThi, const CayDuongDiNganNhat& cayDuongDi,
+                  int dinhDich, KetQuaDuongDi& ketQua);
+KetQuaDuongDi daoNguocDuongDi(const KetQuaDuongDi& duongDi);
+bool timDuongDiNganNhatTrenDoThi(const DoThi& doThi, int dinhNguon, int dinhDich,
+                      KetQuaDuongDi& ketQua);
+bool dijkstraTatCaCapDinh(const DoThi& doThi, MaTranKhoangCach& maTranKetQua);
 ```
-
-`findShortestPath()` là hàm thuật toán C++. `CoreApi::shortestPath()` là hàm nhận ID từ Web, gọi thuật toán rồi tạo JSON. Hai hàm có tên gần nhau nhưng nhiệm vụ khác nhau.
+`timDuongDiNganNhatTrenDoThi()` là hàm thuật toán C++. `CoreApi::timDuongDiNganNhat()` là hàm nhận ID từ Web, gọi thuật toán rồi tạo JSON. Hai hàm có tên gần nhau nhưng nhiệm vụ khác nhau.
 
 ### 2. Dữ liệu cần lưu
 
 ```cpp
-struct ShortestPathTree {
-    int source = -1;
+struct CayDuongDiNganNhat {
+    int maDinhNguon = -1;
     std::map<int, double> dist;
-    std::map<int, int> parentNode;
+    std::map<int, int> dinhCha;
 };
 ```
-
 - `source`: ID đỉnh bắt đầu.
 - `dist[maDinh]`: thời gian ngắn nhất từ nguồn đến đỉnh đó.
-- `parentNode[maDinh]`: ID đỉnh đứng ngay trước đỉnh đó trên đường đi tốt nhất.
+- `dinhCha[maDinh]`: ID đỉnh đứng ngay trước đỉnh đó trên đường đi tốt nhất.
 
-`parentNode` giống mảng `trade[]` trong bài Dijkstra bạn học. Khi tìm được đường tốt hơn đến một đỉnh, thuật toán lưu đỉnh vừa đi từ đó vào `parentNode`.
+`dinhCha` giống mảng `trade[]` trong bài Dijkstra bạn học. Khi tìm được đường tốt hơn đến một đỉnh, thuật toán lưu đỉnh vừa đi từ đó vào `dinhCha`.
 
-### 3. `INFINITE_TIME` có nghĩa là gì?
+### 3. `THOI_GIAN_VO_CUNG` có nghĩa là gì?
 
 Trong bài Dijkstra mẫu, bạn có thể gán `d[i]` bằng một số rất lớn để biểu diễn đỉnh chưa tới được. Bản này gom quy ước đó thành một hằng có tên:
 
 ```cpp
-const double INFINITE_TIME = 1e15;
+const double THOI_GIAN_VO_CUNG = 1e15;
 ```
-
-Hằng được khai báo một lần trong `shortest_path.hpp`. Các module khác chỉ dùng tên `INFINITE_TIME`, không cần ghi lại con số dài. Trong `dijkstra()`, mọi đỉnh được gán `INFINITE_TIME`; riêng đỉnh nguồn được gán `0.0`. Khi trả kết quả JSON, CoreApi đổi trường hợp không có đường thành `null`.
+Hằng được khai báo một lần trong `shortest_path.hpp`. Các module khác chỉ dùng tên `THOI_GIAN_VO_CUNG`, không cần ghi lại con số dài. Trong `dijkstra()`, mọi đỉnh được gán `THOI_GIAN_VO_CUNG`; riêng đỉnh nguồn được gán `0.0`. Khi trả kết quả JSON, CoreApi đổi trường hợp không có đường thành `null`.
 
 ### 4. Thuật toán Dijkstra trong source hiện tại
 
@@ -1686,37 +1671,36 @@ Bản này dùng cách tìm đỉnh chưa xét có thời gian nhỏ nhất bằ
 **Bước 1: Khởi tạo.**
 
 ```cpp
-ketQua = ShortestPathTree();
+ketQua = CayDuongDiNganNhat();
 
 vector<int> danhSachMaDinh = doThi.nodeIds();
-int soLuongDinh = doThi.nodeCount();
+int soLuongDinh = doThi.soLuongDinh();
 vector<bool> daXet(soLuongDinh, false);
 
 for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
     int maDinh = danhSachMaDinh[chiSoDinh];
-    ketQua.dist[maDinh] = INFINITE_TIME;
-    ketQua.parentNode[maDinh] = -1;
+    ketQua.dist[maDinh] = THOI_GIAN_VO_CUNG;
+    ketQua.dinhCha[maDinh] = -1;
 }
 
-ketQua.source = dinhNguon;
+ketQua.maDinhNguon = dinhNguon;
 ketQua.dist[dinhNguon] = 0.0;
 ```
-
 Giải thích:
 
-- `danhSachMaDinh` lưu các ID thật của Graph.
+- `danhSachMaDinh` lưu các ID thật của DoThi.
 - `daXet[i]` cho biết đỉnh ở vị trí `i` đã được chọn chưa.
 - `dist` lưu thời gian; lúc đầu mọi đỉnh đều chưa tới được.
 - Đỉnh nguồn có thời gian bằng 0.
 
-Khác với bài thực hành dùng mảng `d[100]`, dự án lưu khoảng cách bằng `map<int, double>` vì ID node do Graph quản lý và có thể không liên tục.
+Khác với bài thực hành dùng mảng `d[100]`, dự án lưu khoảng cách bằng `map<int, double>` vì ID node do DoThi quản lý và có thể không liên tục.
 
 **Bước 2: Chọn đỉnh chưa xét có thời gian nhỏ nhất.**
 
 ```cpp
 for (int buoc = 0; buoc < soLuongDinh; buoc++) {
     int viTriDinhNhoNhat = -1;
-    double thoiGianNhoNhat = INFINITE_TIME;
+    double thoiGianNhoNhat = THOI_GIAN_VO_CUNG;
 
     for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
         int maDinh = danhSachMaDinh[chiSoDinh];
@@ -1735,7 +1719,6 @@ for (int buoc = 0; buoc < soLuongDinh; buoc++) {
     daXet[viTriDinhNhoNhat] = true;
     int dinhHienTai = danhSachMaDinh[viTriDinhNhoNhat];
 ```
-
 Đọc đoạn này theo thứ tự:
 
 1. Ban đầu chưa chọn được đỉnh nào nên `viTriDinhNhoNhat = -1`.
@@ -1748,28 +1731,27 @@ for (int buoc = 0; buoc < soLuongDinh; buoc++) {
 **Bước 3: Duyệt cạnh kề và cập nhật thời gian.**
 
 ```cpp
-vector<Edge> danhSachCanhKe = doThi.getIncidentEdges(dinhHienTai);
+vector<Canh> danhSachCanhKe = doThi.layDanhSachCanhLienKe(dinhHienTai);
 int soLuongCanhKe = danhSachCanhKe.size();
 
 for (int chiSoCanh = 0; chiSoCanh < soLuongCanhKe; chiSoCanh++) {
-    Edge canh = danhSachCanhKe[chiSoCanh];
-    int dinhKeTiep = canh.other(dinhHienTai);
+    Canh canh = danhSachCanhKe[chiSoCanh];
+    int dinhKeTiep = canh.layDinhConLai(dinhHienTai);
 
-    double thoiGianMoi = ketQua.dist[dinhHienTai] + canh.timeH;
+    double thoiGianMoi = ketQua.dist[dinhHienTai] + canh.thoiGianGio;
 
     if (thoiGianMoi < ketQua.dist[dinhKeTiep]) {
         ketQua.dist[dinhKeTiep] = thoiGianMoi;
-        ketQua.parentNode[dinhKeTiep] = dinhHienTai;
+        ketQua.dinhCha[dinhKeTiep] = dinhHienTai;
     }
 }
 ```
-
 Ý nghĩa:
 
-1. `getIncidentEdges()` lấy các cạnh nối trực tiếp với đỉnh hiện tại.
+1. `layDanhSachCanhLienKe()` lấy các cạnh nối trực tiếp với đỉnh hiện tại.
 2. `canh.other(dinhHienTai)` lấy ID đỉnh ở đầu còn lại của cạnh.
 3. `thoiGianMoi` bằng thời gian tới đỉnh hiện tại cộng thời gian đi qua cạnh.
-4. Nếu thời gian mới tốt hơn thời gian cũ, cập nhật `dist` và lưu đỉnh cha trong `parentNode`.
+4. Nếu thời gian mới tốt hơn thời gian cũ, cập nhật `dist` và lưu đỉnh cha trong `dinhCha`.
 
 Sau khi duyệt xong các cạnh kề, quay lại bước chọn đỉnh nhỏ nhất. Mỗi đỉnh được chọn tối đa một lần.
 
@@ -1777,15 +1759,15 @@ Sau khi duyệt xong các cạnh kề, quay lại bước chọn đỉnh nhỏ n
 
 | Bài Dijkstra mẫu | Dự án |
 |---|---|
-| `g[u]` | `doThi.getIncidentEdges(dinhHienTai)` |
-| Trọng số cạnh | `canh.timeH` là thời gian cạnh |
+| `g[u]` | `doThi.layDanhSachCanhLienKe(dinhHienTai)` |
+| Trọng số cạnh | `canh.thoiGianGio` là thời gian cạnh |
 | Đỉnh kế tiếp `v` | `canh.other(dinhHienTai)` |
 | `d[u]` - thời gian tới đỉnh đang xét | `ketQua.dist[dinhHienTai]` |
 | `d[v]` - thời gian tới đỉnh kế tiếp | `ketQua.dist[dinhKeTiep]` |
-| `trade[v]` - đỉnh trước `v` | `ketQua.parentNode[dinhKeTiep]` |
+| `trade[v]` - đỉnh trước `v` | `ketQua.dinhCha[dinhKeTiep]` |
 | Chọn node có `d` nhỏ nhất | Hai vòng `for` tìm `viTriDinhNhoNhat` |
 
-Bài thực hành có thể dùng mảng vì ID node thường là các số liên tiếp. Dự án dùng `Graph` và `map` vì node có thể thêm/xóa. Ý tưởng Dijkstra vẫn giống bài bạn học.
+Bài thực hành có thể dùng mảng vì ID node thường là các số liên tiếp. Dự án dùng `DoThi` và `map` vì node có thể thêm/xóa. Ý tưởng Dijkstra vẫn giống bài bạn học.
 
 ### 6. Độ phức tạp của phiên bản hiện tại
 
@@ -1795,7 +1777,7 @@ $$O(V^2 + E)$$
 
 Đây là lựa chọn có chủ đích cho mạng HCMUE nhỏ (26 đỉnh). Phiên bản dùng `priority_queue` có thể phù hợp hơn với đồ thị rất lớn, nhưng không cần thiết cho quy mô hiện tại và khó đọc hơn với người mới học.
 
-### 7. Truy vết đường đi bằng `parentNode`
+### 7. Truy vết đường đi bằng `dinhCha`
 
 Sau khi Dijkstra kết thúc, ta lần ngược từ đích về nguồn:
 
@@ -1803,12 +1785,12 @@ Sau khi Dijkstra kết thúc, ta lần ngược từ đích về nguồn:
 int dinhHienTai = dinhDich;
 ketQua.nodes.push_back(dinhHienTai);
 
-while (dinhHienTai != cayDuongDi.source) {
-    int dinhCha = cayDuongDi.parentNode.at(dinhHienTai);
+while (dinhHienTai != cayDuongDi.maDinhNguon) {
+    int dinhCha = cayDuongDi.dinhCha.layPhanTu(dinhHienTai);
     int maCanh = doThi.findEdge(dinhHienTai, dinhCha);
 
-    Edge canh;
-    if (!doThi.getEdge(maCanh, canh)) {
+    Canh canh;
+    if (!doThi.layCanh(maCanh, canh)) {
         return false;
     }
 
@@ -1821,50 +1803,45 @@ while (dinhHienTai != cayDuongDi.source) {
 reverse(ketQua.nodes.begin(), ketQua.nodes.end());
 reverse(ketQua.edges.begin(), ketQua.edges.end());
 ```
-
 Ví dụ khi lần ngược:
 
 ```text
 Đích <- đỉnh 4 <- đỉnh 2 <- Nguồn
 ```
-
 Sau khi đảo danh sách:
 
 ```text
 Nguồn -> đỉnh 2 -> đỉnh 4 -> Đích
 ```
-
-`parentNode.at(dinhHienTai)` lấy đỉnh cha đã được Dijkstra lưu trước đó. `.at()` được dùng vì `pathFromTree()` chỉ đọc cây kết quả, không thay đổi nó.
+`dinhCha.at(dinhHienTai)` lấy đỉnh cha đã được Dijkstra lưu trước đó. `.at()` được dùng vì `truyVetDuongDi()` chỉ đọc cây kết quả, không thay đổi nó.
 
 ### 8. Đường đi không tồn tại
 
-Nếu `cayDuongDi.dist[dinhDich]` vẫn lớn hơn hoặc bằng `INFINITE_TIME`, Dijkstra không tìm thấy đường. `pathFromTree()` trả về thành công về mặt xử lý nhưng để `reachable = false`; phía CoreApi chuyển thời gian không hữu hạn thành `null` trong JSON. Đây là trường hợp đồ thị không có đường nối, không phải lỗi cú pháp.
+Nếu `cayDuongDi.dist[dinhDich]` vẫn lớn hơn hoặc bằng `THOI_GIAN_VO_CUNG`, Dijkstra không tìm thấy đường. `truyVetDuongDi()` trả về thành công về mặt xử lý nhưng để `reachable = false`; phía CoreApi chuyển thời gian không hữu hạn thành `null` trong JSON. Đây là trường hợp đồ thị không có đường nối, không phải lỗi cú pháp.
 
-### 9. `reversePath()` - tuyến quay về trạm gốc
+### 9. `daoNguocDuongDi()` - tuyến quay về trạm gốc
 
 Đồ thị của đồ án là vô hướng. Nếu xe đi:
 
 ```text
 S -> J1 -> J2 -> A
 ```
-
 thì xe quay về theo đường:
 
 ```text
 A -> J2 -> J1 -> S
 ```
+`daoNguocDuongDi()` sao chép kết quả rồi đảo danh sách node và cạnh. Không cần chạy Dijkstra lần thứ hai để quay về vì đường là hai chiều.
 
-`reversePath()` sao chép kết quả rồi đảo danh sách node và cạnh. Không cần chạy Dijkstra lần thứ hai để quay về vì đường là hai chiều.
+### 10. `timDuongDiNganNhatTrenDoThi()` và `dijkstraTatCaCapDinh()`
 
-### 10. `findShortestPath()` và `allPairsDijkstra()`
+`timDuongDiNganNhatTrenDoThi()` gộp hai bước: chạy Dijkstra từ `dinhNguon`, sau đó dùng `truyVetDuongDi()` để lấy đường đến `dinhDich`.
 
-`findShortestPath()` gộp hai bước: chạy Dijkstra từ `dinhNguon`, sau đó dùng `pathFromTree()` để lấy đường đến `dinhDich`.
-
-`allPairsDijkstra()` tạo ma trận thời gian giữa mọi cặp node bằng cách chạy Dijkstra từ từng đỉnh:
+`dijkstraTatCaCapDinh()` tạo ma trận thời gian giữa mọi cặp node bằng cách chạy Dijkstra từ từng đỉnh:
 
 ```cpp
 for (int chiSoNguon = 0; chiSoNguon < soLuongDinh; chiSoNguon++) {
-    ShortestPathTree cayDuongDi;
+    CayDuongDiNganNhat cayDuongDi;
     int maDinhNguon = maTranKetQua.nodeIds[chiSoNguon];
     dijkstra(doThi, maDinhNguon, cayDuongDi);
 
@@ -1875,19 +1852,18 @@ for (int chiSoNguon = 0; chiSoNguon < soLuongDinh; chiSoNguon++) {
     }
 }
 ```
-
 Nếu có `n` node thì chạy Dijkstra `n` lần. Đây không phải Floyd-Warshall; dự án không có hàm Floyd-Warshall. `maTranKetQua.nodeIds[i]` cho biết hàng/cột `i` ứng với ID node nào; không được mặc định chỉ số vector chính là ID node.
 
 ### 11. Bài tập tự kiểm tra
 
-1. Vì sao Dijkstra dùng `timeH`, không dùng `lengthKm` trực tiếp?
+1. Vì sao Dijkstra dùng `thoiGianGio`, không dùng `lengthKm` trực tiếp?
 2. `daXet[i]` có ý nghĩa gì?
 3. Vì sao cần cả `viTriDinhNhoNhat` và `dinhHienTai`?
 4. `thoiGianMoi` được tính như thế nào?
-5. `parentNode` lưu thông tin gì?
+5. `dinhCha` lưu thông tin gì?
 6. Vì sao phải đảo danh sách node và cạnh sau khi truy vết?
 7. Độ phức tạp phiên bản Dijkstra hiện tại là bao nhiêu?
-8. `allPairsDijkstra()` khác Floyd-Warshall ở điểm nào?
+8. `dijkstraTatCaCapDinh()` khác Floyd-Warshall ở điểm nào?
 
 **Checkpoint:** chạy `test_phase3_paths_stations`. Kiểm tra đường ưu tiên, đường không tồn tại, `nodes.size() == edges.size() + 1`, ma trận đối xứng và K-Center Exact từ ma trận này.
 
@@ -1911,7 +1887,7 @@ $$
 
 ### 2. Vì sao gọi là Exact?
 
-`calculateStationPlacement()` thử tất cả tổ hợp `k` node có thể làm trạm. Khi đã xét hết tổ hợp, phương án có `maxTimeMin` nhỏ nhất là nghiệm tối ưu trong mô hình Graph hiện tại.
+`tinhViTriDatTramChinhXac()` thử tất cả tổ hợp `k` node có thể làm trạm. Khi đã xét hết tổ hợp, phương án có `maxTimeMin` nhỏ nhất là nghiệm tối ưu trong mô hình DoThi hiện tại.
 
 Số tổ hợp là:
 
@@ -1924,31 +1900,30 @@ Ví dụ `n=10`, `k=2` thì có 45 tổ hợp. Với 26 node, `k=2` có 325 tổ
 ### 3. Dữ liệu kết quả
 
 ```cpp
-struct StationAssignment {
-    int nodeId = -1;
-    int stationNodeId = -1;
-    double timeMin = 0.0;
+struct PhanCongTram {
+    int maDinh = -1;
+    int maTram = -1;
+    double thoiGianPhut = 0.0;
 };
 
-struct ExactPlacementResult {
-    std::vector<int> stationNodeIds;
-    double maxTimeMin = 0.0;
-    bool exact = true;
-    std::vector<StationAssignment> assignments;
+struct KetQuaDatTramChinhXac {
+    std::vector<int> danhSachMaTram;
+    double thoiGianLonNhatPhut = 0.0;
+    bool chinhXac = true;
+    std::vector<PhanCongTram> danhSachPhanCong;
 };
 ```
-
-Tên struct và các trường dữ liệu giữ tiếng Anh để thống nhất giữa các module. Tên biến cục bộ trong thuật toán dùng tiếng Việt không dấu.
+Struct, trường dữ liệu và biến nội bộ dùng tiếng Việt không dấu. Các khóa JSON ở ranh giới API vẫn giữ nguyên tiếng Anh.
 
 ### 4. Vì sao K-Center cần ma trận khoảng cách?
 
-Nếu mỗi tổ hợp lại chạy Dijkstra nhiều lần, công việc bị lặp lại. `allPairsDijkstra()` tính trước thời gian từ mọi node đến mọi node. K-Center chỉ cần tra `maTranThoiGian.time[i][j]`.
+Nếu mỗi tổ hợp lại chạy Dijkstra nhiều lần, công việc bị lặp lại. `dijkstraTatCaCapDinh()` tính trước thời gian từ mọi node đến mọi node. K-Center chỉ cần tra `maTranThoiGian.time[i][j]`.
 
 `maTranThoiGian.nodeIds[i]` cho biết hàng/cột `i` tương ứng node ID nào. Không được mặc định index `i` chính là node ID.
 
-### 5. Các biến chính trong `searchStations()`
+### 5. Các biến chính trong `timToHopTram()`
 
-`searchStations()` dùng đệ quy để thử các tổ hợp. Các tham số có ý nghĩa:
+`timToHopTram()` dùng đệ quy để thử các tổ hợp. Các tham số có ý nghĩa:
 
 | Tên biến | Ý nghĩa |
 |---|---|
@@ -1983,7 +1958,6 @@ if (soTramDaChon == soTramCanDat) {
     return;
 }
 ```
-
 Khi đã có đủ `k` trạm:
 
 1. Duyệt mọi đỉnh.
@@ -2007,13 +1981,12 @@ for (int chiSoTram = viTriBatDau;
     }
 
     cacViTriTramDangChon.push_back(chiSoTram);
-    searchStations(maTranThoiGian, soTramCanDat, chiSoTram + 1,
+    timToHopTram(maTranThoiGian, soTramCanDat, chiSoTram + 1,
                    cacViTriTramDangChon, thoiGianDenTramGanNhat,
                    phuongAnTotNhat, thoiGianXaNhatTotNhat);
     cacViTriTramDangChon.pop_back();
 }
 ```
-
 Giải thích:
 
 - Vòng `chiSoTram` thử một vị trí làm trạm tiếp theo.
@@ -2025,40 +1998,39 @@ Giải thích:
 
 Đây là cách viết backtracking dễ nhìn: **thêm lựa chọn -> đi sâu -> bỏ lựa chọn**.
 
-### 8. Hàm `calculateStationPlacement()` trong C++
+### 8. Hàm `tinhViTriDatTramChinhXac()` trong C++
 
-Lưu ý: hàm thuật toán C++ tên `calculateStationPlacement()`. `CoreApi::placeStationsExact()` là hàm ở tầng giao tiếp Web/WASM gọi hàm thuật toán này rồi trả JSON.
+Lưu ý: hàm thuật toán C++ tên `tinhViTriDatTramChinhXac()`. `CoreApi::placeStationsExact()` là hàm ở tầng giao tiếp Web/WASM gọi hàm thuật toán này rồi trả JSON.
 
 Các bước:
 
 1. Xóa kết quả cũ.
-2. Kiểm tra Graph có node và `soTramCanDat` nằm trong `1..soLuongDinh`.
-3. Gọi `allPairsDijkstra()`.
+2. Kiểm tra DoThi có node và `soTramCanDat` nằm trong `1..soLuongDinh`.
+3. Gọi `dijkstraTatCaCapDinh()`.
 4. Tạo `cacViTriTramDangChon`, `phuongAnTotNhat` và bảng `thoiGianDenTramGanNhat`.
-5. Gọi `searchStations()` bắt đầu từ chỉ số 0.
-6. Nếu không tìm được nghiệm hữu hạn (`INFINITE_TIME`), trả `false`.
+5. Gọi `timToHopTram()` bắt đầu từ chỉ số 0.
+6. Nếu không tìm được nghiệm hữu hạn (`THOI_GIAN_VO_CUNG`), trả `false`.
 7. Chuyển các chỉ số trạm được chọn về node ID thật.
-8. Với từng node, tìm trạm gần nhất và tạo `StationAssignment`.
+8. Với từng node, tìm trạm gần nhất và tạo `PhanCongTram`.
 
 ### 9. Tại sao kiểm tra nghiệm hữu hạn?
 
-Nếu Graph bị chia thành các thành phần không liên thông và `k` không đủ trạm để phủ tất cả thành phần, một số node có khoảng cách `INFINITE_TIME` đến mọi trạm. Nghiệm minimax khi đó không hữu hạn. Hàm từ chối thay vì trả về một kết quả không thể phục vụ.
+Nếu DoThi bị chia thành các thành phần không liên thông và `k` không đủ trạm để phủ tất cả thành phần, một số node có khoảng cách `THOI_GIAN_VO_CUNG` đến mọi trạm. Nghiệm minimax khi đó không hữu hạn. Hàm từ chối thay vì trả về một kết quả không thể phục vụ.
 
 Mạng HCMUE được thiết kế liên thông nên tình huống này không xảy ra với dữ liệu chuẩn.
 
-### 10. `StationRegistry` - quản lý các trạm sau khi đặt
+### 10. `quanLyTram` - quản lý các trạm sau khi đặt
 
-K-Center chỉ chọn node nào làm trạm. `StationRegistry` quản lý biên chế xe thực tế:
+K-Center chỉ chọn node nào làm trạm. `quanLyTram` quản lý biên chế xe thực tế:
 
 ```cpp
-struct Station {
-    int nodeId = -1;
+struct Tram {
+    int maDinh = -1;
     int number = 0;
     int capacity = 2;
     int available = 2;
 };
 ```
-
 - `capacity`: tổng xe đặt tại trạm.
 - `available`: số xe hiện đang sẵn sàng.
 
@@ -2074,16 +2046,16 @@ Các thao tác chính:
 - `totalAvailable()`: tổng xe đang rảnh.
 - `consume()`: đánh dấu xe được sử dụng.
 - `resetAvailability()`: đưa số xe sẵn sàng về capacity.
-- `syncWithGraph()`: loại trạm nếu node của nó không còn trong Graph.
+- `dongBoVoiDoThi()`: loại trạm nếu node của nó không còn trong DoThi.
 
-Trong `stations.cpp`, các biến cục bộ cũng dùng tên tiếng Việt như `maDinh`, `soLuongXe`, `tramMoi`, `viTriTram`, `tongSoXe`. Thuộc tính `nodeId`, `capacity`, `available` được giữ tiếng Anh vì là trường dữ liệu của `Station`.
+Trong `stations.cpp`, các biến cục bộ cũng dùng tên tiếng Việt như `maDinh`, `soLuongXe`, `tramMoi`, `viTriTram`, `tongSoXe`. Các thuộc tính nội bộ của `Tram` dùng tên tiếng Việt; các khóa JSON chỉ được giữ tiếng Anh ở lớp chuyển đổi dữ liệu.
 
 ### 11. Phân biệt đặt trạm tự động và trạm người dùng chỉnh
 
 - Đặt trạm tự động: C++ tính vị trí theo K-Center Exact.
 - Người dùng đặt/chỉnh trạm trên Web: JavaScript quản lý thao tác giao diện và đồng bộ node/trạm khi gọi C++ cần lập kế hoạch.
 
-Không nhầm thuật toán K-Center với phần tạo danh sách xe. K-Center trả node trạm; `StationRegistry` mới quản lý bao nhiêu xe có ở từng trạm.
+Không nhầm thuật toán K-Center với phần tạo danh sách xe. K-Center trả node trạm; `quanLyTram` mới quản lý bao nhiêu xe có ở từng trạm.
 
 ### 12. Bài tập tự kiểm tra
 
@@ -2091,15 +2063,15 @@ Không nhầm thuật toán K-Center với phần tạo danh sách xe. K-Center 
 2. Vì sao `cacViTriTramDangChon.pop_back()` phải chạy sau lời gọi đệ quy?
 3. `thoiGianDenTramGanNhat` khác `maTranThoiGian.time` như thế nào?
 4. `capacity` khác `available` như thế nào?
-5. Tại sao Graph không liên thông có thể khiến K-Center không có nghiệm hữu hạn?
+5. Tại sao DoThi không liên thông có thể khiến K-Center không có nghiệm hữu hạn?
 
-**Checkpoint:** chạy `test_phase3_paths_stations`. Với cùng Graph và `k`, kết quả `stationNodeIds` phải cố định; mỗi node có đúng một assignment; `maxTimeMin` phải bằng giá trị lớn nhất trong các assignment.
+**Checkpoint:** chạy `test_phase3_paths_stations`. Với cùng DoThi và `k`, kết quả `maDinhTramIds` phải cố định; mỗi node có đúng một assignment; `maxTimeMin` phải bằng giá trị lớn nhất trong các assignment.
 
 ## Bước 7: `dispatch` - điều phối Greedy một lượt
 
 ### 1. Mục tiêu
 
-K-Center Exact trả về vị trí trạm; `StationRegistry` chứa số xe mỗi trạm có. `dispatch` nhận danh sách tai nạn và các trạm, rồi quyết định xe nào phục vụ tai nạn nào.
+K-Center Exact trả về vị trí trạm; `quanLyTram` chứa số xe mỗi trạm có. `dispatch` nhận danh sách tai nạn và các trạm, rồi quyết định xe nào phục vụ tai nạn nào.
 
 Hai file:
 
@@ -2107,22 +2079,20 @@ Hai file:
 include/ambulance/dispatch.hpp
 src/dispatch.cpp
 ```
-
 ### 2. Dữ liệu tai nạn
 
 ```cpp
-struct Accident {
-    int nodeId = -1;
+struct TaiNan {
+    int maDinh = -1;
     int totalPatients = 1;
     int rescuedCount = 0;
     int assignedCount = 0;
 
-    int remainingPatients() const;
-    int waitingPatients() const;
+    int soBenhNhanConLai() const;
+    int soBenhNhanDangCho() const;
     IncidentStatus status() const;
 };
 ```
-
 Ví dụ có 3 bệnh nhân, 1 người đã được xe đưa về, 1 người đang có xe nhận nhiệm vụ:
 
 - `totalPatients = 3`
@@ -2147,13 +2117,13 @@ Thuật toán tạo các cặp `(trạm, tai nạn)` có đường đi được.
 
 ### 4. Thứ tự ưu tiên khi bằng thời gian
 
-Comparator `compareDispatchPair()` sắp theo:
+Comparator `soSanhCapDieuPhoi()` sắp theo:
 
 1. `arrivalTimeMin` tăng dần.
 2. Nếu bằng nhau, `stationIndex` nhỏ hơn trước.
 3. Nếu vẫn bằng, `accidentIndex` nhỏ hơn trước.
 
-Ba tên này là **trường dữ liệu** của `DispatchPair`, nên vẫn giữ tiếng Anh. Các biến dùng để tính toán trong `dispatch.cpp` đã đổi sang tiếng Việt, ví dụ:
+Các trường dữ liệu nội bộ của cặp điều phối đã được đổi sang tiếng Việt không dấu. Tên hàm, trường và biến trong `dispatch.cpp` dùng tiếng Việt không dấu, ví dụ:
 
 | Tên biến | Ý nghĩa |
 |---|---|
@@ -2161,66 +2131,62 @@ Ba tên này là **trường dữ liệu** của `DispatchPair`, nên vẫn gi�
 | `soXeConLai` | Số xe còn lại ở từng trạm |
 | `soXeCan` | Số xe còn cần cho từng tai nạn |
 | `phanCongXe` | Ma trận số xe được phân công |
-| `danhSachTram` | Danh sách trạm sau khi lấy từ `StationRegistry` |
+| `danhSachTram` | Danh sách trạm sau khi lấy từ `quanLyTram` |
 | `danhSachChiSoTaiNanHoatDong` | Các vị trí tai nạn đang hoạt động trong vector đầu vào |
 | `thoiGianDenNoi` | Thời gian xe đi từ trạm tới hiện trường |
 | `loTrinh` | Kết quả tuyến đường của một xe |
 
 Tie-break giúp kết quả xác định, tránh thay đổi ngẫu nhiên giữa các lần chạy khi thời gian bằng nhau.
 
-### 5. Kết quả `DispatchPlan`
+### 5. Kết quả `KeHoachDieuPhoi`
 
 ```cpp
-struct DispatchPlan {
-    vector<VehicleRoute> routes;
-    vector<AccidentOutcome> accidents;
-    bool shortage = false;
-    int totalVictims = 0;
-    int totalDispatched = 0;
+struct KeHoachDieuPhoi {
+    vector<LoTrinhXe> danhSachLoTrinh;
+    vector<KetQuaTaiNan> danhSachKetQuaTaiNan;
+    bool thieuXe = false;
+    int tongSoBenhNhan = 0;
+    int tongSoXeDuocDieuPhoi = 0;
     double totalTimeMin = 0.0;
-    double maxTimeMin = 0.0;
-    vector<string> warnings;
+    double thoiGianLonNhatPhut = 0.0;
+    vector<string> canhBao;
 };
 ```
-
 - `routes`: danh sách xe được giao nhiệm vụ.
 - `accidents`: số người được phân công ở từng hiện trường và số chưa phục vụ.
-- `shortage`: có bệnh nhân chưa được phân công hay không.
-- `totalDispatched`: số xe được giao nhiệm vụ.
+- `thieuXe`: có bệnh nhân chưa được phân công hay không.
+- `tongSoXeDuocDieuPhoi`: số xe được giao nhiệm vụ.
 - `totalTimeMin`, `maxTimeMin`: tổng và lớn nhất của thời gian đi đến hiện trường trong kế hoạch.
 
 ### 6. Tuyến của một xe
 
-`VehicleRoute` có `stationNode`, `accidentNode`, `vehicleIndex` và `PathResult path`.
+`LoTrinhXe` có `maDinhTram`, `maDinhTaiNan`, `chiSoXe` và `KetQuaDuongDi path`.
 
-Trong C++ phần kế hoạch đường đi chứa tuyến từ trạm tới hiện trường. Web dùng `homeStation` để biết xe thuộc trạm nào, sau đó mô phỏng các trạng thái:
+Trong C++ phần kế hoạch đường đi chứa tuyến từ trạm tới hiện trường. Web dùng `tramGoc` để biết xe thuộc trạm nào, sau đó mô phỏng các trạng thái:
 
 ```text
 IDLE -> EN_ROUTE -> ON_SCENE -> RETURNING -> IDLE
 ```
-
 1. `IDLE`: xe sẵn sàng ở trạm gốc.
-2. `EN_ROUTE`: xe đi từ trạm đến hiện trường theo `PathResult`.
+2. `EN_ROUTE`: xe đi từ trạm đến hiện trường theo `KetQuaDuongDi`.
 3. `ON_SCENE`: xe tới hiện trường và tiếp nhận một bệnh nhân.
 4. `RETURNING`: xe đi ngược lại tuyến vừa đi.
 5. Trở về trạm gốc: Web mới cộng số bệnh nhân đã cứu và đặt xe về `IDLE`.
 
 Không có giai đoạn điều xe sang bệnh viện khác. Không có chuyến thứ hai tự động trong cùng lượt.
 
-### 7. Vì sao có `reversePath()`?
+### 7. Vì sao có `daoNguocDuongDi()`?
 
 Mọi cạnh đang được mô hình là hai chiều. Nếu tuyến đi là:
 
 ```text
-S1 -> J1 -> J2 -> Accident
+S1 -> J1 -> J2 -> TaiNan
 ```
-
 thì tuyến về đảo danh sách:
 
 ```text
-Accident -> J2 -> J1 -> S1
+TaiNan -> J2 -> J1 -> S1
 ```
-
 Đồ án không cần chạy lại Dijkstra để tìm tuyến về. Đây cũng là một giả định giao thông của mô hình, không phải quy tắc áp dụng cho mạng đường một chiều.
 
 ### 8. Giới hạn bệnh nhân bằng số xe
@@ -2230,28 +2196,28 @@ Web giới hạn tổng bệnh nhân ACTIVE trong một lượt bằng tổng s�
 - 2 trạm × 2 xe = 4 xe.
 - Số bệnh nhân được nhập/tạo trong một lượt tối đa là 4.
 
-Giới hạn được kiểm tra ở giao diện/trạng thái để người dùng không tạo tình huống bất khả thi. C++ `planDispatch()` vẫn kiểm tra tổng bệnh nhân chưa hoàn tất không vượt tổng capacity để bảo vệ API khi được gọi ngoài Web.
+Giới hạn được kiểm tra ở giao diện/trạng thái để người dùng không tạo tình huống bất khả thi. C++ `keHoachDieuPhoi()` vẫn kiểm tra tổng bệnh nhân chưa hoàn tất không vượt tổng capacity để bảo vệ API khi được gọi ngoài Web.
 
 Mỗi xe chỉ nhận một bệnh nhân trong một lượt. Vì vậy số người trong lượt không thể lớn hơn tổng số xe.
 
-### 9. `validateAccidents()`
+### 9. `kiemTraDanhSachTaiNan()`
 
 Hàm này kiểm tra dữ liệu tai nạn trước khi lập kế hoạch:
 
-- Node hiện trường phải tồn tại.
+- Dinh hiện trường phải tồn tại.
 - Số bệnh nhân phải hợp lý.
 - Số đã cứu/đã phân công không vượt tổng.
 - Không có tình huống âm hoặc mâu thuẫn.
 
 Đây là kiểm tra đầu vào của nghiệp vụ dispatch, không phải một thuật toán tìm đường. Không lặp cùng việc kiểm tra trong mọi vòng lặp.
 
-### 10. `planDispatch()` và `commitDispatch()`
+### 10. `keHoachDieuPhoi()` và `xacNhanDieuPhoi()`
 
 Tách thành hai bước giúp dễ hiểu:
 
-- `planDispatch()`: tính xe/tuyến cần phân công và tạo `DispatchPlan`, chưa sửa registry/tai nạn đầu vào.
-- `commitDispatch()`: áp kế hoạch vào số xe và số người đã được phân công.
-- `dispatch()`: gọi hai bước trên theo luồng tiện ích.
+- `keHoachDieuPhoi()`: tính xe/tuyến cần phân công và tạo `KeHoachDieuPhoi`, chưa sửa registry/tai nạn đầu vào.
+- `xacNhanDieuPhoi()`: áp kế hoạch vào số xe và số người đã được phân công.
+- `dieuPhoi()`: gọi hai bước trên theo luồng tiện ích.
 
 Điểm này khác việc Web hoạt ảnh hoàn thành chuyến đi: C++ lập kế hoạch và ghi nhận xe được giao; JavaScript điều khiển thời gian mô phỏng và chỉ đánh dấu `rescuedCount` khi xe quay về.
 
@@ -2283,7 +2249,6 @@ Ví dụ yêu cầu tìm đường:
   "target": 19
 }
 ```
-
 C++ đọc hai số, chạy Dijkstra và trả kết quả:
 
 ```json
@@ -2295,7 +2260,6 @@ C++ đọc hai số, chạy Dijkstra và trả kết quả:
   "edges": [11, 20]
 }
 ```
-
 Số liệu ở ví dụ chỉ minh họa cấu trúc JSON.
 
 ### 2. `JsonValue`
@@ -2312,43 +2276,41 @@ Số liệu ở ví dụ chỉ minh họa cấu trúc JSON.
 Các hàm thường dùng:
 
 ```cpp
-value.isObject();
-value.isArray();
-value.isString();
-value.isNumber();
-value.asString();
-value.asNumber();
-value.size();
-value.at(index);
-value.find("field");
+ghiGiaTri.isObject();
+ghiGiaTri.isArray();
+ghiGiaTri.isString();
+ghiGiaTri.isNumber();
+ghiGiaTri.asString();
+ghiGiaTri.asNumber();
+ghiGiaTri.size();
+ghiGiaTri.layPhanTu(index);
+ghiGiaTri.timGiaTri("ghiTruong");
 ```
-
 `find()` trả con trỏ đến trường nếu tồn tại hoặc `nullptr` nếu không tìm thấy. Vì vậy mẫu code thường là:
 
 ```cpp
-const JsonValue* value = object.find("roadType");
-if (value == nullptr || !value->isString()) {
+const JsonValue* ghiGiaTri = object.timGiaTri("roadType");
+if (ghiGiaTri == nullptr || !ghiGiaTri->isString()) {
     return false;
 }
 ```
+### 3. `phanTichJson()`
 
-### 3. `parseJson()`
-
-Parser chuyển chuỗi JSON thành cây `JsonValue`. Hàm trả bool:
+BoPhanPhanTichJson chuyển chuỗi JSON thành cây `JsonValue`. Hàm trả bool:
 
 - `true`: parse thành công.
 - `false`: chuỗi không phải JSON hợp lệ hoặc vượt giới hạn parser.
 
-Bộ parser xử lý chuỗi escape, số, object, array, boolean, null và UTF-8. Đây là module nền tảng; khi học thuật toán Graph, chỉ cần biết cách gọi `parseJson()` và lấy trường bằng `find()`/`at()`.
+Bộ parser xử lý chuỗi escape, số, object, array, boolean, null và UTF-8. Đây là module nền tảng; khi học thuật toán DoThi, chỉ cần biết cách gọi `phanTichJson()` và lấy trường bằng `timGiaTri()`/`layPhanTu()`.
 
 ### 4. Vì sao JSON parser vẫn có kiểm tra?
 
-Dữ liệu từ JavaScript hoặc file JSON là đầu vào bên ngoài. Không thể giả định luôn đúng. Parser phải xác định cú pháp, kiểu trường và số lượng phần tử trước khi tạo Graph. Nếu dữ liệu sai mà vẫn truy cập `at(index)` hoặc ép kiểu, chương trình có thể lỗi hoặc tạo đồ thị hỏng.
+Dữ liệu từ JavaScript hoặc file JSON là đầu vào bên ngoài. Không thể giả định luôn đúng. BoPhanPhanTichJson phải xác định cú pháp, kiểu trường và số lượng phần tử trước khi tạo DoThi. Nếu dữ liệu sai mà vẫn truy cập `at(index)` hoặc ép kiểu, chương trình có thể lỗi hoặc tạo đồ thị hỏng.
 
 Điểm cần phân biệt:
 
 - Kiểm tra tại ranh giới JSON/CoreApi là cần thiết.
-- Lặp lại việc kiểm tra node tồn tại ở mọi vòng lặp của Dijkstra là dư thừa nếu Graph đã giữ invariant.
+- Lặp lại việc kiểm tra node tồn tại ở mọi vòng lặp của Dijkstra là dư thừa nếu DoThi đã giữ invariant.
 
 ### 5. `JsonWriter`
 
@@ -2356,24 +2318,23 @@ Dữ liệu từ JavaScript hoặc file JSON là đầu vào bên ngoài. Không
 
 ```cpp
 JsonWriter writer;
-writer.beginObject();
-writer.field("ok", true);
-writer.field("nodeId", 5);
-writer.key("nodes").beginArray();
-writer.value(5);
-writer.value(8);
-writer.endArray();
-writer.endObject();
-string json = writer.str();
+writer.batDauDoiTuong();
+writer.ghiTruong("ok", true);
+writer.ghiTruong("nodeId", 5);
+writer.ghiKhoa("nodes").batDauMang();
+writer.ghiGiaTri(5);
+writer.ghiGiaTri(8);
+writer.ketThucMang();
+writer.ketThucDoiTuong();
+string json = writer.layNoiDung();
 ```
-
-Tên thao tác thể hiện cấu trúc JSON: object dùng cặp key-value; array dùng danh sách value.
+Tên thao tác thể hiện cấu trúc JSON: object dùng cặp ghiKhoa-ghiGiaTri; array dùng danh sách ghiGiaTri.
 
 ### 6. `CoreApi` là mặt giao tiếp duy nhất
 
-`CoreApi` giấu các lớp C++ nội bộ. Web/CLI không cần tự tạo Graph và gọi từng module theo thứ tự. Các phương thức công khai gồm:
+`CoreApi` giấu các lớp C++ nội bộ. Web/CLI không cần tự tạo DoThi và gọi từng module theo thứ tự. Các tên export được JavaScript gọi vẫn giữ nguyên trong hợp đồng WASM; phương thức nội bộ của lớp `CoreApi` trong C++ đã được Việt hóa. Các export gồm:
 
-- `loadGraph(json)`: nạp Graph từ JSON.
+- `loadGraph(json)`: nạp DoThi từ JSON.
 - `graphInfo()`: trả thông tin node/cạnh.
 - `shortestPath(source, target)`: tìm đường.
 - `distanceMatrix()`: trả ma trận thời gian.
@@ -2381,26 +2342,25 @@ Tên thao tác thể hiện cấu trúc JSON: object dùng cặp key-value; arra
 - `runGreedyDispatch(json)`: lập kế hoạch dispatch.
 - `reset()`: xóa trạng thái backend.
 
-### 7. Vì sao dùng `errorAt(location)`?
+### 7. Vì sao dùng `loiTaiViTri(viTri)`?
 
-Các hàm thuật toán trả `bool`, không mang `errorMessage`. Ở ranh giới CoreApi, nếu một yêu cầu không thực hiện được, `errorAt(location)` tạo một kết quả lỗi ngắn có tên bước/vị trí như:
+Các hàm thuật toán trả `bool`, không mang `errorMessage`. Ở ranh giới CoreApi, nếu một yêu cầu không thực hiện được, `loiTaiViTri(viTri)` tạo một kết quả lỗi ngắn có tên bước/vị trí như:
 
 ```text
 loadGraph/nodes[2]/id
 shortestPath/source
 runGreedyDispatch/plan
 ```
-
 Tên này đủ để DevTools cho biết lỗi xảy ra ở yêu cầu nào. Không phải mỗi hàm con đều cần tạo và nối một đoạn văn lỗi.
 
 ### 8. Ánh xạ ID payload và ID nội bộ
 
-JSON HCMUE có ID của riêng dataset. Graph C++ cũng cấp ID nội bộ khi tạo node. `CoreApi` duy trì ánh xạ giữa hai hệ ID.
+JSON HCMUE có ID của riêng dataset. DoThi C++ cũng cấp ID nội bộ khi tạo node. `CoreApi` duy trì ánh xạ giữa hai hệ ID.
 
 Vì vậy:
 
 - Web gửi ID payload.
-- CoreApi chuyển về ID nội bộ khi gọi Graph/thuật toán.
+- CoreApi chuyển về ID nội bộ khi gọi DoThi/thuật toán.
 - Kết quả được chuyển lại thành ID payload trước khi trả cho Web.
 
 Không được bỏ bảng ánh xạ chỉ vì ví dụ demo nhỏ có thể đang trùng số ID.
@@ -2413,28 +2373,26 @@ Embind expose lớp C++ cho JavaScript:
 EMSCRIPTEN_BINDINGS(ambulance_core_api) {
     emscripten::class_<CoreApi>("CoreApi")
         .constructor<>()
-        .function("loadGraph", &CoreApi::loadGraph)
-        .function("graphInfo", &CoreApi::graphInfo)
-        .function("shortestPath", &CoreApi::shortestPath)
-        .function("distanceMatrix", &CoreApi::distanceMatrix)
-        .function("placeStationsExact", &CoreApi::placeStationsExact)
-        .function("runGreedyDispatch", &CoreApi::runGreedyDispatch)
-        .function("reset", &CoreApi::reset);
+        .function("loadGraph", &CoreApi::napDoThi)
+        .function("graphInfo", &CoreApi::thongTinDoThi)
+        .function("shortestPath", &CoreApi::timDuongDiNganNhat)
+        .function("distanceMatrix", &CoreApi::maTranKhoangCach)
+        .function("placeStationsExact", &CoreApi::datTramChinhXac)
+        .function("runGreedyDispatch", &CoreApi::chayDieuPhoiThamLam)
+        .function("reset", &CoreApi::datLai);
 }
 ```
-
-Sau khi build, JavaScript có thể tạo `new Module.CoreApi()` rồi gọi phương thức. Không expose toàn bộ Graph internals; chỉ expose facade.
+Sau khi build, JavaScript có thể tạo `new Module.CoreApi()` rồi gọi phương thức. Không expose toàn bộ DoThi internals; chỉ expose facade.
 
 ### 10. Chương trình CLI
 
-`apps/ambulance_cli.cpp` cho phép thử CoreApi mà không mở trình duyệt. CLI có thể nạp Graph demo hoặc file JSON, xuất graphInfo, đặt trạm, tìm đường khi truyền `--path`, tạo payload điều phối và ghi kết quả JSON.
+`apps/ambulance_cli.cpp` cho phép thử CoreApi mà không mở trình duyệt. CLI có thể nạp DoThi demo hoặc file JSON, xuất graphInfo, đặt trạm, tìm đường khi truyền `--path`, tạo payload điều phối và ghi kết quả JSON.
 
 Ví dụ sau khi build:
 
 ```bash
 ./build/ambulance_cli
 ```
-
 Nếu Makefile build binary ở vị trí khác, dùng đúng đường dẫn được in ra ở cuối `make demo`.
 
 CLI hữu ích để tách lỗi thuật toán khỏi lỗi UI. Nếu CoreApi trả đúng JSON trong CLI nhưng Web không hiển thị, hãy kiểm tra adapter hoặc phần state/render JS.
@@ -2443,27 +2401,26 @@ CLI hữu ích để tách lỗi thuật toán khỏi lỗi UI. Nếu CoreApi tr
 
 ```text
 UI click
-  -> AppState gọi adapter
+  -> TrangThaiUngDung gọi adapter
   -> adapter tạo JSON payload
   -> Module.CoreApi.method(payload)
   -> CoreApi parse JSON
-  -> chuyển ID payload sang ID Graph
+  -> chuyển ID payload sang ID DoThi
   -> gọi thuật toán C++
   -> JsonWriter tạo JSON kết quả
   -> adapter parse JSON về object JS
   -> state cập nhật và renderer vẽ
 ```
-
 ### 12. Debug lỗi theo tầng
 
 - JSON không parse: xem `json_reader.cpp` và payload adapter gửi.
 - `loadGraph` thất bại: xem tên trường, ID, loại đường và endpoint.
-- Dijkstra không tìm thấy đường: xem Graph adjacency và tính liên thông.
+- Dijkstra không tìm thấy đường: xem DoThi adjacency và tính liên thông.
 - K-Center trả false: xem k, node count và thành phần liên thông.
 - Greedy không phân đủ xe: xem số xe khả dụng, số bệnh nhân và thời gian đường.
 - C++ đúng nhưng Web sai: xem ID payload, trạng thái JS và renderer.
 
-**Checkpoint:** chạy CLI, nạp file HCMUE, gọi graphInfo, shortestPath, distanceMatrix, placeStationsExact và runGreedyDispatch. Sau đó chạy Node tests để kiểm tra adapter.
+**Checkpoint:** chạy CLI, nạp file HCMUE, gọi graphInfo, shortestPath, distanceMatrix, placeStationsExact và runGreedyDispatch. Sau đó chạy Node.js tests để kiểm tra adapter.
 
 # Lộ trình gõ lại phần Web (Phần B)
 
@@ -2477,24 +2434,24 @@ Phần Web gồm ba lớp:
    `web/js/adapters/ambulance_wasm.js`. Ba thuật toán (Dijkstra, K-Center Exact, Greedy) **không
    có bản JS**.
 2. **Lớp hình học và trình bày** (`web/js/core/`) — chỉnh sửa đồ thị phẳng, tìm miền khép kín
-   phục vụ bản đồ mẫu, mô hình đội xe và nội suy hoạt ảnh. Các file này chạy được trong Node (không cần DOM).
+   phục vụ bản đồ mẫu, mô hình đội xe và nội suy hoạt ảnh. Các file này chạy được trong Dinh (không cần DOM).
 3. **Lớp ứng dụng** (`state.js`, `main.js`, `canvas/`, `ui/`) — quản lý trạng thái, vẽ và xử lý
    thao tác người dùng.
 
-Nên gõ lớp 2 trước và chạy thử bằng Node, rồi adapter (cần file WASM có sẵn trong `web/wasm/`),
+Nên gõ lớp 2 trước và chạy thử bằng Dinh, rồi adapter (cần file WASM có sẵn trong `web/wasm/`),
 cuối cùng mới dựng giao diện.
 
-## Bước 9: `geometry.js` và `PlanarGraph`
+## Bước 9: `geometry.js` và `DoThiPhang`
 
 `geometry.js` là bản chuyển ngữ của `geometry.cpp` + `road_type.cpp`, khác ở chỗ ba loại đường
 được gom vào một object có thêm thông tin vẽ, và có thêm các hàm làm việc với **đường gấp khúc**
 (polyline) phục vụ tai nạn giữa đường:
 
 ```javascript
-export const ROAD_TYPES = {
+export const CAC_LOAI_DUONG = {
   highway: {
     code: 2,
-    key: 'highway',
+    ghiKhoa: 'highway',
     labelVi: 'Cao tốc',
     shortLabel: 'Cao tốc 80',
     speedKmh: 80,
@@ -2502,7 +2459,7 @@ export const ROAD_TYPES = {
   },
   main: {
     code: 1,
-    key: 'main',
+    ghiKhoa: 'main',
     labelVi: 'Đường chính',
     shortLabel: 'Chính 50',
     speedKmh: 50,
@@ -2510,7 +2467,7 @@ export const ROAD_TYPES = {
   },
   local: {
     code: 0,
-    key: 'local',
+    ghiKhoa: 'local',
     labelVi: 'Đường nhánh',
     shortLabel: 'Nhánh 30',
     speedKmh: 30,
@@ -2520,22 +2477,21 @@ export const ROAD_TYPES = {
 
 export function getRoadSpec(keyOrCode) {
   if (typeof keyOrCode === 'number') {
-    if (keyOrCode === 2) return ROAD_TYPES.highway;
-    if (keyOrCode === 1) return ROAD_TYPES.main;
-    return ROAD_TYPES.local;
+    if (keyOrCode === 2) return CAC_LOAI_DUONG.highway;
+    if (keyOrCode === 1) return CAC_LOAI_DUONG.main;
+    return CAC_LOAI_DUONG.local;
   }
-  const key = String(keyOrCode || 'main');
-  if (key === 'highway') return ROAD_TYPES.highway;
-  if (key === 'main') return ROAD_TYPES.main;
-  if (key === 'local') return ROAD_TYPES.local;
-  return ROAD_TYPES.local;
+  const ghiKhoa = String(keyOrCode || 'main');
+  if (ghiKhoa === 'highway') return CAC_LOAI_DUONG.highway;
+  if (ghiKhoa === 'main') return CAC_LOAI_DUONG.main;
+  if (ghiKhoa === 'local') return CAC_LOAI_DUONG.local;
+  return CAC_LOAI_DUONG.local;
 }
 
-export function distance(a, b) {
+export function khoangCach(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 ```
-
 ```javascript
 // Chieu diem len polyline; fraction la ti le theo chieu dai hinh hoc tu dau den cuoi.
 export function closestPointOnPolyline(points, point) {
@@ -2548,8 +2504,8 @@ export function closestPointOnPolyline(points, point) {
   for (let i = 1; i < points.length; i += 1) {
     const a = points[i - 1];
     const b = points[i];
-    const segmentLength = distance(a, b);
-    const projection = closestPointOnSegment(a, b, point);
+    const segmentLength = khoangCach(a, b);
+    const projection = diemGanNhatTrenDoan(a, b, point);
     if (!best || projection.dist < best.dist) {
       best = {
         point: projection.point,
@@ -2572,7 +2528,7 @@ export function pointAtPolylineFraction(points, fraction) {
   for (let i = 1; i < points.length; i += 1) {
     const a = points[i - 1];
     const b = points[i];
-    const segmentLength = distance(a, b);
+    const segmentLength = khoangCach(a, b);
     if (travelled + segmentLength >= target || i === points.length - 1) {
       const ratio = segmentLength > EPS ? (target - travelled) / segmentLength : 0;
       return { x: a.x + (b.x - a.x) * ratio, y: a.y + (b.y - a.y) * ratio };
@@ -2582,34 +2538,32 @@ export function pointAtPolylineFraction(points, fraction) {
   return { ...points[points.length - 1] };
 }
 ```
-
 `closestPointOnPolyline` chiếu một điểm (vị trí chuột) lên đường gấp khúc của cạnh và trả
 `fraction` = tỉ lệ độ dài tính từ đầu polyline. `pointAtPolylineFraction` làm ngược lại: từ tỉ lệ
 suy ra tọa độ. Hai hàm này cho phép lưu vị trí tai nạn bằng **(cạnh, tỉ lệ)** thay vì tọa độ —
 không bị lệch khi đổi tỉ lệ zoom.
 
-`PlanarGraph` trong `planar_insert.js` tương ứng lớp `Graph`, dùng `Map` và `Set` của JS:
+`DoThiPhang` trong `planar_insert.js` tương ứng lớp `DoThi`, dùng `Map` và `Set` của JS:
 
 ```javascript
-export class PlanarGraph {
+export class DoThiPhang {
   constructor() {
-    this.nodes = new Map(); // id -> { id, label, x, y, isIntersection }
-    this.edges = new Map(); // id -> { id, u, v, type, typeName, speedKmh, lengthKm, timeH, timeMin }
-    this.adj = new Map();   // nodeId -> Set<edgeId>
+    this.cacDinh = new Map(); // id -> { id, label, x, y, isIntersection }
+    this.cacCanh = new Map(); // id -> { id, u, v, type, typeName, speedKmh, lengthKm, thoiGianGio, timeMin }
+    this.danhSachKe = new Map();   // nodeId -> Set<edgeId>
     this.nextNodeId = 0;
     this.nextEdgeId = 0;
     this.autoLabelCounter = 0;
     this.intersectionCounter = 0;
   }
 ```
-
 ```javascript
-  addNode(x, y, label = null, isIntersection = false) {
+  themDinh(x, y, label = null, isIntersection = false) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) {
       throw new Error('Tọa độ đỉnh không hợp lệ');
     }
     for (const n of this.nodes.values()) {
-      if (samePoint(n, { x, y }, 0.5)) {
+      if (cungMotDiem(n, { x, y }, 0.5)) {
         throw new Error(`Đã có đỉnh '${n.label}' tại vị trí này`);
       }
     }
@@ -2626,18 +2580,17 @@ export class PlanarGraph {
     return id;
   }
 ```
+So với bản C++, `DoThiPhang` có một số khác biệt có chủ đích:
 
-So với bản C++, `PlanarGraph` có một số khác biệt có chủ đích:
-
-| Điểm | C++ `Graph` | JS `PlanarGraph` |
+| Điểm | C++ `DoThi` | JS `DoThiPhang` |
 |---|---|---|
 | Báo lỗi | trả `false`; không truyền `errorMessage` | JavaScript có thể `throw new Error(...)` hoặc trả `-1`/`false` |
 | Trùng vị trí | cách nhau < `EPS` = $10^{-6}$ px | cách nhau < 0,5 px |
 | Làm tròn tọa độ | không | 2 chữ số thập phân (`Math.round(x*100)/100`) |
 | Quãng đường tối thiểu | $10^{-4}$ km | 0,01 km |
-| Tốc độ tùy chỉnh | C++ yêu cầu tốc độ dương hữu hạn sau khi áp dụng mặc định | JS giữ tốc độ dương; nếu không có thì lấy mặc định từ `ROAD_TYPES` |
+| Tốc độ tùy chỉnh | C++ yêu cầu tốc độ dương hữu hạn sau khi áp dụng mặc định | JS giữ tốc độ dương; nếu không có thì lấy mặc định từ `CAC_LOAI_DUONG` |
 | Tên đường | không có | `edge.name`, `setEdgeName`, `getCorridorEdgeIds` |
-| Chia cạnh theo tỉ lệ | không có | `splitEdgeAtFraction` (đỉnh ảo tai nạn) |
+| Chia cạnh theo tỉ lệ | không có | `tachCanhTaiDinhFraction` (đỉnh ảo tai nạn) |
 | Hoàn tác | không cần | `serialize()` / `restore()` |
 
 ### Chia cạnh tại một điểm giữa đường
@@ -2646,7 +2599,7 @@ So với bản C++, `PlanarGraph` có một số khác biệt có chủ đích:
 cạnh.
 
 ```javascript
-  splitEdgeAtFraction(edgeId, fraction, label = 'ACC') {
+  tachCanhTaiDinhFraction(edgeId, fraction, label = 'ACC') {
     const edge = this.edges.get(edgeId);
     if (!edge) throw new Error(`Khong ton tai canh ${edgeId}.`);
 
@@ -2658,15 +2611,15 @@ cạnh.
       ? edge.geometry.map((point) => ({ x: point.x, y: point.y }))
       : [{ x: nodeU.x, y: nodeU.y }, { x: nodeV.x, y: nodeV.y }];
 
-    // Chuan hoa huong geometry tu u den v de pathFromTree co the dao chieu chinh xac.
-    if (distance(points[0], nodeU) > distance(points[points.length - 1], nodeU)) {
+    // Chuan hoa huong geometry tu u den v de truyVetDuongDi co the dao chieu chinh xac.
+    if (khoangCach(points[0], nodeU) > khoangCach(points[points.length - 1], nodeU)) {
       points.reverse();
     }
 
     const safeFraction = Math.max(0.02, Math.min(0.98, Number(fraction)));
-    const split = splitPolylineAtFraction(points, safeFraction);
+    const split = tachDuongGhepTheoTiLe(points, safeFraction);
     const geometryRatio = split.splitLength / split.totalLength;
-    const nodeId = this.addNode(split.point.x, split.point.y, label, true);
+    const nodeId = this.themDinh(split.point.x, split.point.y, label, true);
     this.nodes.get(nodeId).hideLabel = true;
     this.nodes.get(nodeId).isIncidentWaypoint = true;
 
@@ -2675,9 +2628,9 @@ cạnh.
     const leftTime = Number(edge.timeMin || 0) * geometryRatio;
     const rightTime = Number(edge.timeMin || 0) - leftTime;
 
-    this.removeEdge(edgeId);
-    const leftId = this.addEdge(edge.u, nodeId, edge.typeName, leftKm, edge.speedKmh, edge.name || '');
-    const rightId = this.addEdge(nodeId, edge.v, edge.typeName, rightKm, edge.speedKmh, edge.name || '');
+    this.xoaCanh(edgeId);
+    const leftId = this.themCanh(edge.u, nodeId, edge.typeName, leftKm, edge.speedKmh, edge.name || '');
+    const rightId = this.themCanh(nodeId, edge.v, edge.typeName, rightKm, edge.speedKmh, edge.name || '');
 
     const leftEdge = this.edges.get(leftId);
     const rightEdge = this.edges.get(rightId);
@@ -2688,7 +2641,7 @@ cạnh.
       v: nodeId,
       lengthKm: leftKm,
       timeMin: leftTime,
-      timeH: leftTime / 60,
+      thoiGianGio: leftTime / 60,
       geometry: split.left,
     });
     Object.assign(rightEdge, {
@@ -2698,7 +2651,7 @@ cạnh.
       v: edge.v,
       lengthKm: rightKm,
       timeMin: rightTime,
-      timeH: rightTime / 60,
+      thoiGianGio: rightTime / 60,
       geometry: split.right,
     });
 
@@ -2712,7 +2665,6 @@ cạnh.
     };
   }
 ```
-
 Từng bước:
 
 1. Lấy đường gấp khúc của cạnh (`geometry` nếu là tuyến polyline giản lược, ngược lại là đoạn thẳng $uv$) và
@@ -2725,36 +2677,35 @@ Từng bước:
    loại đường và tốc độ được giữ từ cạnh ban đầu.
 
 Mỗi cạnh trong mô hình có một loại đường và một tốc độ, nên việc chia theo tỉ lệ polyline là đủ.
-`CoreApi` dùng `addEdgeWithTime` khi nạp cạnh đã có `timeMin` để giữ nguyên trọng số thời gian.
+`CoreApi` dùng `themCanhCoThoiGian` khi nạp cạnh đã có `timeMin` để giữ nguyên trọng số thời gian.
 
 ### Chèn cạnh phẳng bản JS
 
-`insertRoadPlanar` của JS đi theo các giai đoạn 1, 2, 3, 5 của bản C++, nhưng có bốn khác biệt
+`chenDuongPhang` của JS đi theo các giai đoạn 1, 2, 3, 5 của bản C++, nhưng có bốn khác biệt
 cần biết khi bảo vệ:
 
 ```javascript
   // 1) Các đỉnh có sẵn nằm dọc phần trong đoạn AB
   for (const p of graph.nodes.values()) {
     if (p.id === aId || p.id === bId) continue;
-    const check = pointOnSegmentInterior(A, B, p, 2.5);
-    if (check.hit && distance(A, p) > mergeR && distance(B, p) > mergeR) {
+    const check = diemNamTrongLongDoan(A, B, p, 2.5);
+    if (check.hit && khoangCach(A, p) > mergeR && khoangCach(B, p) > mergeR) {
       points.push({
         lambda: check.lambda,
         nodeId: p.id,
-        pos: { x: p.x, y: p.y },
+        layToaDo: { x: p.x, y: p.y },
         crossedEdges: [],
       });
     }
   }
 ```
-
 1. **Sai số rộng hơn**: đỉnh có sẵn được coi là nằm trên $AB$ nếu cách đường thẳng không quá
    2,5 px (C++: $10^{-6}$ px) và phải cách hai đầu mút hơn 12 px; chữ T dùng sai số 1,5 px.
 2. **Không có giai đoạn 4** (kiểm tra chồng lấn qua đỉnh trung gian).
-3. **Không làm trên bản sao**: JS sửa thẳng `graph`; nếu lỗi giữa chừng, `AppState` dựa vào
+3. **Không làm trên bản sao**: JS sửa thẳng `graph`; nếu lỗi giữa chừng, `TrangThaiUngDung` dựa vào
    `pushUndo()` trước thao tác và `undoStack.pop()` khi lỗi — tức là đồ thị **có thể đã bị sửa một
    phần** (mục code khó).
-4. **Luôn tính lại độ dài từ tọa độ** khi tách cạnh (`splitEdgeAt(eid, nodeId, true)`), trong khi
+4. **Luôn tính lại độ dài từ tọa độ** khi tách cạnh (`tachCanhTaiDinh(eid, nodeId, true)`), trong khi
    C++ chia theo tỉ lệ khi giao điểm nằm đúng trên đoạn.
 
 Bù lại, bản JS nhận thêm `opts.name` (tên đường) và `opts.lengthKm` (quãng đường nhập tay, chia
@@ -2762,9 +2713,9 @@ cho các mảnh theo tỉ lệ độ dài), và trả `highlightPoints` để v�
 `previewRoadPlanar()` chạy giai đoạn 2–3 **mà không sửa đồ thị**, để khi đang kéo chuột nối đường,
 Web vẽ trước các điểm cắt dự kiến kèm km và phút.
 
-**Checkpoint 9.** Chạy bằng Node (không cần trình duyệt): tạo `PlanarGraph`, thêm 4 đỉnh chữ X,
-gọi `insertRoadPlanar` hai lần. Phải có 5 đỉnh, 4 cạnh, `I1` tại (100, 100). Gọi
-`splitEdgeAtFraction(e, 0.5, 'ACC-1')` trên một cạnh dài 1 km: hai cạnh mới mỗi cạnh 0,5 km.
+**Checkpoint 9.** Chạy bằng Dinh (không cần trình duyệt): tạo `DoThiPhang`, thêm 4 đỉnh chữ X,
+gọi `chenDuongPhang` hai lần. Phải có 5 đỉnh, 4 cạnh, `I1` tại (100, 100). Gọi
+`tachCanhTaiDinhFraction(e, 0.5, 'ACC-1')` trên một cạnh dài 1 km: hai cạnh mới mỗi cạnh 0,5 km.
 
 ## Bước 10: Adapter WASM — `ambulance_wasm.js`
 
@@ -2780,14 +2731,14 @@ let loadedSignature = '';
 let lastMatrix = null;
 let lastMatrixSignature = '';
 
-function requireCore() {
+function yeuCauLoiCuuThuong() {
   if (!core) {
     throw new Error('Lõi WASM chưa sẵn sàng. Hãy chờ quá trình nạp hoàn tất.');
   }
   return core;
 }
 
-function parseResponse(raw, method) {
+function phanTichPhanHoi(raw, method) {
   let data;
   try {
     data = JSON.parse(raw);
@@ -2801,7 +2752,7 @@ function parseResponse(raw, method) {
 }
 
 // Nạp module Emscripten đúng một lần. Promise được cache để tránh nạp lặp.
-export function initAmbulanceCore() {
+export function khoiTaoLoiCuuThuong() {
   if (!modulePromise) {
     modulePromise = (async () => {
       const imported = await import('../../wasm/ambulance.js');
@@ -2824,7 +2775,6 @@ export function initAmbulanceCore() {
   return modulePromise;
 }
 ```
-
 - `import('../../wasm/ambulance.js')` là **import động**: file Emscripten được nạp khi cần, đường
   dẫn tính theo vị trí của chính module adapter (`web/js/adapters/` → `web/wasm/`), nên vẫn đúng
   khi deploy dưới một thư mục con.
@@ -2838,7 +2788,7 @@ export function initAmbulanceCore() {
 ### Đồng bộ đồ thị sang C++
 
 ```javascript
-function nodePayload(graph) {
+function taoDuLieuDinh(graph) {
   return graph.nodeList().map((node) => ({
     id: node.id,
     x: node.x,
@@ -2848,7 +2798,7 @@ function nodePayload(graph) {
   }));
 }
 
-function edgePayload(graph) {
+function taoDuLieuCanh(graph) {
   return graph.edgeList().map((edge) => ({
     id: edge.id,
     u: edge.u,
@@ -2859,7 +2809,7 @@ function edgePayload(graph) {
   }));
 }
 
-function graphSignature(graph) {
+function taoChuKyDoThi(graph) {
   const nodes = graph.nodeList().map((n) => `${n.id}:${n.x.toFixed(6)}:${n.y.toFixed(6)}`).join(',');
   const edges = graph.edgeList()
     .map((e) => `${e.id}:${e.u}:${e.v}:${Number(e.timeMin).toFixed(9)}:${Number(e.lengthKm).toFixed(9)}`)
@@ -2869,31 +2819,30 @@ function graphSignature(graph) {
 
 // Đồng bộ đồ thị hiện tại sang C++. Nếu đồ thị đổi (vẽ, xoá, tách cạnh tai nạn),
 // lần gọi kế tiếp sẽ nạp lại để tránh kết quả cũ.
-export function ensureGraphLoaded(graph) {
-  const api = requireCore();
-  const signature = graphSignature(graph);
+export function damBaoDoThiDaNap(graph) {
+  const api = yeuCauLoiCuuThuong();
+  const signature = taoChuKyDoThi(graph);
   if (signature === loadedSignature) return api;
-  const payload = JSON.stringify({ nodes: nodePayload(graph), edges: edgePayload(graph) });
-  parseResponse(api.loadGraph(payload), 'loadGraph');
+  const payload = JSON.stringify({ nodes: taoDuLieuDinh(graph), edges: taoDuLieuCanh(graph) });
+  phanTichPhanHoi(api.loadGraph(payload), 'loadGraph');
   loadedSignature = signature;
   lastMatrix = null;
   lastMatrixSignature = '';
   return api;
 }
 ```
-
 `ensureGraphLoaded` tính một **chữ ký** (`graphSignature`) gồm id, tọa độ, thời gian, độ dài của
 mọi đỉnh/cạnh. Chữ ký không đổi thì bỏ qua, đổi thì gửi lại toàn bộ đồ thị qua `loadGraph`. Nhờ
 vậy người dùng vẽ thêm đường, xóa đỉnh, hay JS tạo đỉnh ảo tai nạn đều tự động được C++ thấy ở
 lần gọi kế tiếp, không cần nhớ “gọi nạp lại”. Payload cạnh luôn có `timeMin`, nên C++ dùng
-`addEdgeWithTime`.
+`themCanhCoThoiGian`.
 
 ### Dựng tuyến vẽ được từ kết quả C++
 
 ```javascript
-export function buildRenderablePath(graph, payload) {
+export function taoDuongDiDeVe(graph, payload) {
   if (!payload.reachable) {
-    return { reachable: false, timeMin: null, timeH: null, lengthKm: 0, nodes: [], edges: [], path: [], legs: [], geometryPath: [] };
+    return { reachable: false, timeMin: null, thoiGianGio: null, lengthKm: 0, nodes: [], edges: [], path: [], legs: [], geometryPath: [] };
   }
 
   const nodeIds = Array.isArray(payload.nodes) ? payload.nodes : [];
@@ -2910,7 +2859,7 @@ export function buildRenderablePath(graph, payload) {
     const toNodeId = nodeIds[i + 1];
     if (!edge || fromNodeId === undefined || toNodeId === undefined) continue;
 
-    const points = edgeGeometry(graph, edge, fromNodeId);
+    const points = layHinhHocCanh(graph, edge, fromNodeId);
     if (!points) continue;
     const legTime = Number(edge.timeMin);
     cumulativeMin += legTime;
@@ -2938,7 +2887,7 @@ export function buildRenderablePath(graph, payload) {
   return {
     reachable: true,
     timeMin,
-    timeH: timeMin / 60,
+    thoiGianGio: timeMin / 60,
     lengthKm: Number(payload.lengthKm ?? lengthKm),
     nodes: nodeIds,
     edges: edgeIds,
@@ -2948,7 +2897,6 @@ export function buildRenderablePath(graph, payload) {
   };
 }
 ```
-
 C++ chỉ trả **danh sách id** đỉnh và cạnh. Adapter tra lại từng cạnh trong đồ thị JS để lấy hình
 học (`edgeGeometry` tự đảo chiều polyline nếu xe đi ngược chiều lưu trữ), cộng dồn `cumulativeMin`
 cho từng chặng (`legs`). Cấu trúc `legs` chính là thứ `sampleRoutePosition` dùng để đặt xe đúng vị
@@ -2958,26 +2906,25 @@ trí theo thời gian.
 
 ```javascript
 export async function placeStationsExact(graph, k) {
-  const api = ensureGraphLoaded(graph);
-  const response = parseResponse(api.placeStationsExact(k), 'placeStationsExact');
+  const api = damBaoDoThiDaNap(graph);
+  const response = phanTichPhanHoi(api.placeStationsExact(k), 'placeStationsExact');
   const assignment = new Map(
-    response.assignments.map((item) => [item.nodeId, { stationNodeId: item.stationNodeId, timeMin: item.timeMin }])
+    response.assignments.map((item) => [item.nodeId, { maDinhTramId: item.maDinhTramId, timeMin: item.timeMin }])
   );
   return {
     exact: true,
     objective: 'k-center',
     k: response.k,
-    stationNodeIds: response.stationNodeIds,
+    maDinhTramIds: response.maDinhTramIds,
     maxTimeMin: response.maxTimeMin,
     assignments: response.assignments,
     assignment,
   };
 }
 ```
-
 ```javascript
-export async function runGreedyDispatch(dispatchGraph, stations, accidents) {
-  const api = ensureGraphLoaded(dispatchGraph);
+export async function runGreedyDispatch(doThiDieuPhoi, stations, accidents) {
+  const api = damBaoDoThiDaNap(doThiDieuPhoi);
 
   const stationPayload = stations.map((station) => ({
     nodeId: station.nodeId,
@@ -2987,55 +2934,54 @@ export async function runGreedyDispatch(dispatchGraph, stations, accidents) {
   }));
 
   const accidentPayload = accidents.map((item) => ({
-    nodeId: item.routeNodeId,
+    nodeId: item.maDinhLoTrinh,
     totalPatients: item.totalPatients,
     rescuedCount: item.rescuedCount,
     assignedCount: item.assignedCount,
   }));
 
-  const response = parseResponse(
+  const response = phanTichPhanHoi(
     api.runGreedyDispatch(JSON.stringify({ stations: stationPayload, accidents: accidentPayload })),
     'runGreedyDispatch'
   );
 
   const routes = response.routes.map((route) => {
-    const input = accidents.find((item) => item.routeNodeId === route.accidentNodeId);
+    const input = accidents.timGiaTri((item) => item.maDinhLoTrinh === route.maDinhTaiNanId);
     return {
       vehicleId: route.vehicleId,
-      stationNodeId: route.stationNodeId,
-      accidentNodeId: route.accidentNodeId,
+      maDinhTramId: route.maDinhTramId,
+      maDinhTaiNanId: route.maDinhTaiNanId,
       incident: input?.incident || null,
-      path: buildRenderablePath(dispatchGraph, route),
+      path: taoDuongDiDeVe(doThiDieuPhoi, route),
     };
   });
 
   const accidentsOut = response.accidents.map((outcome, index) => ({
     ...outcome,
     incident: accidents[index]?.incident || null,
-    routeNodeId: accidents[index]?.routeNodeId ?? outcome.nodeId,
+    maDinhLoTrinh: accidents[index]?.maDinhLoTrinh ?? outcome.nodeId,
   }));
 
   return {
     routes,
     accidents: accidentsOut,
     stationUpdates: response.stationUpdates,
-    shortage: Boolean(response.shortage),
-    totalVictims: response.totalVictims,
-    totalDispatched: response.totalDispatched,
+    thieuXe: Boolean(response.thieuXe),
+    tongSoBenhNhan: response.tongSoBenhNhan,
+    tongSoXeDuocDieuPhoi: response.tongSoXeDuocDieuPhoi,
     totalTimeMin: response.totalTimeMin,
     maxTimeMin: response.maxTimeMin,
-    warnings: response.warnings || [],
+    canhBao: response.canhBao || [],
   };
 }
 ```
-
 Các hàm được khai báo `async` dù lời gọi WASM là đồng bộ — để giao diện thống nhất dùng `await`,
 và sau này có thể chuyển sang Web Worker mà không đổi chỗ gọi. Lưu ý `runGreedyDispatch` gửi
-`routeNodeId` (đỉnh ảo nếu tai nạn trên cạnh) làm `nodeId`, rồi ghép kết quả ngược lại với object
-`incident` gốc bằng `routeNodeId`.
+`maDinhLoTrinh` (đỉnh ảo nếu tai nạn trên cạnh) làm `nodeId`, rồi ghép kết quả ngược lại với object
+`incident` gốc bằng `maDinhLoTrinh`.
 
-**Checkpoint 10.** Trong Node:
-`await initAmbulanceCore(); const g = new PlanarGraph(); ... await shortestPath(g, a, b)` phải trả
+**Checkpoint 10.** Trong Dinh:
+`await initAmbulanceCore(); const g = new DoThiPhang(); ... await shortestPath(g, a, b)` phải trả
 `reachable: true` và `legs` có đúng số cạnh. Test `tests/test_random_accidents.mjs` làm chính việc
 này trên cả bản đồ mẫu lẫn HCMUE.
 
@@ -3054,14 +3000,13 @@ JavaScript **không chọn trạm, không chọn xe và không tìm đường th
 ### 2. Các trạng thái xe
 
 ```javascript
-export const VEHICLE_STAGE = {
+export const GIAI_DOAN_XE = {
   IDLE: 'IDLE',
   EN_ROUTE: 'EN_ROUTE',
   ON_SCENE: 'ON_SCENE',
   RETURNING: 'RETURNING',
 };
 ```
-
 Ý nghĩa:
 
 | Trạng thái | Diễn giải |
@@ -3076,7 +3021,6 @@ Vòng đời:
 ```text
 IDLE -> EN_ROUTE -> ON_SCENE -> RETURNING -> IDLE
 ```
-
 Không có trạng thái quay về bệnh viện khác. Không tự động chạy chuyến thứ hai.
 
 ### 3. `createIncident()` và `syncIncidentMetrics()`
@@ -3087,7 +3031,6 @@ Không có trạng thái quay về bệnh viện khác. Không tự động ch�
 remainingPatients = totalPatients - rescuedCount;
 waitingPatients = totalPatients - rescuedCount - assignedCount;
 ```
-
 Phải giữ ba giá trị tách biệt:
 
 - `remainingPatients`: số người chưa được đưa về trạm, gồm cả người đã có xe nhận.
@@ -3101,21 +3044,21 @@ Khi xe vừa đến hiện trường, `assignedCount` có thể tăng nhưng `re
 Hàm này tạo danh sách xe dựa trên các trạm và số xe từng trạm. Mỗi xe có các thông tin quan trọng:
 
 - `id`: mã hiển thị như `AMB-01`.
-- `homeStation`: node trạm gốc.
-- `homeStationNumber`: số trạm.
+- `tramGoc`: node trạm gốc.
+- `tramGocNumber`: số trạm.
 - `stage`: trạng thái hiện tại.
 - `activeRoute`: tuyến đang chạy.
 - `routeElapsedMin`: thời gian đã chạy trên tuyến.
 
-`homeStation` là thông tin quan trọng vì xe phải quay về đúng nơi xuất phát.
+`tramGoc` là thông tin quan trọng vì xe phải quay về đúng nơi xuất phát.
 
 ### 5. `applyDispatchPlan()`
 
-Hàm nhận kế hoạch từ C++ và gán mỗi `VehicleRoute` vào xe phù hợp. Nó không tự tính khoảng cách.
+Hàm nhận kế hoạch từ C++ và gán mỗi `LoTrinhXe` vào xe phù hợp. Nó không tự tính khoảng cách.
 
 Luồng đơn giản:
 
-1. Đọc `stationNode` trong route từ C++.
+1. Đọc `maDinhTram` trong route từ C++.
 2. Tìm xe IDLE ở trạm đó.
 3. Gắn tuyến render được cho xe.
 4. Đặt xe sang `EN_ROUTE`.
@@ -3166,20 +3109,20 @@ Giới hạn số người được tạo dựa trên tổng số xe để tình
 
 ### 10. Bài tập tự kiểm tra
 
-1. `homeStation` dùng để làm gì?
+1. `tramGoc` dùng để làm gì?
 2. Vì sao khi đến hiện trường chưa tăng `rescuedCount`?
 3. `reverseRoute()` phải đảo những dữ liệu nào?
 4. Vì sao không cho một xe nhận hai bệnh nhân trong cùng lượt?
 
-**Checkpoint:** mở `tests/test_vehicle_return.mjs`. Test phải xác nhận xe đi đến hiện trường, quay về `homeStation`, sau đó mới tăng số người được cứu và đưa xe về IDLE.
+**Checkpoint:** mở `tests/test_vehicle_return.mjs`. Test phải xác nhận xe đi đến hiện trường, quay về `tramGoc`, sau đó mới tăng số người được cứu và đưa xe về IDLE.
 
 ## Bước 12: `state.js` - trạng thái ứng dụng và tình huống demo
 
-### 1. Vì sao có `AppState`?
+### 1. Vì sao có `TrangThaiUngDung`?
 
 Giao diện có nhiều trạng thái: đồ thị, trạm, tai nạn, xe, công cụ đang chọn, đường đi đang xem, tốc độ mô phỏng, theme, lịch sử Undo. Nếu mỗi nút HTML tự giữ dữ liệu riêng, các phần dễ không thống nhất.
 
-`AppState` gom trạng thái dùng chung và các thao tác thay đổi trạng thái vào `web/js/state.js`.
+`TrangThaiUngDung` gom trạng thái dùng chung và các thao tác thay đổi trạng thái vào `web/js/state.js`.
 
 ### 2. Những trường chính
 
@@ -3191,7 +3134,7 @@ Trong constructor:
 - `stations`: danh sách trạm và số xe.
 - `accidents`: danh sách tai nạn.
 - `fleet`: danh sách xe mô phỏng.
-- `dispatchGraph`: bản sao đồ thị phụ để tính đường đến tai nạn trên cạnh.
+- `doThiDieuPhoi`: bản sao đồ thị phụ để tính đường đến tai nạn trên cạnh.
 - `tool`: công cụ người dùng đang chọn.
 - `pathQuery`: cặp điểm và kết quả truy vấn đường đi.
 - `placementResult`: kết quả K-Center Exact.
@@ -3207,7 +3150,6 @@ this.stations = [];
 this.accidents = [];
 this.fleet = [];
 ```
-
 Khi mở Web, không tự tạo bệnh nhân/tai nạn. Trường hợp người dùng nạp bản đồ demo có thể chuẩn bị sẵn một cấu hình trạm để dễ quan sát, nhưng danh sách tai nạn vẫn rỗng cho đến khi người dùng tạo.
 
 Điều này giúp lượt demo bắt đầu với dữ liệu do người dùng chủ động thiết lập.
@@ -3230,7 +3172,7 @@ Khi mở Web, không tự tạo bệnh nhân/tai nạn. Trường hợp người
 
 ### 5. `loadRoadNetworkScenario()`
 
-Hàm nhận JSON dataset và dựng PlanarGraph. Sau khi nạp:
+Hàm nhận JSON dataset và dựng DoThiPhang. Sau khi nạp:
 
 1. Đánh dấu `readOnlyGraph = true`.
 2. Gán metadata bản đồ.
@@ -3243,7 +3185,7 @@ Khi đổi bản đồ, không để tai nạn hoặc xe của bản đồ cũ t
 
 ### 6. Đồ thị phụ cho tai nạn nằm giữa cạnh
 
-Người dùng có thể đặt tai nạn tại node hoặc trực tiếp lên polyline cạnh. C++ Dijkstra làm việc trên node/edge Graph, không có khái niệm một vị trí tùy ý giữa cạnh. Vì vậy JS tạo `dispatchGraph` tạm thời:
+Người dùng có thể đặt tai nạn tại node hoặc trực tiếp lên polyline cạnh. C++ Dijkstra làm việc trên node/edge DoThi, không có khái niệm một vị trí tùy ý giữa cạnh. Vì vậy JS tạo `doThiDieuPhoi` tạm thời:
 
 1. Sao chép đồ thị hiện tại.
 2. Sắp xếp các tai nạn theo edge ID và tỷ lệ dọc cạnh.
@@ -3252,7 +3194,7 @@ Người dùng có thể đặt tai nạn tại node hoặc trực tiếp lên p
 5. Chia length/time/geometry tương ứng.
 6. Gửi đồ thị phụ cho CoreApi để lập tuyến.
 
-Đồ thị gốc dùng để vẽ không bị thay đổi. Khi tai nạn được xóa hoặc thay đổi, cache `dispatchGraph` được làm mới.
+Đồ thị gốc dùng để vẽ không bị thay đổi. Khi tai nạn được xóa hoặc thay đổi, cache `doThiDieuPhoi` được làm mới.
 
 ### 7. Giới hạn bệnh nhân theo đội xe
 
@@ -3266,12 +3208,11 @@ Trạm S2: 2 xe
 Tổng đội xe: 4
 Tối đa bệnh nhân trong một lượt demo: 4
 ```
-
 Nếu thay đổi biên chế trạm, giới hạn được tính lại theo số xe mới. Khi Demo đang chạy, các thao tác thay đổi tai nạn bị khóa để không làm lệch kế hoạch đã được C++ tính.
 
 ### 8. Vì sao giới hạn ở Web nhưng vẫn kiểm tra ở C++?
 
-Web cần giới hạn sớm để người dùng không nhập kịch bản không thể phục vụ. C++ cũng kiểm tra capacity ở `planDispatch()` vì `CoreApi` có thể được gọi từ CLI hoặc một client khác. Đây là hai ranh giới khác nhau:
+Web cần giới hạn sớm để người dùng không nhập kịch bản không thể phục vụ. C++ cũng kiểm tra capacity ở `keHoachDieuPhoi()` vì `CoreApi` có thể được gọi từ CLI hoặc một client khác. Đây là hai ranh giới khác nhau:
 
 - Web: trải nghiệm nhập liệu và trạng thái demo.
 - C++: bảo vệ nghiệp vụ khi nhận payload.
@@ -3310,20 +3251,18 @@ Tách hai phần giúp thay đổi cách nhìn mà không phải sửa thuật t
 
 ### 2. Tọa độ thế giới và tọa độ màn hình
 
-Đồ thị lưu tọa độ trong không gian thế giới. Canvas hiển thị theo pixel màn hình. Camera có zoom và offset:
+Đồ thị lưu tọa độ trong không gian thế giới. Canvas hiển thị theo pixel màn hình. GocNhin có zoom và offset:
 
 ```text
 screenX = worldX * zoom + offsetX
 screenY = worldY * zoom + offsetY
 ```
-
 Chiều ngược lại:
 
 ```text
 worldX = (screenX - offsetX) / zoom
 worldY = (screenY - offsetY) / zoom
 ```
-
 Khi người dùng click lên Canvas, cần đổi screen coordinate về world coordinate trước khi tìm node hoặc cạnh gần nhất.
 
 ### 3. Zoom quanh vị trí con trỏ
@@ -3340,14 +3279,13 @@ Nếu zoom chỉ tăng mà không điều chỉnh offset, điểm dưới con tr
 
 Renderer cần vẽ theo thứ tự từ nền đến đối tượng nổi phía trên:
 
-1. Nền và lưới.
-2. Ảnh nền nếu người dùng đã nạp.
-3. Hình khối/nhà minh họa (nếu bản đồ hỗ trợ).
-4. Đường giao thông.
-5. Tuyến đang truy vấn hoặc tuyến cứu hộ.
-6. Node và nhãn.
-7. Trạm, tai nạn, xe cứu thương.
-8. Highlight, hover và công cụ vẽ tạm.
+1. Nền mặc định và lưới.
+2. Hình khối/nhà minh họa (nếu bản đồ hỗ trợ).
+3. Đường giao thông.
+4. Tuyến đang truy vấn hoặc tuyến cứu hộ.
+5. Đỉnh và nhãn.
+6. Trạm, tai nạn, xe cứu thương.
+7. Vùng nổi bật, hover và công cụ vẽ tạm.
 
 Nếu vẽ đường trước nhà, nhà có thể che mất đường. Nếu vẽ xe trước node, biểu tượng node có thể che xe khi chúng trùng vị trí.
 
@@ -3362,7 +3300,7 @@ Do đó renderer phân biệt:
 
 ### 6. Nhà giả lập dọc đường HCMUE
 
-Nhà là đối tượng minh họa Canvas, không phải Node hoặc Edge. Renderer lấy các đoạn thẳng liên tiếp trong polyline và đặt các footprint nhỏ lệch sang hai bên đường.
+Nhà là đối tượng minh họa Canvas, không phải Dinh hoặc Canh. Renderer lấy các đoạn thẳng liên tiếp trong polyline và đặt các footprint nhỏ lệch sang hai bên đường.
 
 Ý tưởng:
 
@@ -3376,13 +3314,13 @@ Nhà không tham gia adjacency, không ảnh hưởng Dijkstra, không tạo gia
 
 ### 7. Renderer không quyết định khả năng đi lại
 
-Một đường được vẽ đẹp không tự động làm hai khu vực kết nối. Khả năng đi lại chỉ đến từ Graph: các cạnh có endpoint node chung. Nếu hai polyline cắt nhau ở giữa mà chưa được chia thành node, thuật toán vẫn không thể rẽ tại đó.
+Một đường được vẽ đẹp không tự động làm hai khu vực kết nối. Khả năng đi lại chỉ đến từ DoThi: các cạnh có endpoint node chung. Nếu hai polyline cắt nhau ở giữa mà chưa được chia thành node, thuật toán vẫn không thể rẽ tại đó.
 
 Đây là lý do phải kiểm tra dataset HCMUE bằng cả hình học lẫn topology.
 
 ### 8. Nhãn đường và thông tin cạnh
 
-Renderer có thể đặt tên đường và chiều dài/thời gian dọc theo polyline. Nhãn cần được xoay theo hướng đoạn đường và giữ đủ tương phản trên theme sáng/tối. Đây chỉ là hiển thị; dữ liệu gốc vẫn là `Edge`.
+Renderer có thể đặt tên đường và chiều dài/thời gian dọc theo polyline. Nhãn cần được xoay theo hướng đoạn đường và giữ đủ tương phản trên theme sáng/tối. Đây chỉ là hiển thị; dữ liệu gốc vẫn là `Canh`.
 
 ### 9. Dark mode và light mode
 
@@ -3390,7 +3328,7 @@ Các file CSS định nghĩa biến màu. Renderer cũng có thể dùng màu th
 
 ### 10. Kiểm tra renderer
 
-Các bài Node Canvas test có thể mock Canvas context để kiểm tra những hàm vẽ được gọi và thuộc tính được thiết lập. Chúng không thay thế hoàn toàn việc xem thực tế trên browser; sau khi sửa renderer nên mở Web, chọn HCMUE, zoom gần các giao lộ và kiểm tra không còn đường chéo không phải đường.
+Các bài Dinh Canvas test có thể mock Canvas context để kiểm tra những hàm vẽ được gọi và thuộc tính được thiết lập. Chúng không thay thế hoàn toàn việc xem thực tế trên browser; sau khi sửa renderer nên mở Web, chọn HCMUE, zoom gần các giao lộ và kiểm tra không còn đường chéo không phải đường.
 
 **Checkpoint:** chạy `tests/test_sample_canvas_dark_theme.mjs`, `tests/test_theme_startup.mjs` và `tests/test_hcmue_dataset.mjs`. Sau đó mở Web và kiểm tra cả light/dark theme.
 
@@ -3406,10 +3344,10 @@ Khi đổi ID HTML, phải tìm và cập nhật toàn bộ nơi JS tham chiếu
 
 `main.js` khởi tạo các lớp và nối callback:
 
-- `AppState`: giữ dữ liệu.
+- `TrangThaiUngDung`: giữ dữ liệu.
 - `Renderer`: vẽ Canvas.
-- `Camera`: đổi tọa độ và zoom.
-- `PanelsUI`: điều khiển panel trạm/tai nạn/mô phỏng.
+- `GocNhin`: đổi tọa độ và zoom.
+- `BangDieuKhien`: điều khiển panel trạm/tai nạn/mô phỏng.
 - `ToolbarUI`: công cụ chọn, vẽ, xóa và truy vấn.
 
 `main.js` nhận sự kiện từ UI rồi gọi state; state đổi dữ liệu và phát sinh yêu cầu vẽ lại.
@@ -3418,9 +3356,9 @@ Khi đổi ID HTML, phải tìm và cập nhật toàn bộ nơi JS tham chiếu
 
 Khởi động cơ bản:
 
-1. Tạo AppState.
-2. Tạo Camera và Renderer.
-3. Tạo PanelsUI và ToolbarUI.
+1. Tạo TrangThaiUngDung.
+2. Tạo GocNhin và Renderer.
+3. Tạo BangDieuKhien và ToolbarUI.
 4. Nạp module WASM.
 5. Nạp bản đồ mặc định.
 6. Fit camera và render.
@@ -3454,7 +3392,7 @@ Khi Demo đang chạy, danh sách sự cố bị khóa để không thay đổi 
 - **Tạm dừng/tiếp tục**: chỉ đổi cờ `paused`.
 - **Reset**: đưa xe về IDLE, làm mới số xe sẵn sàng và trạng thái simulation theo logic của state.
 
-Bệnh nhân chỉ được tính là rescued khi xe quay về trạm gốc. Nếu xe đang EN_ROUTE/ON_SCENE/RETURNING thì không được gỡ Graph hoặc thay đổi cấu hình làm tuyến mất hiệu lực.
+Bệnh nhân chỉ được tính là rescued khi xe quay về trạm gốc. Nếu xe đang EN_ROUTE/ON_SCENE/RETURNING thì không được gỡ DoThi hoặc thay đổi cấu hình làm tuyến mất hiệu lực.
 
 ### 8. Popup và thông báo
 
@@ -3472,15 +3410,15 @@ Các công cụ phổ biến:
 - Add node: thêm node trên bản đồ mẫu.
 - Add road: chọn hai node để nối, chọn loại đường.
 - Delete: xóa node/cạnh trên bản đồ mẫu.
-- Station: đặt hoặc bỏ trạm tại node.
-- Accident: đặt tai nạn tại node hoặc vị trí trên cạnh.
+- Tram: đặt hoặc bỏ trạm tại node.
+- TaiNan: đặt tai nạn tại node hoặc vị trí trên cạnh.
 - Path: chọn nguồn/đích để truy vấn Dijkstra.
 
 Vì HCMUE là read-only, các thao tác thay đổi topology bị khóa trên sơ đồ đó.
 
 ### 11. Nếu UI không cập nhật
 
-1. Kiểm tra `AppState` có thay đổi chưa.
+1. Kiểm tra `TrangThaiUngDung` có thay đổi chưa.
 2. Kiểm tra handler gọi callback `onStateChanged()` chưa.
 3. Kiểm tra renderer có được gọi lại không.
 4. Kiểm tra Console có lỗi null element hay không.
@@ -3513,9 +3451,8 @@ web/wasm/ambulance.js + ambulance.wasm
 web/js/adapters/ambulance_wasm.js
         |
         v
-AppState / PanelsUI / main.js
+TrangThaiUngDung / BangDieuKhien / main.js
 ```
-
 - `wasm_bindings.cpp`: chọn API C++ được export.
 - `ambulance.js`: glue code do Emscripten sinh.
 - `ambulance.wasm`: binary chương trình.
@@ -3523,7 +3460,7 @@ AppState / PanelsUI / main.js
 
 ### 3. Các phương thức được expose
 
-`CoreApi` expose `loadGraph`, `graphInfo`, `shortestPath`, `distanceMatrix`, `placeStationsExact`, `runGreedyDispatch` và `reset`. Không export từng class Graph/Edge cho JS thao tác trực tiếp.
+`CoreApi` expose `loadGraph`, `graphInfo`, `shortestPath`, `distanceMatrix`, `placeStationsExact`, `runGreedyDispatch` và `reset`. Không export từng class DoThi/Canh cho JS thao tác trực tiếp.
 
 ### 4. Adapter làm gì?
 
@@ -3535,7 +3472,7 @@ AppState / PanelsUI / main.js
 
 ### 5. Cache ma trận
 
-Adapter giữ ma trận khoảng cách và chữ ký graph. Khi topology hoặc trọng số thay đổi, cache được xóa. Nếu quên xóa cache, UI có thể hiển thị vùng tiếp cận dựa trên Graph cũ.
+Adapter giữ ma trận khoảng cách và chữ ký graph. Khi topology hoặc trọng số thay đổi, cache được xóa. Nếu quên xóa cache, UI có thể hiển thị vùng tiếp cận dựa trên DoThi cũ.
 
 ### 6. Không có JS fallback thuật toán
 
@@ -3549,7 +3486,6 @@ Cài Emscripten theo tài liệu chính thức của Emscripten trước. Sau kh
 emcmake cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release
 cmake --build build-wasm --parallel 2
 ```
-
 Kiểm tra `CMakeLists.txt` để xem output được ghi vào đúng thư mục `web/wasm/`. Không chỉnh tên output tuỳ tiện vì adapter import file `../../wasm/ambulance.js` theo đường dẫn cố định.
 
 ### 8. Build native khác build WASM
@@ -3557,9 +3493,9 @@ Kiểm tra `CMakeLists.txt` để xem output được ghi vào đúng thư mục
 - Native build tạo CLI và test chạy trên Ubuntu.
 - WASM build tạo JavaScript glue và binary để trình duyệt tải.
 - Chạy `make test` không tự chứng minh artifact WASM mới đã được sinh.
-- Chạy Node tests kiểm tra logic JS/adapter mock/hợp đồng, không thay thế mở trình duyệt với WASM thật.
+- Chạy Node.js tests kiểm tra logic JS/adapter mock/hợp đồng, không thay thế mở trình duyệt với WASM thật.
 
-Trong baseline ZIP v2.9, Emscripten chưa có trong môi trường đóng gói nên WASM artifacts được giữ từ bản trước. Khi tự build bằng Emscripten, chạy lại C++ tests, Node tests và mở Web thực tế.
+Trong baseline ZIP v2.9, Emscripten chưa có trong môi trường đóng gói nên WASM artifacts được giữ từ bản trước. Khi tự build bằng Emscripten, chạy lại C++ tests, Node.js tests và mở Web thực tế.
 
 ### 9. Triển khai Web
 
@@ -3573,7 +3509,6 @@ web/data/...
 web/wasm/ambulance.js
 web/wasm/ambulance.wasm
 ```
-
 Khi deploy, đặt base path phù hợp với hosting. Nếu app chạy dưới subpath, kiểm tra `import()` tương đối và đường dẫn JSON/WASM. Server phải trả đúng MIME type cho `.wasm` để trình duyệt tải.
 
 ### 10. Kiểm tra sau deploy
@@ -3587,7 +3522,7 @@ Khi deploy, đặt base path phù hợp với hosting. Nếu app chạy dưới 
 7. Quan sát xe về trạm gốc.
 8. Mở Console/Network nếu không nạp được WASM.
 
-**Checkpoint:** source native build được; test C++/Node đạt; khi có Emscripten, rebuild WASM và kiểm tra browser thực tế. Không khẳng định WASM đã được rebuild nếu chưa chạy lệnh Emscripten.
+**Checkpoint:** source native build được; test C++/Dinh đạt; khi có Emscripten, rebuild WASM và kiểm tra browser thực tế. Không khẳng định WASM đã được rebuild nếu chưa chạy lệnh Emscripten.
 
 # Những đoạn code khó và cách giải thích
 
@@ -3601,7 +3536,7 @@ Dijkstra luôn muốn xử lý đỉnh chưa xét có tổng thời gian tạm t
 
 ```cpp
 int viTriDinhNhoNhat = -1;
-double thoiGianNhoNhat = INFINITE_TIME;
+double thoiGianNhoNhat = THOI_GIAN_VO_CUNG;
 
 for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
     int maDinh = danhSachMaDinh[chiSoDinh];
@@ -3613,7 +3548,6 @@ for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
     }
 }
 ```
-
 Cách này có độ phức tạp `O(V^2 + E)`. Với 26 đỉnh, sự khác biệt thời gian không đáng kể trong mô hình; đổi lại, từng bước thuật toán nhìn thấy rõ và dễ trình bày.
 
 ## 2. Vì sao Dijkstra không cần stale entry?
@@ -3622,21 +3556,21 @@ Cách này có độ phức tạp `O(V^2 + E)`. Với 26 đỉnh, sự khác bi�
 
 Phiên bản hiện tại không đưa các cặp trạng thái vào hàng đợi. Mỗi lượt quét `daXet`, chọn đúng một đỉnh chưa xét có thời gian nhỏ nhất, đánh dấu nó rồi duyệt các cạnh kề. Vì vậy không có stale entry cần loại bỏ.
 
-## 3. Vì sao `parentNode` lưu đỉnh cha thay vì lưu cạnh cha?
+## 3. Vì sao `dinhCha` lưu đỉnh cha thay vì lưu cạnh cha?
 
-`parentNode` lưu ID đỉnh đứng ngay trước đỉnh hiện tại. Khi truy vết, Graph có thể tìm cạnh nối hai đỉnh bằng `findEdge(dinhHienTai, dinhCha)`, sau đó lấy `lengthKm` và thông tin cạnh. Như vậy cấu trúc kết quả chỉ cần lưu ID đỉnh cha.
+`dinhCha` lưu ID đỉnh đứng ngay trước đỉnh hiện tại. Khi truy vết, DoThi có thể tìm cạnh nối hai đỉnh bằng `findEdge(dinhHienTai, dinhCha)`, sau đó lấy `lengthKm` và thông tin cạnh. Như vậy cấu trúc kết quả chỉ cần lưu ID đỉnh cha.
 
 ## 4. Vì sao truy vết đi từ đích về nguồn rồi mới reverse?
 
-Dijkstra cập nhật cha khi một đường đến node được cải thiện. Khi kết thúc, ta biết cạnh cuối cùng dẫn tới target. Đi ngược parentNode sẽ lần lượt về source. Vì đang thu thập theo thứ tự ngược nên cần `reverse()` hai vector.
+Dijkstra cập nhật cha khi một đường đến node được cải thiện. Khi kết thúc, ta biết cạnh cuối cùng dẫn tới target. Đi ngược dinhCha sẽ lần lượt về source. Vì đang thu thập theo thứ tự ngược nên cần `reverse()` hai vector.
 
-## 5. Vì sao `allPairsDijkstra()` không phải Floyd-Warshall?
+## 5. Vì sao `dijkstraTatCaCapDinh()` không phải Floyd-Warshall?
 
-`allPairsDijkstra()` chạy Dijkstra từ từng node. Nếu graph có n node, hàm chạy Dijkstra n lần và chép khoảng cách vào ma trận. Floyd-Warshall dùng ba vòng lặp trung gian i/j/k và cập nhật ma trận trực tiếp. Dự án không có Floyd-Warshall.
+`dijkstraTatCaCapDinh()` chạy Dijkstra từ từng node. Nếu graph có n node, hàm chạy Dijkstra n lần và chép khoảng cách vào ma trận. Floyd-Warshall dùng ba vòng lặp trung gian i/j/k và cập nhật ma trận trực tiếp. Dự án không có Floyd-Warshall.
 
 ## 6. K-Center Exact và quay lui
 
-`searchStations()` thử tổ hợp. Mỗi lần chọn một node làm trạm, hàm cập nhật `thoiGianDenTramGanNhat` để lưu thời gian nhỏ nhất từ từng node đến các trạm đã chọn. Khi đủ `k` trạm, lấy giá trị lớn nhất rồi so với `thoiGianXaNhatTotNhat`.
+`timToHopTram()` thử tổ hợp. Mỗi lần chọn một node làm trạm, hàm cập nhật `thoiGianDenTramGanNhat` để lưu thời gian nhỏ nhất từ từng node đến các trạm đã chọn. Khi đủ `k` trạm, lấy giá trị lớn nhất rồi so với `thoiGianXaNhatTotNhat`.
 
 Câu giải thích ngắn:
 
@@ -3648,17 +3582,17 @@ Greedy sắp cặp trạm-hiện trường theo thời gian gần nhất và ph�
 
 Khi bảo vệ, nói đúng tên: **Greedy Dispatch một lượt theo cặp trạm-hiện trường có thời gian nhỏ nhất trước**.
 
-## 8. Vì sao tách `planDispatch()` và `commitDispatch()`?
+## 8. Vì sao tách `keHoachDieuPhoi()` và `xacNhanDieuPhoi()`?
 
-`planDispatch()` tính kế hoạch nhưng chưa thay đổi registry/tai nạn ban đầu. `commitDispatch()` mới cập nhật số xe đã dùng và số người đã được phân công. Tách hai bước giúp phân biệt “tính phương án” và “áp dụng phương án”.
+`keHoachDieuPhoi()` tính kế hoạch nhưng chưa thay đổi registry/tai nạn ban đầu. `xacNhanDieuPhoi()` mới cập nhật số xe đã dùng và số người đã được phân công. Tách hai bước giúp phân biệt “tính phương án” và “áp dụng phương án”.
 
 ## 9. Vì sao xe về đúng bệnh viện gốc?
 
-Mỗi route giữ `stationNode`/`homeStation`. Khi xe tới hiện trường, Web đảo route C++ đã trả và chuyển xe về đúng node trạm ban đầu. Mạng là vô hướng nên có thể dùng cùng tuyến với thứ tự ngược. Chỉ khi kết thúc chặng RETURNING, state mới tăng số người đã cứu và khôi phục xe sẵn sàng.
+Mỗi route giữ `maDinhTram`/`tramGoc`. Khi xe tới hiện trường, Web đảo route C++ đã trả và chuyển xe về đúng node trạm ban đầu. Mạng là vô hướng nên có thể dùng cùng tuyến với thứ tự ngược. Chỉ khi kết thúc chặng RETURNING, state mới tăng số người đã cứu và khôi phục xe sẵn sàng.
 
 ## 10. Vì sao tai nạn giữa đường cần node ảo?
 
-C++ Graph và Dijkstra làm việc với node. Vị trí click nằm giữa cạnh chưa phải node. JavaScript tạo một bản sao Graph, chia cạnh tại tỷ lệ click và thêm node `ACC-*`. Khi đó Dijkstra có thể tìm đường đến node ảo như node bình thường. Graph gốc vẫn được giữ để vẽ và không bị sửa.
+C++ DoThi và Dijkstra làm việc với node. Vị trí click nằm giữa cạnh chưa phải node. JavaScript tạo một bản sao DoThi, chia cạnh tại tỷ lệ click và thêm node `ACC-*`. Khi đó Dijkstra có thể tìm đường đến node ảo như node bình thường. DoThi gốc vẫn được giữ để vẽ và không bị sửa.
 
 ## 11. Vì sao HCMUE cần 26 node/31 cạnh?
 
@@ -3666,15 +3600,15 @@ Mười node HCMUE là điểm mốc. Mười sáu node còn lại biểu diễn
 
 ## 12. Vì sao bỏ `routeSegments`?
 
-Mỗi Edge hiện có một loại đường, một tốc độ và một geometry polyline. Trường `routeSegments` trước đây lặp lại phần hình học và dữ liệu đoạn. Giữ một `geometry` giảm dữ liệu trùng, dễ chia cạnh tại tai nạn. Khi chia cạnh, hai geometry mới được tạo và length/time được phân theo tỷ lệ.
+Mỗi Canh hiện có một loại đường, một tốc độ và một geometry polyline. Trường `routeSegments` trước đây lặp lại phần hình học và dữ liệu đoạn. Giữ một `geometry` giảm dữ liệu trùng, dễ chia cạnh tại tai nạn. Khi chia cạnh, hai geometry mới được tạo và length/time được phân theo tỷ lệ.
 
-## 13. Vì sao nhà không nằm trong Graph?
+## 13. Vì sao nhà không nằm trong DoThi?
 
 Nhà chỉ là footprint trang trí. Nếu thêm nhà thành node/edge, thuật toán sẽ nhầm nhà với mạng đường. Nhà không ảnh hưởng khả năng đi lại, khoảng cách, thời gian hoặc điều phối.
 
 ## 14. Vì sao không kiểm tra mọi thứ bên trong Dijkstra?
 
-Graph sở hữu quy tắc cấu trúc: cạnh phải nối hai node có thật và adjacency phải đồng bộ. `getIncidentEdges()` trả thẳng danh sách `Edge`, vì vậy Dijkstra chỉ cần duyệt cạnh và gọi `edge.other(currentNode)`. Không cần lấy ID cạnh rồi gọi `getEdge()` lần nữa trong mỗi vòng lặp.
+DoThi sở hữu quy tắc cấu trúc: cạnh phải nối hai node có thật và adjacency phải đồng bộ. `layDanhSachCanhLienKe()` trả thẳng danh sách `Canh`, vì vậy Dijkstra chỉ cần duyệt cạnh và gọi `edge.other(currentNode)`. Không cần lấy ID cạnh rồi gọi `getEdge()` lần nữa trong mỗi vòng lặp.
 
 Tuy vậy, vẫn phải kiểm tra source tồn tại; dữ liệu JSON sai; thời gian không hữu hạn; tai nạn nằm ở node hợp lệ; số người không vượt biên chế xe. Đơn giản hóa có nghĩa là đặt kiểm tra ở đúng tầng, không phải bỏ mọi kiểm tra.
 
@@ -3690,31 +3624,30 @@ Một số `static_cast` còn lại trong `json_reader.cpp`/`json_writer.cpp` d�
 
 ```text
 Click hiện trường
-  -> state tạo Accident
-  -> nếu ở cạnh: tạo dispatchGraph với node ảo
+  -> state tạo TaiNan
+  -> nếu ở cạnh: tạo doThiDieuPhoi với node ảo
   -> startSimulation tạo payload
   -> adapter gọi CoreApi::runGreedyDispatch
-  -> C++ planDispatch/dispatch trả các VehicleRoute
+  -> C++ keHoachDieuPhoi/dispatch trả các LoTrinhXe
   -> JS gán route cho xe IDLE ở đúng trạm
   -> EN_ROUTE -> ON_SCENE -> RETURNING -> IDLE
   -> chỉ lúc về trạm mới tăng rescuedCount
 ```
-
 Hãy học luồng này trước khi tìm hiểu chi tiết từng callback UI.
 
 # Bộ test và kết quả mong đợi
 
 ## 1. Vì sao cần test?
 
-Đồ án có nhiều tầng. Một test nhỏ giúp biết lỗi nằm ở Graph, giao điểm, đường đi, đặt trạm, điều phối hay giao diện. Không nên chỉ mở Web và thử ngẫu nhiên vì khó lặp lại đúng tình huống khi có lỗi.
+Đồ án có nhiều tầng. Một test nhỏ giúp biết lỗi nằm ở DoThi, giao điểm, đường đi, đặt trạm, điều phối hay giao diện. Không nên chỉ mở Web và thử ngẫu nhiên vì khó lặp lại đúng tình huống khi có lỗi.
 
 ## 2. Các bộ test C++
 
 | File | Phần được kiểm tra |
 |---|---|
-| `test_phase1_graph.cpp` | Node/Edge, adjacency, thêm/xóa, invariants |
+| `test_phase1_graph.cpp` | Dinh/Canh, adjacency, thêm/xóa, invariants |
 | `test_phase2_intersection.cpp` | Geometry, giao đoạn, chia cạnh và addRoad |
-| `test_phase3_paths_stations.cpp` | Dijkstra, truy vết, ma trận, K-Center Exact, StationRegistry |
+| `test_phase3_paths_stations.cpp` | Dijkstra, truy vết, ma trận, K-Center Exact, quanLyTram |
 | `test_phase4_dispatch.cpp` | Validate accident, Greedy, commit và số xe |
 | `test_core_api.cpp` | Nạp JSON, graphInfo, shortestPath, matrix, placement, dispatch, lỗi tại API |
 
@@ -3723,7 +3656,6 @@ Chạy nhanh:
 ```bash
 make test
 ```
-
 Hoặc CMake:
 
 ```bash
@@ -3731,7 +3663,6 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure
 ```
-
 Nếu một test fail, đọc tên test case và dòng báo lỗi. Sửa đúng module trước khi chạy lại.
 
 ## 3. Các test JavaScript
@@ -3754,11 +3685,10 @@ for file in tests/*.mjs; do
     node "$file" || exit 1
 done
 ```
-
-## 4. Test tay cho Graph
+## 4. Test tay cho DoThi
 
 1. Mở bản đồ mẫu.
-2. Chọn Add Node và tạo hai node.
+2. Chọn Add Dinh và tạo hai node.
 3. Chọn Add Road, nối hai node.
 4. Chọn cạnh và xem thông tin loại đường, chiều dài, thời gian.
 5. Thêm một tuyến cắt cạnh cũ, xác nhận giao điểm trở thành node.
@@ -3782,9 +3712,9 @@ Kết quả Dijkstra trong Web phải đến từ WASM; nếu adapter không s�
 2. Nhấn Đặt trạm tự động.
 3. Kiểm tra node trạm được chọn và thời gian xa nhất.
 4. Thay đổi k rồi chạy lại.
-5. So sánh kết quả cùng một Graph phải ổn định.
+5. So sánh kết quả cùng một DoThi phải ổn định.
 
-Với mạng liên thông, nghiệm phải hữu hạn. Nếu Graph không liên thông và k không thể phủ mọi thành phần, hàm từ chối.
+Với mạng liên thông, nghiệm phải hữu hạn. Nếu DoThi không liên thông và k không thể phủ mọi thành phần, hàm từ chối.
 
 ## 7. Test tay cho Dispatch
 
@@ -3815,7 +3745,6 @@ Ví dụ: hai trạm, mỗi trạm hai xe, tổng đội xe 4; không cho tạo 
 ```bash
 make demo
 ```
-
 CLI giúp thử CoreApi ở native mà không cần mở Web. Nếu CLI chạy đúng còn Web sai, tập trung kiểm tra adapter, state, payload và renderer.
 
 ## 10. Kết quả kiểm thử của baseline v2.9
@@ -3842,7 +3771,6 @@ pwd
 ls CMakeLists.txt
 cmake -S . -B build
 ```
-
 ## 2. Undefined reference khi link
 
 Có thể bạn khai báo hàm trong `.hpp` nhưng quên định nghĩa trong `.cpp`, hoặc `.cpp` chưa được thêm vào `CMakeLists.txt`. Kiểm tra tên hàm, phạm vi toàn cục của dự án (không có `namespace amb`), kiểu tham số và target.
@@ -3859,23 +3787,23 @@ Thư viện container trả `size()` bằng kiểu không dấu, trong khi dự 
 
 Kiểm tra:
 
-1. Source và target có trong Graph không?
+1. Source và target có trong DoThi không?
 2. Cạnh đã được thêm vào adjacency của cả hai đầu chưa?
 3. Có dùng đúng `edge.other(currentNode)` không?
-4. `timeH` có hữu hạn và không âm không?
+4. `thoiGianGio` có hữu hạn và không âm không?
 5. Các tuyến giao nhau có node chung thật không?
 
 Đừng chỉ nhìn hình trên Canvas để kết luận hai node đã kết nối.
 
 ## 6. Đường HCMUE nhìn giao nhau nhưng xe không rẽ được
 
-Đây là lỗi topology. Polyline có thể cắt nhau về hình học nhưng nếu không có node chung và cạnh chưa được chia, Graph không có kết nối.
+Đây là lỗi topology. Polyline có thể cắt nhau về hình học nhưng nếu không có node chung và cạnh chưa được chia, DoThi không có kết nối.
 
 Sửa trong dataset: thêm node giao lộ và chia các cạnh tương ứng. Sau đó cập nhật ID endpoint và geometry sao cho đầu/cuối mỗi polyline khớp node.
 
 ## 7. K-Center không trả kết quả
 
-Kiểm tra k trong khoảng 1..nodeCount. Nếu Graph có thành phần không liên thông và không đủ trạm để phủ mọi node, thời gian minimax là vô cực nên Exact Placement từ chối.
+Kiểm tra k trong khoảng 1..nodeCount. Nếu DoThi có thành phần không liên thông và không đủ trạm để phủ mọi node, thời gian minimax là vô cực nên Exact Placement từ chối.
 
 ## 8. Greedy không phân đủ xe
 
@@ -3884,7 +3812,7 @@ Kiểm tra:
 - `stations.totalAvailable()` còn xe không?
 - Có bệnh nhân đang chờ không?
 - Tai nạn có node hợp lệ không?
-- Graph có đường từ trạm đến hiện trường không?
+- DoThi có đường từ trạm đến hiện trường không?
 - Có bệnh nhân vượt tổng capacity không?
 
 Greedy không tìm phương án tối ưu toàn cục, nên kết quả phụ thuộc thứ tự cặp thời gian.
@@ -3899,7 +3827,7 @@ Kiểm tra `reverseRoute()` và trạng thái `RETURNING`. Đường đi gốc p
 
 ## 11. Bệnh nhân đã tăng rescuedCount khi xe chưa về
 
-Đây là lỗi luồng trạng thái. Không tăng rescuedCount lúc chuyển từ EN_ROUTE sang ON_SCENE; chỉ tăng khi RETURNING kết thúc tại homeStation. Chạy `test_vehicle_return.mjs`.
+Đây là lỗi luồng trạng thái. Không tăng rescuedCount lúc chuyển từ EN_ROUTE sang ON_SCENE; chỉ tăng khi RETURNING kết thúc tại tramGoc. Chạy `test_vehicle_return.mjs`.
 
 ## 12. Mở Web bị trắng
 
@@ -3921,7 +3849,6 @@ loadGraph/nodes[2]/id
 shortestPath/source
 runGreedyDispatch/plan
 ```
-
 Dùng vị trí này để tìm payload sai, sau đó kiểm tra JSON và ID mapping.
 
 ## 15. Giao diện không phản hồi sau click
@@ -3956,7 +3883,7 @@ Dataset được giản lược từ dữ liệu OpenStreetMap; nếu phân ph�
 
 Cạnh dùng thời gian di chuyển không âm. Nếu thêm trọng số âm, Dijkstra không còn bảo đảm đường ngắn nhất. Source không mô phỏng đường có “thời gian âm”.
 
-## 4. `allPairsDijkstra()` là cách tạo ma trận, không phải Floyd
+## 4. `dijkstraTatCaCapDinh()` là cách tạo ma trận, không phải Floyd
 
 Hàm chạy Dijkstra từ từng node. Không được nói đồ án dùng Floyd-Warshall. Nếu giảng viên hỏi vì sao không dùng Floyd, có thể trả lời: phiên bản hiện tại tái sử dụng Dijkstra vì trọng số là thời gian không âm và kích thước mạng nhỏ; all-pairs chỉ là nhiều lần chạy Dijkstra.
 
@@ -3974,7 +3901,7 @@ Mỗi xe được dùng tối đa một lần trong một lượt. Mô hình kh�
 
 ## 8. Thời gian mô phỏng là mô hình đơn giản
 
-Mỗi edge dùng `timeMin` hoặc thời gian tính từ length/speed. Không có mô hình ùn tắc theo giờ, đèn đỏ, thời gian lên/xuống xe theo thực tế hay ưu tiên giao thông ngoài đời. `ON_SCENE_DURATION_MIN` là thời lượng mô phỏng để tạo khoảng dừng hình ảnh, không phải số liệu y tế.
+Mỗi edge dùng `timeMin` hoặc thời gian tính từ length/speed. Không có mô hình ùn tắc theo giờ, đèn đỏ, thời gian lên/xuống xe theo thực tế hay ưu tiên giao thông ngoài đời. `THOI_GIAN_TAI_HIEN_TRUONG_PHUT` là thời lượng mô phỏng để tạo khoảng dừng hình ảnh, không phải số liệu y tế.
 
 ## 9. C++ và JS chia việc
 
@@ -3986,7 +3913,7 @@ JS có thể biến tuyến C++ thành leg vẽ được; việc đó không ph�
 
 ## 10. Lỗi và kiểm tra dữ liệu
 
-Phiên bản mới không truyền `errorMessage` xuyên qua mọi hàm. Nhưng JSON, Graph invariant, hình học và dispatch vẫn có kiểm tra. Lý do: đó là điểm biên nhận dữ liệu hoặc nơi dữ liệu được tạo. Bỏ mọi kiểm tra sẽ khiến lỗi đầu vào trở thành lỗi truy cập bộ nhớ hoặc đồ thị sai cấu trúc.
+Phiên bản mới không truyền `errorMessage` xuyên qua mọi hàm. Nhưng JSON, DoThi invariant, hình học và dispatch vẫn có kiểm tra. Lý do: đó là điểm biên nhận dữ liệu hoặc nơi dữ liệu được tạo. Bỏ mọi kiểm tra sẽ khiến lỗi đầu vào trở thành lỗi truy cập bộ nhớ hoặc đồ thị sai cấu trúc.
 
 ## 11. Build WASM
 
@@ -4020,21 +3947,21 @@ ID không nhất thiết liên tục sau khi xóa. Vì thế không thể dùng 
 
 ## 6. Trọng số Dijkstra là gì?
 
-Trọng số là thời gian đi trên cạnh (`timeH`), không phải khoảng cách km. Mục tiêu là đến nhanh nhất.
+Trọng số là thời gian đi trên cạnh (`thoiGianGio`), không phải khoảng cách km. Mục tiêu là đến nhanh nhất.
 
 ## 7. Dijkstra hoạt động thế nào?
 
-Khởi tạo thời gian nguồn bằng 0; đưa nguồn vào min-priority queue; lấy node có thời gian tạm nhỏ nhất; duyệt cạnh kề; nếu qua cạnh mới cho thời gian tốt hơn thì cập nhật dist, parentNode và đưa trạng thái mới vào queue. Lặp đến khi queue rỗng.
+Khởi tạo thời gian nguồn bằng 0; đưa nguồn vào min-priority queue; lấy node có thời gian tạm nhỏ nhất; duyệt cạnh kề; nếu qua cạnh mới cho thời gian tốt hơn thì cập nhật dist, dinhCha và đưa trạng thái mới vào queue. Lặp đến khi queue rỗng.
 
 ## 8. Vì sao Dijkstra dùng priority queue?
 
 Để lấy trạng thái có thời gian nhỏ nhất nhanh. Đây là cấu trúc heap ưu tiên, không phải stack hoặc queue FIFO.
 
-## 9. `parentNode` dùng làm gì?
+## 9. `dinhCha` dùng làm gì?
 
 Lưu cạnh dẫn tới node trên đường tốt nhất hiện tại. Sau khi Dijkstra kết thúc, có thể đi ngược từ đích về nguồn để dựng lại tuyến.
 
-## 10. `allPairsDijkstra()` là gì?
+## 10. `dijkstraTatCaCapDinh()` là gì?
 
 Chạy Dijkstra từ từng node và lưu khoảng cách đến mọi node còn lại thành ma trận. Đây không phải Floyd-Warshall.
 
@@ -4044,7 +3971,7 @@ Chọn đúng k node làm trạm sao cho thời gian từ node xa nhất đến 
 
 ## 12. Vì sao gọi Exact?
 
-Vì trong phạm vi Graph hiện tại, thuật toán vét cạn tất cả tổ hợp chứ không chỉ tìm một phương án xấp xỉ. Nếu có nghiệm hữu hạn, nó chọn tổ hợp có objective nhỏ nhất.
+Vì trong phạm vi DoThi hiện tại, thuật toán vét cạn tất cả tổ hợp chứ không chỉ tìm một phương án xấp xỉ. Nếu có nghiệm hữu hạn, nó chọn tổ hợp có objective nhỏ nhất.
 
 ## 13. Hạn chế K-Center Exact?
 
@@ -4068,7 +3995,7 @@ Mỗi route biết trạm gốc. Vì mạng vô hướng, Web đảo tuyến đ�
 
 ## 18. Tai nạn ở giữa cạnh được xử lý thế nào?
 
-JavaScript sao chép Graph dùng riêng cho dispatch, chia cạnh tại vị trí tai nạn, tạo node ảo và gửi Graph phụ qua WASM. Graph gốc không bị thay đổi.
+JavaScript sao chép DoThi dùng riêng cho dispatch, chia cạnh tại vị trí tai nạn, tạo node ảo và gửi DoThi phụ qua WASM. DoThi gốc không bị thay đổi.
 
 ## 19. Vì sao cần 26 node/31 tuyến cho HCMUE?
 
@@ -4100,7 +4027,7 @@ Nạp module, tạo `CoreApi`, đóng gói JSON, gọi phương thức và chuy�
 
 ## 26. Vì sao không bỏ hết kiểm tra dữ liệu?
 
-Kiểm tra ở JSON/CoreApi và Graph bảo vệ ranh giới dữ liệu, ID và adjacency. Điều có thể bỏ là kiểm tra lặp trong vòng lặp thuật toán sau khi invariant đã được bảo đảm.
+Kiểm tra ở JSON/CoreApi và DoThi bảo vệ ranh giới dữ liệu, ID và adjacency. Điều có thể bỏ là kiểm tra lặp trong vòng lặp thuật toán sau khi invariant đã được bảo đảm.
 
 ## 27. Vì sao không dùng Floyd-Warshall?
 
@@ -4112,7 +4039,7 @@ Phạm vi đồ án chọn Greedy Dispatch một lượt để giữ thuật to�
 
 ## 29. Dữ liệu nào là dữ liệu gốc, dữ liệu nào chỉ để hiển thị?
 
-Node/Edge, length/time và adjacency là dữ liệu thuật toán. Geometry polyline là hình dạng tuyến. Footprint nhà, nhãn và hoạt ảnh chỉ để hiển thị.
+Dinh/Canh, length/time và adjacency là dữ liệu thuật toán. Geometry polyline là hình dạng tuyến. Footprint nhà, nhãn và hoạt ảnh chỉ để hiển thị.
 
 ## 30. Nếu tăng số node lên 1.000 thì K-Center Exact thế nào?
 
@@ -4129,7 +4056,7 @@ Số tổ hợp sẽ lớn và vét cạn có thể không khả thi. Khi đó c
 | Chạy CLI | `./build/ambulance_cli` | `build\ambulance_cli.exe` |
 | Emscripten | `source ~/emsdk/emsdk_env.sh` | `emsdk_env.bat` (CMD) hoặc `emsdk_env.ps1` (PowerShell) |
 | Web server | `python3 -m http.server 8080 --directory web` | `python -m http.server 8080 --directory web` hoặc `powershell -ExecutionPolicy Bypass -File .\serve_web.ps1` |
-| Test Node | `node tests/...mjs` | như Ubuntu |
+| Test Dinh | `node tests/...mjs` | như Ubuntu |
 
 ## Lỗi thường gặp trên Windows
 
@@ -4154,9 +4081,9 @@ Số tổ hợp sẽ lớn và vét cạn có thể không khả thi. Khi đó c
 
 ## 2. Thuật toán
 
-- [ ] Giải thích được Graph và danh sách kề.
-- [ ] Giải thích được Dijkstra, cách chọn đỉnh nhỏ nhất bằng vòng `for`, `dist`, `daXet`, `parentNode` và `INFINITE_TIME`.
-- [ ] Giải thích được `allPairsDijkstra()` và khẳng định đây không phải Floyd-Warshall.
+- [ ] Giải thích được DoThi và danh sách kề.
+- [ ] Giải thích được Dijkstra, cách chọn đỉnh nhỏ nhất bằng vòng `for`, `dist`, `daXet`, `dinhCha` và `THOI_GIAN_VO_CUNG`.
+- [ ] Giải thích được `dijkstraTatCaCapDinh()` và khẳng định đây không phải Floyd-Warshall.
 - [ ] Giải thích được công thức K-Center Exact và vì sao dùng vét cạn.
 - [ ] Giải thích được Greedy Dispatch và giới hạn không tối ưu toàn cục.
 - [ ] Giải thích được mỗi xe phục vụ một bệnh nhân trong một lượt.

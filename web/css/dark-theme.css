@@ -154,7 +154,6 @@ html[data-theme="dark"] .map-dataset-badge {
   box-shadow: 0 2px 9px rgba(0, 0, 0, .28);
 }
 html[data-theme="dark"] .map-attribution { color: #c2cede; background: rgba(17, 27, 43, .88); }
-html[data-theme="dark"] .floating-bg-bar,
 html[data-theme="dark"] .node-inspector,
 html[data-theme="dark"] .tool-context-bar,
 html[data-theme="dark"] .floating-toolbar,
@@ -164,18 +163,14 @@ html[data-theme="dark"] .hud-coords {
   border-color: #3a4b63;
   box-shadow: 0 7px 22px rgba(0, 0, 0, .32);
 }
-html[data-theme="dark"] .bg-title,
 html[data-theme="dark"] .insp-title { color: #e6edf7; }
-html[data-theme="dark"] .bg-slider-wrap,
 html[data-theme="dark"] .insp-coords { color: #9eafc4; }
-html[data-theme="dark"] .bg-slider-wrap strong { color: #d4deeb; }
 html[data-theme="dark"] .mini-hud-btn,
 html[data-theme="dark"] .zoom-step {
   color: #c5d2e2; background: #1c2b40; border-color: #3a4b63;
 }
 html[data-theme="dark"] .mini-hud-btn:hover,
 html[data-theme="dark"] .zoom-step:hover { color: #bfdbfe; background: #29415f; border-color: #5379a5; }
-html[data-theme="dark"] .mini-hud-btn.unlocked { color: #fde68a; background: #3a301b; border-color: #8a6b2f; }
 html[data-theme="dark"] .insp-deg { color: #bfdbfe; background: #1a3557; border-color: #355b89; }
 html[data-theme="dark"] .tool-btn { color: #c0cede; }
 html[data-theme="dark"] .tool-btn:hover:not(:disabled) { color: #bfdbfe; background: #22334c; }
@@ -208,9 +203,6 @@ html[data-theme="dark"] .euler-eq,
 html[data-theme="dark"] .adj-head { color: #93c5fd; }
 html[data-theme="dark"] .adj-neighbors { color: #bac8da; }
 
-html[data-theme="dark"] .drop-overlay { background: rgba(11, 18, 32, .84); }
-html[data-theme="dark"] .drop-card { color: #dce7f5; background: #172338; border-color: #465873; }
-html[data-theme="dark"] .drop-icon { color: #93c5fd; }
 html[data-theme="dark"] .rtb-box { color: #d4deeb; background: #17263b; border-color: #34465f; }
 html[data-theme="dark"] .rtb-header { color: #d4deeb; }
 html[data-theme="dark"] .injury-stat-row { color: #d4deeb; background: #17263b; border-color: #34465f; }

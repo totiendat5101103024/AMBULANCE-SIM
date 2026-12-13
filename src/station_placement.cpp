@@ -10,11 +10,11 @@ using namespace std;
 const double SAI_SO_SO_SANH = 1e-12;
 
 // Thu cac to hop k dinh lam tram bang de quy.
-void searchStations(const DistanceMatrix& maTranThoiGian, int soTramCanDat,
+void timToHopTram(const MaTranKhoangCach& maTranThoiGian, int soTramCanDat,
                     int viTriBatDau, vector<int>& cacViTriTramDangChon,
                     vector<vector<double>>& thoiGianDenTramGanNhat,
                     vector<int>& phuongAnTotNhat, double& thoiGianXaNhatTotNhat) {
-    const int soLuongDinh = maTranThoiGian.size();
+    const int soLuongDinh = maTranThoiGian.soLuongDinh();
     const int soTramDaChon = cacViTriTramDangChon.size();
 
     // Da chon du k tram: tinh thoi gian xa nhat den tram gan nhat.
@@ -44,13 +44,13 @@ void searchStations(const DistanceMatrix& maTranThoiGian, int soTramCanDat,
         for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
             thoiGianDenTramGanNhat[soTramDaChon + 1][chiSoDinh] = min(
                 thoiGianDenTramGanNhat[soTramDaChon][chiSoDinh],
-                maTranThoiGian.time[chiSoTram][chiSoDinh]
+                maTranThoiGian.thoiGian[chiSoTram][chiSoDinh]
             );
         }
 
         cacViTriTramDangChon.push_back(chiSoTram);
 
-        searchStations(
+        timToHopTram(
             maTranThoiGian, soTramCanDat, chiSoTram + 1,
             cacViTriTramDangChon, thoiGianDenTramGanNhat,
             phuongAnTotNhat, thoiGianXaNhatTotNhat
@@ -61,11 +61,11 @@ void searchStations(const DistanceMatrix& maTranThoiGian, int soTramCanDat,
 }
 
 
-bool calculateStationPlacement(const Graph& doThi, int soTramCanDat,
-                               ExactPlacementResult& ketQua) {
-    ketQua = ExactPlacementResult();
+bool tinhViTriDatTramChinhXac(const DoThi& doThi, int soTramCanDat,
+                               KetQuaDatTramChinhXac& ketQua) {
+    ketQua = KetQuaDatTramChinhXac();
 
-    const int soLuongDinh = doThi.nodeCount();
+    const int soLuongDinh = doThi.soLuongDinh();
     if (soLuongDinh == 0) {
         return false;
     }
@@ -73,8 +73,8 @@ bool calculateStationPlacement(const Graph& doThi, int soTramCanDat,
         return false;
     }
 
-    DistanceMatrix maTranThoiGian;
-    if (!allPairsDijkstra(doThi, maTranThoiGian)) {
+    MaTranKhoangCach maTranThoiGian;
+    if (!dijkstraTatCaCapDinh(doThi, maTranThoiGian)) {
         return false;
     }
 
@@ -82,47 +82,47 @@ bool calculateStationPlacement(const Graph& doThi, int soTramCanDat,
     vector<int> phuongAnTotNhat;
     vector<vector<double>> thoiGianDenTramGanNhat(
         soTramCanDat + 1,
-        vector<double>(maTranThoiGian.size(), INFINITE_TIME)
+        vector<double>(maTranThoiGian.soLuongDinh(), THOI_GIAN_VO_CUNG)
     );
-    double thoiGianXaNhatTotNhat = INFINITE_TIME;
+    double thoiGianXaNhatTotNhat = THOI_GIAN_VO_CUNG;
 
-    searchStations(
+    timToHopTram(
         maTranThoiGian, soTramCanDat, 0, cacViTriTramDangChon,
         thoiGianDenTramGanNhat, phuongAnTotNhat, thoiGianXaNhatTotNhat
     );
 
-    if (phuongAnTotNhat.empty() || thoiGianXaNhatTotNhat >= INFINITE_TIME) {
+    if (phuongAnTotNhat.empty() || thoiGianXaNhatTotNhat >= THOI_GIAN_VO_CUNG) {
         // Tu choi neu khong co nghiem huu han phu moi node.
-        // Khong bo qua node bi co lap va khong coi INFINITE_TIME la nghiem hop le.
+        // Khong bo qua node bi co lap va khong coi THOI_GIAN_VO_CUNG la nghiem hop le.
         return false;
     }
 
-    ketQua.exact = true;
-    ketQua.maxTimeMin = thoiGianXaNhatTotNhat * MINUTES_PER_HOUR;
+    ketQua.chinhXac = true;
+    ketQua.thoiGianLonNhatPhut = thoiGianXaNhatTotNhat * SO_PHUT_MOI_GIO;
 
     for (int chiSoTram : phuongAnTotNhat) {
-        ketQua.stationNodeIds.push_back(maTranThoiGian.nodeIds[chiSoTram]);
+        ketQua.danhSachMaTram.push_back(maTranThoiGian.danhSachMaDinh[chiSoTram]);
     }
 
-    for (int chiSoDinh = 0; chiSoDinh < maTranThoiGian.size(); chiSoDinh++) {
+    for (int chiSoDinh = 0; chiSoDinh < maTranThoiGian.soLuongDinh(); chiSoDinh++) {
         int maTramGanNhat = -1;
-        double thoiGianGanNhat = INFINITE_TIME;
+        double thoiGianGanNhat = THOI_GIAN_VO_CUNG;
 
         // Cac tram da theo thu tu tang dan; dung '<' de uu tien node ID nho hon.
         for (int chiSoTram : phuongAnTotNhat) {
-            double thoiGian = maTranThoiGian.time[chiSoTram][chiSoDinh];
+            double thoiGian = maTranThoiGian.thoiGian[chiSoTram][chiSoDinh];
 
             if (thoiGian < thoiGianGanNhat) {
                 thoiGianGanNhat = thoiGian;
-                maTramGanNhat = maTranThoiGian.nodeIds[chiSoTram];
+                maTramGanNhat = maTranThoiGian.danhSachMaDinh[chiSoTram];
             }
         }
 
-        StationAssignment phanCong;
-        phanCong.nodeId = maTranThoiGian.nodeIds[chiSoDinh];
-        phanCong.stationNodeId = maTramGanNhat;
-        phanCong.timeMin = thoiGianGanNhat * MINUTES_PER_HOUR;
-        ketQua.assignments.push_back(phanCong);
+        PhanCongTram phanCong;
+        phanCong.maDinh = maTranThoiGian.danhSachMaDinh[chiSoDinh];
+        phanCong.maTram = maTramGanNhat;
+        phanCong.thoiGianPhut = thoiGianGanNhat * SO_PHUT_MOI_GIO;
+        ketQua.danhSachPhanCong.push_back(phanCong);
     }
 
     return true;

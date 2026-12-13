@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-class FakeElement {
+class PhanTuGiaLap {
   constructor() {
     this.listeners = new Map();
     this.attributes = new Map();
@@ -16,9 +16,9 @@ class FakeElement {
     this.disabled = false;
   }
 
-  addEventListener(type, callback) {
+  addEventListener(type, hamPhanHoi) {
     const list = this.listeners.get(type) || [];
-    list.push(callback);
+    list.push(hamPhanHoi);
     this.listeners.set(type, list);
   }
 
@@ -27,15 +27,15 @@ class FakeElement {
   }
 
   async trigger(type, event = {}) {
-    for (const callback of this.listeners.get(type) || []) {
-      await callback(event);
+    for (const hamPhanHoi of this.listeners.get(type) || []) {
+      await hamPhanHoi(event);
     }
   }
 }
 
 const elements = new Map();
 const getElement = (id) => {
-  if (!elements.has(id)) elements.set(id, new FakeElement());
+  if (!elements.has(id)) elements.set(id, new PhanTuGiaLap());
   return elements.get(id);
 };
 
@@ -45,51 +45,51 @@ globalThis.document = {
   querySelectorAll: () => [],
 };
 
-const storedValues = new Map([['ambulance-sim-theme', 'dark']]);
+const cacGiaTriDaLuu = new Map([['ambulance-sim-theme', 'dark']]);
 globalThis.localStorage = {
-  getItem(key) { return storedValues.get(key) ?? null; },
-  setItem(key, value) { storedValues.set(key, value); },
+  getItem(key) { return cacGiaTriDaLuu.get(key) ?? null; },
+  setItem(key, value) { cacGiaTriDaLuu.set(key, value); },
 };
 
-const { PanelsUI } = await import('../web/js/ui/panels.js');
-const state = { theme: 'light' };
-let constructorFinished = false;
+const { BangDieuKhien } = await import('../web/js/ui/panels.js');
+const trangThai = { theme: 'light' };
+let hamTaoDaHoanTat = false;
 let refreshCount = 0;
 let resizeCount = 0;
-const camera = { syncCanvasSize() { resizeCount += 1; } };
-const callbacks = {
-  onStateChanged() {
-    assert.equal(constructorFinished, true, 'không được refreshUI khi PanelsUI còn đang khởi tạo');
+const gocNhin = { dongBoKichThuocKhungVe() { resizeCount += 1; } };
+const hamPhanHoi = {
+  khiTrangThaiThayDoi() {
+    assert.equal(hamTaoDaHoanTat, true, 'không được capNhatGiaoDien khi BangDieuKhien còn đang khởi tạo');
     refreshCount += 1;
   },
-  showToast() {},
-  fitView() {},
-  setTool() {},
+  hienThongBao() {},
+  canKhungTheoCacDinh() {},
+  datCongCu() {},
 };
 
 // Trong main.js, callback refreshUI truy cập this.panels. Vì vậy không được gọi
-// callback này từ bên trong constructor của PanelsUI.
-const panels = new PanelsUI(state, camera, { hasImage: false }, callbacks);
-constructorFinished = true;
-assert.ok(panels);
-assert.equal(state.theme, 'dark', 'theme đã lưu phải được áp dụng khi khởi động');
+// callback này từ bên trong constructor của BangDieuKhien.
+const bangDieuKhien = new BangDieuKhien(trangThai, gocNhin, hamPhanHoi);
+hamTaoDaHoanTat = true;
+assert.ok(bangDieuKhien);
+assert.equal(trangThai.giaoDien, 'dark', 'theme đã lưu phải được áp dụng khi khởi động');
 assert.equal(document.documentElement.dataset.theme, 'dark');
 assert.equal(getElement('themeToggleGlyph').textContent, '☀');
 assert.equal(refreshCount, 0, 'khởi tạo theme không được gọi refreshUI sớm');
 assert.equal(resizeCount, 0, 'khởi tạo theme không cần resize canvas lần nữa');
 
 await getElement('btnThemeToggle').trigger('click');
-assert.equal(state.theme, 'light', 'click phải chuyển dark sang light');
+assert.equal(trangThai.giaoDien, 'light', 'click phải chuyển dark sang light');
 assert.equal(document.documentElement.dataset.theme, 'light');
 assert.equal(getElement('themeToggleGlyph').textContent, '☾');
-assert.equal(storedValues.get('ambulance-sim-theme'), 'light', 'theme mới phải được lưu');
+assert.equal(cacGiaTriDaLuu.get('ambulance-sim-theme'), 'light', 'theme mới phải được lưu');
 assert.equal(refreshCount, 1, 'click theme phải refresh giao diện đúng một lần');
 assert.equal(resizeCount, 1, 'click theme phải đồng bộ kích thước canvas');
 
 await getElement('btnThemeToggle').trigger('click');
-assert.equal(state.theme, 'dark', 'click lần nữa phải bật lại dark mode');
+assert.equal(trangThai.giaoDien, 'dark', 'click lần nữa phải bật lại dark mode');
 assert.equal(document.documentElement.dataset.theme, 'dark');
-assert.equal(storedValues.get('ambulance-sim-theme'), 'dark');
+assert.equal(cacGiaTriDaLuu.get('ambulance-sim-theme'), 'dark');
 assert.equal(refreshCount, 2);
 assert.equal(resizeCount, 2);
 

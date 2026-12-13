@@ -6,131 +6,131 @@ using namespace std;
 
 
 
-bool compareStationByNumber(const Station& tramBenTrai, const Station& tramBenPhai) {
-    return tramBenTrai.number < tramBenPhai.number;
+bool soSanhTramTheoSoThuTu(const Tram& tramBenTrai, const Tram& tramBenPhai) {
+    return tramBenTrai.soThuTu < tramBenPhai.soThuTu;
 }
 
 
-bool StationRegistry::validateVehicles(int soLuongXe) const {
-    if (soLuongXe < MIN_VEHICLES || soLuongXe > MAX_VEHICLES) {
+bool quanLyTram::kiemTraSoXe(int soLuongXe) const {
+    if (soLuongXe < SO_XE_TOI_THIEU || soLuongXe > SO_XE_TOI_DA) {
         return false;
     }
 
     return true;
 }
 
-bool StationRegistry::addStation(const Graph& doThi, int maDinh, int soLuongXe) {
+bool quanLyTram::themTram(const DoThi& doThi, int maDinh, int soLuongXe) {
 
-    if (!doThi.hasNode(maDinh)) {
+    if (!doThi.coDinh(maDinh)) {
         return false;
     }
 
-    if (has(maDinh)) {
+    if (coTram(maDinh)) {
         return false;
     }
 
-    if (!validateVehicles(soLuongXe)) {
+    if (!kiemTraSoXe(soLuongXe)) {
         return false;
     }
 
-    Station tramMoi;
-    tramMoi.nodeId = maDinh;
-    tramMoi.number = nextNumber_;
-    tramMoi.capacity = soLuongXe;
-    tramMoi.available = soLuongXe;
+    Tram tramMoi;
+    tramMoi.maDinh = maDinh;
+    tramMoi.soThuTu = soThuTuTiepTheo_;
+    tramMoi.sucChua = soLuongXe;
+    tramMoi.xeSanSang = soLuongXe;
 
-    stations_[maDinh] = tramMoi;
-    ++nextNumber_;
+    danhSachTram_[maDinh] = tramMoi;
+    ++soThuTuTiepTheo_;
     return true;
 }
 
-bool StationRegistry::removeStation(int maDinh) {
+bool quanLyTram::xoaTram(int maDinh) {
 
-    auto viTriTram = stations_.find(maDinh);
-    if (viTriTram == stations_.end()) {
+    auto viTriTram = danhSachTram_.find(maDinh);
+    if (viTriTram == danhSachTram_.end()) {
         return false;
     }
 
-    stations_.erase(viTriTram);
+    danhSachTram_.erase(viTriTram);
     return true;
 }
 
-bool StationRegistry::setVehicles(int maDinh, int soLuongXe) {
+bool quanLyTram::datSoXe(int maDinh, int soLuongXe) {
 
-    if (!validateVehicles(soLuongXe)) {
+    if (!kiemTraSoXe(soLuongXe)) {
         return false;
     }
 
-    auto viTriTram = stations_.find(maDinh);
-    if (viTriTram == stations_.end()) {
+    auto viTriTram = danhSachTram_.find(maDinh);
+    if (viTriTram == danhSachTram_.end()) {
         return false;
     }
 
-    viTriTram->second.capacity = soLuongXe;
-    viTriTram->second.available = soLuongXe;
+    viTriTram->second.sucChua = soLuongXe;
+    viTriTram->second.xeSanSang = soLuongXe;
     return true;
 }
 
 
-vector<Station> StationRegistry::list() const {
-    vector<Station> ketQua;
-    for (const auto& phanTu : stations_) {
+vector<Tram> quanLyTram::layDanhSachTram() const {
+    vector<Tram> ketQua;
+    for (const auto& phanTu : danhSachTram_) {
         ketQua.push_back(phanTu.second);
     }
 
-    sort(ketQua.begin(), ketQua.end(), compareStationByNumber);
+    sort(ketQua.begin(), ketQua.end(), soSanhTramTheoSoThuTu);
     return ketQua;
 }
 
-int StationRegistry::totalCapacity() const {
+int quanLyTram::tongSucChua() const {
     int tongSoXe = 0;
-    for (const auto& phanTu : stations_) {
-        tongSoXe += phanTu.second.capacity;
+    for (const auto& phanTu : danhSachTram_) {
+        tongSoXe += phanTu.second.sucChua;
     }
     return tongSoXe;
 }
 
-int StationRegistry::totalAvailable() const {
+int quanLyTram::tongXeSanSang() const {
     int tongSoXe = 0;
-    for (const auto& phanTu : stations_) {
-        tongSoXe += phanTu.second.available;
+    for (const auto& phanTu : danhSachTram_) {
+        tongSoXe += phanTu.second.xeSanSang;
     }
     return tongSoXe;
 }
 
-bool StationRegistry::consume(int maDinh, int soLuong) {
+bool quanLyTram::suDungXe(int maDinh, int soLuong) {
 
-    auto viTriTram = stations_.find(maDinh);
-    if (viTriTram == stations_.end()) {
+    auto viTriTram = danhSachTram_.find(maDinh);
+    if (viTriTram == danhSachTram_.end()) {
         return false;
     }
 
-    if (soLuong < 0 || soLuong > viTriTram->second.available) {
+    if (soLuong < 0 || soLuong > viTriTram->second.xeSanSang) {
         return false;
     }
 
-    viTriTram->second.available -= soLuong;
+    viTriTram->second.xeSanSang -= soLuong;
     return true;
 }
 
 
-void StationRegistry::resetAvailability() {
-    for (auto& phanTu : stations_) {
-        phanTu.second.available = phanTu.second.capacity;
+void quanLyTram::datLaiXeSanSang() {
+    for (auto& phanTu : danhSachTram_) {
+        phanTu.second.xeSanSang = phanTu.second.sucChua;
     }
 }
 
-void StationRegistry::syncWithGraph(const Graph& doThi) {
-    for (auto viTriTram = stations_.begin(); viTriTram != stations_.end();) {
-        if (!doThi.hasNode(viTriTram->first)) {
-            viTriTram = stations_.erase(viTriTram);
+void quanLyTram::dongBoVoiDoThi(const DoThi& doThi) {
+    for (auto viTriTram = danhSachTram_.begin(); viTriTram != danhSachTram_.end();) {
+        if (!doThi.coDinh(viTriTram->first)) {
+            viTriTram = danhSachTram_.erase(viTriTram);
         } else {
             ++viTriTram;
         }
     }
 }
 
-void StationRegistry::clear() {
-    stations_.clear();
-    nextNumber_ = 1;
+void quanLyTram::xoaTatCaTram() {
+    danhSachTram_.clear();
+    soThuTuTiepTheo_ = 1;
 }

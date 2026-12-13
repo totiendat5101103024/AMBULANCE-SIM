@@ -11,13 +11,13 @@ using namespace std;
 EMSCRIPTEN_BINDINGS(ambulance_core_api) {
     emscripten::class_<CoreApi>("CoreApi")
         .constructor<>()
-        .function("loadGraph", &CoreApi::loadGraph)
-        .function("graphInfo", &CoreApi::graphInfo)
-        .function("shortestPath", &CoreApi::shortestPath)
-        .function("distanceMatrix", &CoreApi::distanceMatrix)
-        .function("placeStationsExact", &CoreApi::placeStationsExact)
-        .function("runGreedyDispatch", &CoreApi::runGreedyDispatch)
-        .function("reset", &CoreApi::reset);
+        .function("loadGraph", &CoreApi::napDoThi)
+        .function("graphInfo", &CoreApi::thongTinDoThi)
+        .function("shortestPath", &CoreApi::timDuongDiNganNhat)
+        .function("distanceMatrix", &CoreApi::maTranKhoangCach)
+        .function("placeStationsExact", &CoreApi::datTramChinhXac)
+        .function("runGreedyDispatch", &CoreApi::chayDieuPhoiThamLam)
+        .function("reset", &CoreApi::datLai);
 
-    emscripten::function("backend", &CoreApi::backend);
+    emscripten::function("backend", &CoreApi::layNenTang);
 }

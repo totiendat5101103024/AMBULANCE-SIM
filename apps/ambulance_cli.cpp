@@ -3,8 +3,8 @@
 // Ví dụ:
 //   ./ambulance_cli
 //   ./ambulance_cli --graph web/data/hcmue_schematic_10nodes.json --k 2
-//   ./ambulance_cli --graph ... --path 0 9
-//   ./ambulance_cli --json-dir out
+//   ./ambulance_cli --graph ... --duongDi 0 9
+//   ./ambulance_cli --json-dir tepDauRa
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -41,143 +41,153 @@ const char* kDemoGraph = R"JSON({
   ]
 })JSON";
 
-void writeFile(const string& dir, const string& name, const string& content) {
-    if (dir.empty()) return;
-    const string path = dir + "/" + name;
-    ofstream out(path, ios::binary);
-    if (!out) {
-        fprintf(stderr, "Không ghi được %s\n", path.c_str());
+void ghiTep(const string& thuMuc, const string& layTen, const string& noiDung) {
+    if (thuMuc.empty()) {
         return;
     }
-    out << content << "\n";
+    const string duongDi = thuMuc + "/" + layTen;
+    ofstream tepDauRa(duongDi, ios::binary);
+    if (!tepDauRa) {
+        fprintf(stderr, "Không ghi được %s\n", duongDi.c_str());
+        return;
+    }
+    tepDauRa << noiDung << "\n";
 }
 
-bool readWholeFile(const string& path, string& content) {
-    ifstream in(path, ios::binary);
-    if (!in) return false;
-    ostringstream buffer;
-    buffer << in.rdbuf();
-    content = buffer.str();
+bool docToanBoTep(const string& duongDi, string& noiDung) {
+    ifstream in(duongDi, ios::binary);
+    if (!in) {
+        return false;
+    }
+    ostringstream boDem;
+    boDem << in.rdbuf();
+    noiDung = boDem.str();
     return true;
 }
 
-// Dùng chính kết quả K-Center của C++ để tạo payload dispatch.
-string buildDispatchPayload(const string& placementJson, int accidentNode,
-                                 int patients) {
-    JsonValue placement;
-    if (!parseJson(placementJson, placement)) {
+// Dùng chính kết quả K-Center của C++ để tạo payload dieuPhoi.
+string taoDuLieuDieuPhoi(const string& jsonDatTram, int maDinhTaiNan,
+                                 int tongSoBenhNhan) {
+    JsonValue ketQuaDatTram;
+    if (!phanTichJson(jsonDatTram, ketQuaDatTram)) {
         return "{\"stations\":[],\"accidents\":[]}";
     }
 
-    JsonWriter writer;
-    writer.beginObject();
-    writer.key("stations").beginArray();
-    const JsonValue* stationNodeIds = placement.find("stationNodeIds");
-    if (stationNodeIds != nullptr && stationNodeIds->isArray()) {
-        for (int i = 0; i < stationNodeIds->size(); ++i) {
-            const JsonValue* id = stationNodeIds->at(i);
-            if (id == nullptr) continue;
-            writer.beginObject();
-            writer.field("nodeId", id->asNumber());
-            writer.field("capacity", 2);
-            writer.field("available", 2);
-            writer.endObject();
+    JsonWriter boGhi;
+    boGhi.batDauDoiTuong();
+    boGhi.ghiKhoa("stations").batDauMang();
+    const JsonValue* danhSachMaTram = ketQuaDatTram.timGiaTri("stationNodeIds");
+    if (danhSachMaTram != nullptr && danhSachMaTram->laMang()) {
+        for (int i = 0; i < danhSachMaTram->kichThuoc(); ++i) {
+            const JsonValue* id = danhSachMaTram->layPhanTu(i);
+            if (id == nullptr) {
+                continue;
+            }
+            boGhi.batDauDoiTuong();
+            boGhi.ghiTruong("nodeId", id->laySo());
+            boGhi.ghiTruong("capacity", 2);
+            boGhi.ghiTruong("available", 2);
+            boGhi.ketThucDoiTuong();
         }
     }
-    writer.endArray();
-    writer.key("accidents").beginArray();
-    writer.beginObject();
-    writer.field("nodeId", accidentNode);
-    writer.field("totalPatients", patients);
-    writer.endObject();
-    writer.endArray();
-    writer.endObject();
-    return writer.str();
+    boGhi.ketThucMang();
+    boGhi.ghiKhoa("accidents").batDauMang();
+    boGhi.batDauDoiTuong();
+    boGhi.ghiTruong("nodeId", maDinhTaiNan);
+    boGhi.ghiTruong("totalPatients", tongSoBenhNhan);
+    boGhi.ketThucDoiTuong();
+    boGhi.ketThucMang();
+    boGhi.ketThucDoiTuong();
+    return boGhi.layNoiDung();
 }
 
 
 int main(int argc, char** argv) {
-    string jsonDir;
-    string graphPath;
+    string thuMucJson;
+    string duongDanDoThi;
     int k = 2;
-    int pathSource = -1;
-    int pathTarget = -1;
+    int dinhNguonDuongDi = -1;
+    int dinhDichDuongDi = -1;
 
     for (int i = 1; i < argc; ++i) {
-        const string arg = argv[i];
-        if (arg == "--json-dir" && i + 1 < argc) {
-            jsonDir = argv[++i];
-        } else if (arg == "--graph" && i + 1 < argc) {
-            graphPath = argv[++i];
-        } else if (arg == "--k" && i + 1 < argc) {
+        const string thamSo = argv[i];
+        if (thamSo == "--json-dir" && i + 1 < argc) {
+            thuMucJson = argv[++i];
+        } else if (thamSo == "--graph" && i + 1 < argc) {
+            duongDanDoThi = argv[++i];
+        } else if (thamSo == "--k" && i + 1 < argc) {
             k = atoi(argv[++i]);
-        } else if (arg == "--path" && i + 2 < argc) {
-            pathSource = atoi(argv[++i]);
-            pathTarget = atoi(argv[++i]);
+        } else if (thamSo == "--path" && i + 2 < argc) {
+            dinhNguonDuongDi = atoi(argv[++i]);
+            dinhDichDuongDi = atoi(argv[++i]);
         }
     }
 
-    string graphPayload = kDemoGraph;
-    if (!graphPath.empty() && !readWholeFile(graphPath, graphPayload)) {
-        fprintf(stderr, "Không đọc được graph: %s\n", graphPath.c_str());
+    string duLieuDoThi = kDemoGraph;
+    if (!duongDanDoThi.empty() && !docToanBoTep(duongDanDoThi, duLieuDoThi)) {
+        fprintf(stderr, "Không đọc được graph: %s\n", duongDanDoThi.c_str());
         return 1;
     }
 
-    CoreApi api;
-    const string loaded = api.loadGraph(graphPayload);
-    printf("%s\n", loaded.c_str());
-    writeFile(jsonDir, "01_loadGraph.json", loaded);
-    if (loaded.find("\"ok\":true") == string::npos) return 1;
-
-    const string info = api.graphInfo();
-    printf("%s\n", info.c_str());
-    writeFile(jsonDir, "02_graphInfo.json", info);
-
-    const string placement = api.placeStationsExact(k);
-    printf("%s\n", placement.c_str());
-    writeFile(jsonDir, "03_placeStationsExact.json", placement);
-
-    if (pathSource >= 0 && pathTarget >= 0) {
-        const string path = api.shortestPath(pathSource, pathTarget);
-        printf("%s\n", path.c_str());
-        writeFile(jsonDir, "04_shortestPath.json", path);
+    CoreApi apiLoi;
+    const string ketQuaNapDoThi = apiLoi.napDoThi(duLieuDoThi);
+    printf("%s\n", ketQuaNapDoThi.c_str());
+    ghiTep(thuMucJson, "01_loadGraph.json", ketQuaNapDoThi);
+    if (ketQuaNapDoThi.find("\"ok\":true") == string::npos) {
+        return 1;
     }
 
-    const string matrix = api.distanceMatrix();
-    writeFile(jsonDir, "05_distanceMatrix.json", matrix);
+    const string thongTin = apiLoi.thongTinDoThi();
+    printf("%s\n", thongTin.c_str());
+    ghiTep(thuMucJson, "02_graphInfo.json", thongTin);
 
-    if (placement.find("\"ok\":true") != string::npos) {
+    const string ketQuaDatTram = apiLoi.datTramChinhXac(k);
+    printf("%s\n", ketQuaDatTram.c_str());
+    ghiTep(thuMucJson, "03_placeStationsExact.json", ketQuaDatTram);
+
+    if (dinhNguonDuongDi >= 0 && dinhDichDuongDi >= 0) {
+        const string duongDi = apiLoi.timDuongDiNganNhat(dinhNguonDuongDi, dinhDichDuongDi);
+        printf("%s\n", duongDi.c_str());
+        ghiTep(thuMucJson, "04_shortestPath.json", duongDi);
+    }
+
+    const string maTran = apiLoi.maTranKhoangCach();
+    ghiTep(thuMucJson, "05_distanceMatrix.json", maTran);
+
+    if (ketQuaDatTram.find("\"ok\":true") != string::npos) {
         // Chọn node không phải trạm để đặt tai nạn mẫu.
-        JsonValue parsed;
-        int accidentNode = 2;
-        if (parseJson(placement, parsed)) {
-            vector<int> stations;
-            const JsonValue* parsedStationNodeIds = parsed.find("stationNodeIds");
-            if (parsedStationNodeIds != nullptr && parsedStationNodeIds->isArray()) {
-                for (int i = 0; i < parsedStationNodeIds->size(); ++i) {
-                    if (parsedStationNodeIds->at(i) != nullptr) {
-                        stations.push_back(parsedStationNodeIds->at(i)->asNumber());
+        JsonValue daPhanTich;
+        int maDinhTaiNan = 2;
+        if (phanTichJson(ketQuaDatTram, daPhanTich)) {
+            vector<int> danhSachTram;
+            const JsonValue* danhSachMaTramDaPhanTich = daPhanTich.timGiaTri("stationNodeIds");
+            if (danhSachMaTramDaPhanTich != nullptr && danhSachMaTramDaPhanTich->laMang()) {
+                for (int i = 0; i < danhSachMaTramDaPhanTich->kichThuoc(); ++i) {
+                    if (danhSachMaTramDaPhanTich->layPhanTu(i) != nullptr) {
+                        danhSachTram.push_back(danhSachMaTramDaPhanTich->layPhanTu(i)->laySo());
                     }
                 }
             }
-            for (int candidate = 0; candidate < 100; ++candidate) {
-                bool isStation = false;
-                for (int station : stations) {
-                    if (station == candidate) isStation = true;
+            for (int phuongAn = 0; phuongAn < 100; ++phuongAn) {
+                bool laTram = false;
+                for (int tram : danhSachTram) {
+                    if (tram == phuongAn) {
+                        laTram = true;
+                    }
                 }
-                if (!isStation) {
-                    accidentNode = candidate;
+                if (!laTram) {
+                    maDinhTaiNan = phuongAn;
                     break;
                 }
             }
         }
 
-        const string dispatchPayload = buildDispatchPayload(placement, accidentNode, 3);
-        const string dispatchResult = api.runGreedyDispatch(dispatchPayload);
-        printf("%s\n", dispatchResult.c_str());
-        writeFile(jsonDir, "06_runGreedyDispatch.json", dispatchResult);
+        const string duLieuDieuPhoi = taoDuLieuDieuPhoi(ketQuaDatTram, maDinhTaiNan, 3);
+        const string ketQuaDieuPhoi = apiLoi.chayDieuPhoiThamLam(duLieuDieuPhoi);
+        printf("%s\n", ketQuaDieuPhoi.c_str());
+        ghiTep(thuMucJson, "06_runGreedyDispatch.json", ketQuaDieuPhoi);
     }
 
-    printf("Backend: %s\n", CoreApi::backend().c_str());
+    printf("Backend: %s\n", CoreApi::layNenTang().c_str());
     return 0;
 }

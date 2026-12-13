@@ -1,36 +1,34 @@
-// panels.js — Quản lý KPI, bảng điều khiển 3 bước và công cụ ảnh nền
+// panels.js — Quản lý KPI, bảng điều khiển và công cụ mô phỏng
 
 import {
-  MAX_VEHICLES_PER_STATION,
-  INCIDENT_STATUS,
+  SO_XE_TOI_DA_MOI_TRAM,
+  TRANG_THAI_TAI_NAN,
 } from '../core/dispatch.js';
-import { ACCIDENT_EDIT_LOCK_MESSAGE } from '../state.js';
+import { THONG_BAO_KHOA_CHINH_SUA_TAI_NAN } from '../state.js';
 
-export class PanelsUI {
-  constructor(state, camera, bgManager, callbacks) {
-    this.state = state;
-    this.camera = camera;
-    this.bgManager = bgManager;
-    this.cb = callbacks; // { onStateChanged, showToast, fitView }
+export class BangDieuKhien {
+  constructor(trangThai, gocNhin, hamPhanHoi) {
+    this.trangThai = trangThai;
+    this.gocNhin = gocNhin;
+    this.cb = hamPhanHoi; // { khiTrangThaiThayDoi, showToast, fitView }
 
     this._lastStationsSig = '';
     this._lastAccidentsSig = '';
 
-    this._bindTopbar();
-    this._bindThemeToggle();
-    this._bindLeftPanel();
-    this._bindBgControls();
+    this.ganSuKienThanhTren();
+    this.ganSuKienDoiGiaoDien();
+    this.ganSuKienBangBen();
   }
 
-  _bindTopbar() {
-    const leftSidebar = document.getElementById('leftSidebar');
+  ganSuKienThanhTren() {
+    const thanhBenTrai = document.getElementById('leftSidebar');
 
     document.getElementById('btnToggleLeft')?.addEventListener('click', () => {
-      this.state.leftPanelCollapsed = !this.state.leftPanelCollapsed;
-      leftSidebar?.classList.toggle('collapsed', this.state.leftPanelCollapsed);
+      this.trangThai.bangBenTraiDaThuGon = !this.trangThai.bangBenTraiDaThuGon;
+      thanhBenTrai?.classList.toggle('collapsed', this.trangThai.bangBenTraiDaThuGon);
       setTimeout(() => {
-        this.camera.syncCanvasSize();
-        this.cb.onStateChanged();
+        this.gocNhin.dongBoKichThuocKhungVe();
+        this.cb.khiTrangThaiThayDoi();
       }, 220);
     });
 
@@ -43,34 +41,34 @@ export class PanelsUI {
     });
   }
 
-  _bindThemeToggle() {
-    const button = document.getElementById('btnThemeToggle');
+  ganSuKienDoiGiaoDien() {
+    const nut = document.getElementById('btnThemeToggle');
     const glyph = document.getElementById('themeToggleGlyph');
-    if (!button || !glyph) return;
+    if (!nut || !glyph) return;
 
-    let savedTheme = 'light';
+    let giaoDienDaLuu = 'light';
     try {
-      savedTheme = localStorage.getItem('ambulance-sim-theme') === 'dark' ? 'dark' : 'light';
+      giaoDienDaLuu = localStorage.getItem('ambulance-sim-theme') === 'dark' ? 'dark' : 'light';
     } catch (_) {
-      savedTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      giaoDienDaLuu = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
     }
 
-    const applyTheme = (theme, options = {}) => {
-      const persist = options.persist !== false;
-      const notify = options.notify !== false;
-      const nextTheme = theme === 'dark' ? 'dark' : 'light';
+    const apDungGiaoDien = (theme, tuyChon = {}) => {
+      const persist = tuyChon.persist !== false;
+      const notify = tuyChon.notify !== false;
+      const giaoDienTiepTheo = theme === 'dark' ? 'dark' : 'light';
 
-      this.state.theme = nextTheme;
-      document.documentElement.dataset.theme = nextTheme;
-      glyph.textContent = nextTheme === 'dark' ? '☀' : '☾';
-      const label = nextTheme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Bật giao diện tối';
-      button.title = label;
-      button.setAttribute('aria-label', label);
-      button.setAttribute('aria-pressed', String(nextTheme === 'dark'));
+      this.trangThai.giaoDien = giaoDienTiepTheo;
+      document.documentElement.dataset.theme = giaoDienTiepTheo;
+      glyph.textContent = giaoDienTiepTheo === 'dark' ? '☀' : '☾';
+      const label = giaoDienTiepTheo === 'dark' ? 'Chuyển sang giao diện sáng' : 'Bật giao diện tối';
+      nut.title = label;
+      nut.setAttribute('aria-label', label);
+      nut.setAttribute('aria-pressed', String(giaoDienTiepTheo === 'dark'));
 
       if (persist) {
         try {
-          localStorage.setItem('ambulance-sim-theme', nextTheme);
+          localStorage.setItem('ambulance-sim-theme', giaoDienTiepTheo);
         } catch (_) {
           // Giao dien van hoat dong neu trinh duyet chan localStorage.
         }
@@ -79,44 +77,26 @@ export class PanelsUI {
       // Khi PanelsUI dang duoc khoi tao, AmbulanceSimApp chua gan xong
       // this.panels. Khong goi callback refreshUI trong giai doan nay.
       if (notify) {
-        this.camera.syncCanvasSize();
-        this.cb.onStateChanged();
+        this.gocNhin.dongBoKichThuocKhungVe();
+        this.cb.khiTrangThaiThayDoi();
       }
     };
 
     // Chi ap dung mau ban dau; chua refreshUI cho den khi constructor ket thuc.
-    applyTheme(savedTheme, { persist: false, notify: false });
-    button.addEventListener('click', () => {
-      applyTheme(this.state.theme === 'dark' ? 'light' : 'dark');
+    apDungGiaoDien(giaoDienDaLuu, { persist: false, notify: false });
+    nut.addEventListener('click', () => {
+      apDungGiaoDien(this.trangThai.giaoDien === 'dark' ? 'light' : 'dark');
     });
   }
 
-  _bindLeftPanel() {
-    const st = this.state;
+  ganSuKienBangBen() {
+    const st = this.trangThai;
 
-    // Bước 1: Ảnh nền & Cấp đường
-    const fileInput = document.getElementById('fileInputMap');
-    document.getElementById('btnUploadMap')?.addEventListener('click', () => {
-      fileInput?.click();
-    });
-    fileInput?.addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        await this.bgManager.loadFromFile(file, this.camera);
-        this.syncBgBar();
-        this.cb.showToast(`🖼️ Đã tải ảnh nền: ${file.name}`, 'success');
-        this.cb.onStateChanged();
-      } catch (err) {
-        this.cb.showToast(err.message, 'error');
-      }
-      fileInput.value = '';
-    });
-
+    // Bước 1: Chọn cấp đường.
     document.querySelectorAll('.road-pill[data-road]').forEach((pill) => {
       pill.addEventListener('click', () => {
         st.roadType = pill.dataset.road;
-        this.cb.onStateChanged();
+        this.cb.khiTrangThaiThayDoi();
       });
     });
 
@@ -125,108 +105,108 @@ export class PanelsUI {
       const k = parseInt(document.getElementById('inputStationK').value, 10) || 2;
       const vehPerSt = parseInt(document.getElementById('inputVehiclesPerStation').value, 10) || 2;
       try {
-        const res = await st.runAutoStationPlacement(k, vehPerSt);
-        this.cb.showToast(`🏥 K-Center Exact: ${res.k} trạm · xa nhất ${res.maxTimeMin.toFixed(2)} phút (WASM)`, 'success');
-        this.cb.onStateChanged();
+        const res = await st.tuDongBoTriTram(k, vehPerSt);
+        this.cb.hienThongBao(`🏥 K-Center Exact: ${res.k} trạm · xa nhất ${res.maxTimeMin.toFixed(2)} phút (WASM)`, 'success');
+        this.cb.khiTrangThaiThayDoi();
       } catch (err) {
-        this.cb.showToast(err.message, 'error');
+        this.cb.hienThongBao(err.message, 'error');
       }
     });
 
     document.getElementById('btnClearAllAccidents')?.addEventListener('click', () => {
-      if (st.isAccidentEditingLocked()) {
-        this.cb.showToast(ACCIDENT_EDIT_LOCK_MESSAGE, 'warn');
-        this.cb.onStateChanged();
+      if (st.dangKhoaChinhSuaTaiNan()) {
+        this.cb.hienThongBao(THONG_BAO_KHOA_CHINH_SUA_TAI_NAN, 'warn');
+        this.cb.khiTrangThaiThayDoi();
         return;
       }
-      if (st.clearAllAccidents()) {
-        this.cb.showToast('🧹 Đã dọn sạch toàn bộ điểm bị thương trên bản đồ', 'info');
-        this.cb.onStateChanged();
+      if (st.xoaTatCaTaiNan()) {
+        this.cb.hienThongBao('🧹 Đã dọn sạch toàn bộ điểm bị thương trên bản đồ', 'info');
+        this.cb.khiTrangThaiThayDoi();
       } else {
-        this.cb.showToast('Hiện không có điểm bị thương nào trên bản đồ', 'info');
+        this.cb.hienThongBao('Hiện không có điểm bị thương nào trên bản đồ', 'info');
       }
     });
 
     // Random tai nạn chỉ được phép sau khi đã đặt đúng K trạm.
     // Một lần bấm sẽ tạo nhiều hiện trường khác nhau rồi dùng Dispatch hiện có để xuất kích.
     ['inputStationK', 'inputRandomAccidentCount', 'inputRandomVictims'].forEach((id) => {
-      document.getElementById(id)?.addEventListener('input', () => this._syncRandomAccidentControls());
+      document.getElementById(id)?.addEventListener('input', () => this.dongBoDieuKhienTaiNanNgauNhien());
     });
 
     document.getElementById('btnRandomAccidents')?.addEventListener('click', async () => {
-      const requiredStations = parseInt(document.getElementById('inputStationK')?.value, 10);
-      const incidentCount = parseInt(document.getElementById('inputRandomAccidentCount')?.value, 10);
-      const totalVictims = parseInt(document.getElementById('inputRandomVictims')?.value, 10);
+      const soTramBatBuoc = parseInt(document.getElementById('inputStationK')?.value, 10);
+      const soTaiNan = parseInt(document.getElementById('inputRandomAccidentCount')?.value, 10);
+      const tongSoBenhNhan = parseInt(document.getElementById('inputRandomVictims')?.value, 10);
       try {
-        const scenario = await st.randomizeAccidents(incidentCount, totalVictims, requiredStations);
-        const dispatch = await st.startDispatchSimulation();
-        if (dispatch.blocked || dispatch.alreadyAssigned) {
-          throw new Error(dispatch.message || 'Không thể xuất kích với kịch bản vừa tạo.');
+        const scenario = await st.taoTaiNanNgauNhien(soTaiNan, tongSoBenhNhan, soTramBatBuoc);
+        const dispatch = await st.batDauMoPhongDieuPhoi();
+        if (dispatch.blocked || dispatch.daDuocDieuPhoi) {
+          throw new Error(dispatch.thongBao || 'Không thể xuất kích với kịch bản vừa tạo.');
         }
 
-        this.cb.setTool?.('select');
-        const locationText = scenario.incidents.map((incident) => `${incident.label} (${incident.victims} người)`).join(', ');
-        const dispatchText = dispatch.waitingCount > 0
-          ? `Đã xuất ${dispatch.dispatchedCount} xe; còn ${dispatch.waitingCount} người chưa có xe trong lượt này.`
-          : `Đã xuất kích ${dispatch.dispatchedCount} xe cứu thương.`;
-        st.addLog(`🚑 Random Dispatch: ${locationText}. ${dispatchText}`, 'dispatch');
-        this.cb.showToast(
-          `🎲 ${scenario.incidentCount} vị trí tai nạn / ${scenario.totalVictims} người. ${dispatchText}`,
-          dispatch.waitingCount > 0 ? 'warn' : 'success'
+        this.cb.datCongCu?.('select');
+        const chuoiViTri = scenario.incidents.map((taiNan) => `${taiNan.label} (${taiNan.victims} người)`).join(', ');
+        const noiDungDieuPhoi = dispatch.soBenhNhanDangCho > 0
+          ? `Đã xuất ${dispatch.soXeDaDieuPhoi} xe; còn ${dispatch.soBenhNhanDangCho} người chưa có xe trong lượt này.`
+          : `Đã xuất kích ${dispatch.soXeDaDieuPhoi} xe cứu thương.`;
+        st.themNhatKy(`🚑 Random Dispatch: ${chuoiViTri}. ${noiDungDieuPhoi}`, 'dispatch');
+        this.cb.hienThongBao(
+          `🎲 ${scenario.soTaiNan} vị trí tai nạn / ${scenario.tongSoBenhNhan} người. ${noiDungDieuPhoi}`,
+          dispatch.soBenhNhanDangCho > 0 ? 'warn' : 'success'
         );
-        this.cb.onStateChanged();
+        this.cb.khiTrangThaiThayDoi();
       } catch (err) {
-        this.cb.showToast(err.message || 'Không thể tạo kịch bản tai nạn ngẫu nhiên.', 'error');
-        this._syncRandomAccidentControls();
+        this.cb.hienThongBao(err.message || 'Không thể tạo kịch bản tai nạn ngẫu nhiên.', 'error');
+        this.dongBoDieuKhienTaiNanNgauNhien();
       }
     });
 
     document.getElementById('btnRunDispatch')?.addEventListener('click', async () => {
       try {
-        const res = await st.startDispatchSimulation();
+        const res = await st.batDauMoPhongDieuPhoi();
         if (res.blocked) {
-          this.cb.showToast(res.message, 'warn');
-          st.addLog(res.message, 'warn');
+          this.cb.hienThongBao(res.thongBao, 'warn');
+          st.themNhatKy(res.thongBao, 'warn');
           // Tự động kích hoạt công cụ Chọn điểm bị thương (A) để người dùng chọn điểm mới ngay
-          if (!st.isAccidentEditingLocked()) this.cb.setTool?.('accident');
-          this.cb.onStateChanged();
+          if (!st.dangKhoaChinhSuaTaiNan()) this.cb.datCongCu?.('accident');
+          this.cb.khiTrangThaiThayDoi();
           return;
         }
-        if (res.alreadyAssigned) {
-          this.cb.showToast(res.message, 'info');
+        if (res.daDuocDieuPhoi) {
+          this.cb.hienThongBao(res.thongBao, 'info');
           return;
         }
-        if (res.waitingCount > 0) {
-          this.cb.showToast(
-            `🚑 Đã xuất kích ${res.dispatchedCount} xe · còn ${res.waitingCount} người chưa có xe trong lượt này.`,
+        if (res.soBenhNhanDangCho > 0) {
+          this.cb.hienThongBao(
+            `🚑 Đã xuất kích ${res.soXeDaDieuPhoi} xe · còn ${res.soBenhNhanDangCho} người chưa có xe trong lượt này.`,
             'warn'
           );
-        } else if (res.dispatchedCount > 0) {
-          this.cb.showToast(`🚑 Đã xuất kích ${res.dispatchedCount} xe cứu thương`, 'success');
+        } else if (res.soXeDaDieuPhoi > 0) {
+          this.cb.hienThongBao(`🚑 Đã xuất kích ${res.soXeDaDieuPhoi} xe cứu thương`, 'success');
         } else {
-          this.cb.showToast('Đội xe đang làm nhiệm vụ trên đường', 'info');
+          this.cb.hienThongBao('Đội xe đang làm nhiệm vụ trên đường', 'info');
         }
-        this.cb.onStateChanged();
+        this.cb.khiTrangThaiThayDoi();
       } catch (err) {
-        this.cb.showToast(err.message, 'error');
+        this.cb.hienThongBao(err.message, 'error');
       }
     });
 
     document.getElementById('btnPauseSim')?.addEventListener('click', () => {
-      if (!st.sim.running) return;
-      st.sim.paused = !st.sim.paused;
-      this.cb.onStateChanged();
+      if (!st.moPhong.dangChay) return;
+      st.moPhong.tamDung = !st.moPhong.tamDung;
+      this.cb.khiTrangThaiThayDoi();
     });
 
     document.getElementById('btnResetSim')?.addEventListener('click', () => {
-      st.resetSimulation(false);
-      this.cb.showToast('↺ Đã đưa toàn bộ xe về trạm sẵn sàng', 'info');
-      this.cb.onStateChanged();
+      st.datLaiMoPhong(false);
+      this.cb.hienThongBao('↺ Đã đưa toàn bộ xe về trạm sẵn sàng', 'info');
+      this.cb.khiTrangThaiThayDoi();
     });
 
     document.querySelectorAll('.speed-pill[data-speed]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        st.speedMultiplier = parseFloat(btn.dataset.speed) || 1;
+        st.heSoTocDo = parseFloat(btn.dataset.tocDo) || 1;
         document.querySelectorAll('.speed-pill').forEach((b) => {
           b.classList.toggle('active', b === btn);
         });
@@ -234,196 +214,132 @@ export class PanelsUI {
     });
   }
 
-  _bindBgControls() {
-    document.getElementById('sliderBgOpacity')?.addEventListener('input', (e) => {
-      const val = parseInt(e.target.value, 10) || 55;
-      document.getElementById('lblBgOpacity').textContent = `${val}%`;
-      this.bgManager.setOpacityPercent(val);
-    });
-
-    document.getElementById('sliderBgScale')?.addEventListener('input', (e) => {
-      const val = parseInt(e.target.value, 10) || 100;
-      document.getElementById('lblBgScale').textContent = `${val}%`;
-      this.bgManager.setScalePercent(val, this.camera);
-    });
-
-    document.getElementById('btnToggleBgLock')?.addEventListener('click', () => {
-      const locked = this.bgManager.toggleLock();
-      this.syncBgBar();
-      this.cb.showToast(
-        locked ? '🔒 Đã khóa cố định ảnh bản đồ' : '🔓 Đã mở khóa: kéo chuột trên nền trống để căn khớp ảnh với lưới',
-        'info'
-      );
-    });
-
-    document.getElementById('btnCenterBg')?.addEventListener('click', () => {
-      this.bgManager.centerInCamera(this.camera);
-    });
-
-    document.getElementById('btnClearRoadsKeepBg')?.addEventListener('click', () => {
-      this.state.clearAllGraph(true);
-      this.state.tool = 'add_node';
-      this.state.addLog('🧹 Đã xóa đường mẫu và giữ nguyên ảnh nền bản đồ để chấm điểm mới.', 'info');
-      this.cb.showToast('🧹 Đã xóa đường mẫu (giữ lại ảnh nền) — sẵn sàng chấm điểm!', 'success');
-      this.cb.onStateChanged();
-    });
-
-    document.getElementById('btnRemoveBg')?.addEventListener('click', () => {
-      this.bgManager.clear();
-      this.syncBgBar();
-      this.cb.showToast('✕ Đã xóa ảnh nền bản đồ', 'info');
-    });
+  dongBoTatCa() {
+    this.dongBoChiSoHieuQua();
+    this.dongBoNhanLoaiDuong();
+    this.dongBoDanhSachTramRutGon();
+    this.dongBoDanhSachTaiNanRutGon();
+    this.dongBoNutMoPhong();
+    this.dongBoDieuKhienTaiNanNgauNhien();
   }
 
-  syncBgBar() {
-    const bar = document.getElementById('bgControlBar');
-    if (!bar) return;
-    if (!this.bgManager.hasImage) {
-      bar.classList.add('hidden');
-      return;
-    }
-    bar.classList.remove('hidden');
-    document.getElementById('bgFileName').textContent = `🖼️ ${this.bgManager.fileName || 'Ảnh bản đồ'}`;
-    const opPct = Math.round(this.bgManager.opacity * 100);
-    const scPct = Math.round(this.bgManager.scale * 100);
-    document.getElementById('sliderBgOpacity').value = String(opPct);
-    document.getElementById('lblBgOpacity').textContent = `${opPct}%`;
-    document.getElementById('sliderBgScale').value = String(scPct);
-    document.getElementById('lblBgScale').textContent = `${scPct}%`;
-
-    const lockBtn = document.getElementById('btnToggleBgLock');
-    lockBtn.textContent = this.bgManager.locked ? '🔒 Khóa ảnh' : '🔓 Đang di chuyển ảnh';
-    lockBtn.classList.toggle('unlocked', !this.bgManager.locked);
-  }
-
-  syncAll() {
-    this._syncKPIs();
-    this._syncRoadPills();
-    this._syncStationListMini();
-    this._syncAccidentListMini();
-    this._syncSimButtons();
-    this._syncRandomAccidentControls();
-  }
-
-  _syncKPIs() {
-    const kpi = this.state.getKPIs();
+  dongBoChiSoHieuQua() {
+    const kpi = this.trangThai.layChiSoHieuQua();
     document.getElementById('kpiV').textContent = String(kpi.V);
     document.getElementById('kpiE').textContent = String(kpi.E);
-    document.getElementById('kpiStations').textContent = String(kpi.stationCount);
-    document.getElementById('kpiIdle').textContent = String(kpi.idleCount);
-    document.getElementById('kpiRescuing').textContent = String(kpi.rescuingCount);
-    const rtbEl = document.getElementById('kpiCompleted');
-    if (rtbEl) rtbEl.textContent = String(kpi.completedCount);
+    document.getElementById('kpiStations').textContent = String(kpi.soLuongTram);
+    document.getElementById('kpiIdle').textContent = String(kpi.soXeRanh);
+    document.getElementById('kpiRescuing').textContent = String(kpi.soBenhNhanDangDuocCuu);
+    const phanTuThanhCongCu = document.getElementById('kpiCompleted');
+    if (phanTuThanhCongCu) phanTuThanhCongCu.textContent = String(kpi.soLuongHoanTat);
 
-    const backendEl = document.getElementById('coreBackendBadge');
-    if (backendEl) {
-      if (kpi.coreError) {
-        backendEl.textContent = 'WASM · lỗi nạp';
-        backendEl.classList.remove('ready');
+    const phanTuNenTang = document.getElementById('coreBackendBadge');
+    if (phanTuNenTang) {
+      if (kpi.loiThuatToan) {
+        phanTuNenTang.textContent = 'WASM · lỗi nạp';
+        phanTuNenTang.classList.remove('ready');
       } else {
-        backendEl.textContent = kpi.coreReady ? 'WASM · wasm-cpp' : 'WASM · đang nạp';
-        backendEl.classList.toggle('ready', kpi.coreReady);
+        phanTuNenTang.textContent = kpi.coreReady ? 'WASM · wasm-cpp' : 'WASM · đang nạp';
+        phanTuNenTang.classList.toggle('ready', kpi.coreReady);
       }
     }
 
-    const waitWrap = document.getElementById('kpiWaitingWrap');
-    if (kpi.waitingVictims > 0 && (this.state.sim.running || kpi.rescuingCount + kpi.completedCount > 0)) {
-      waitWrap.classList.remove('hidden');
-      document.getElementById('kpiWaiting').textContent = String(kpi.waitingVictims);
+    const khungDangCho = document.getElementById('kpiWaitingWrap');
+    if (kpi.soBenhNhanDangCho > 0 && (this.trangThai.moPhong.dangChay || kpi.soBenhNhanDangDuocCuu + kpi.soLuongHoanTat > 0)) {
+      khungDangCho.classList.remove('hidden');
+      document.getElementById('kpiWaiting').textContent = String(kpi.soBenhNhanDangCho);
     } else {
-      waitWrap.classList.add('hidden');
+      khungDangCho.classList.add('hidden');
     }
 
   }
 
-  _syncRoadPills() {
+  dongBoNhanLoaiDuong() {
     document.querySelectorAll('.road-pill[data-road]').forEach((pill) => {
-      pill.classList.toggle('active', pill.dataset.road === this.state.roadType);
+      pill.classList.toggle('active', pill.dataset.road === this.trangThai.loaiDuong);
     });
   }
 
-  _syncSimButtons() {
-    const pauseBtn = document.getElementById('btnPauseSim');
-    if (pauseBtn) {
-      pauseBtn.disabled = !this.state.sim.running;
-      pauseBtn.textContent = this.state.sim.paused ? '▶ Tiếp' : '⏸ Dừng';
+  dongBoNutMoPhong() {
+    const nutTamDung = document.getElementById('btnPauseSim');
+    if (nutTamDung) {
+      nutTamDung.disabled = !this.trangThai.moPhong.dangChay;
+      nutTamDung.textContent = this.trangThai.moPhong.tamDung ? '▶ Tiếp' : '⏸ Dừng';
     }
 
-    const runBtn = document.getElementById('btnRunDispatch');
-    if (runBtn) {
-      const activePatients = this.state.getActivePatientsCount();
-      if (activePatients === 0) {
-        runBtn.classList.remove('action-primary');
-        runBtn.classList.add('action-waiting');
-        runBtn.textContent = '⚠️ Chọn điểm bị thương';
+    const nutChay = document.getElementById('btnRunDispatch');
+    if (nutChay) {
+      const soBenhNhanDangHoatDong = this.trangThai.demBenhNhanDangHoatDong();
+      if (soBenhNhanDangHoatDong === 0) {
+        nutChay.classList.remove('action-primary');
+        nutChay.classList.add('action-waiting');
+        nutChay.textContent = '⚠️ Chọn điểm bị thương';
       } else {
-        runBtn.classList.remove('action-waiting');
-        runBtn.classList.add('action-primary');
-        runBtn.textContent = `▶ Xuất kích (${activePatients}/${this.state.getPatientLimit()} xe)`;
+        nutChay.classList.remove('action-waiting');
+        nutChay.classList.add('action-primary');
+        nutChay.textContent = `▶ Xuất kích (${soBenhNhanDangHoatDong}/${this.trangThai.layGioiHanBenhNhan()} xe)`;
       }
     }
 
     // Khóa các khu vực chỉnh sửa đồ thị & trạm khi xe cứu thương đang chạy
-    const locked = this.state.isGraphLocked();
-    const accidentLocked = this.state.isAccidentEditingLocked();
-    const stepBlocks = document.querySelectorAll('#leftSidebar .step-block');
-    if (stepBlocks[0]) stepBlocks[0].classList.toggle('locked-during-sim', locked);
-    if (stepBlocks[1]) stepBlocks[1].classList.toggle('locked-during-sim', locked);
+    const locked = this.trangThai.doThiDangKhoa();
+    const taiNanBiKhoa = this.trangThai.dangKhoaChinhSuaTaiNan();
+    const cacKhoiBuoc = document.querySelectorAll('#leftSidebar .step-block');
+    if (cacKhoiBuoc[0]) cacKhoiBuoc[0].classList.toggle('locked-during-sim', locked);
+    if (cacKhoiBuoc[1]) cacKhoiBuoc[1].classList.toggle('locked-during-sim', locked);
 
-    const lockIds = [
-      'btnUploadMap',
+    const danhSachMaKhoa = [
       'inputStationK',
       'inputVehiclesPerStation',
       'btnAutoPlaceStations',
       'selectPlacementObj',
-      'btnClearRoadsKeepBg',
     ];
-    for (const id of lockIds) {
-      const el = document.getElementById(id);
-      if (el) el.disabled = locked || (this.state.readOnlyGraph && ['btnUploadMap', 'btnClearRoadsKeepBg'].includes(id));
+    for (const id of danhSachMaKhoa) {
+      const phanTu = document.getElementById(id);
+      if (phanTu) phanTu.disabled = locked;
     }
 
     // Dữ liệu tai nạn của phiên Demo là bất biến khi RUNNING: khóa riêng các
     // điều khiển thiết lập/xóa tai nạn theo sim.running (không theo isGraphLocked),
     // nhờ vậy sau khi Demo hoàn tất người dùng vẫn thiết lập được lượt mới.
     for (const id of ['inputRandomAccidentCount', 'inputRandomVictims', 'btnClearAllAccidents']) {
-      const el = document.getElementById(id);
-      if (el) el.disabled = accidentLocked;
+      const phanTu = document.getElementById(id);
+      if (phanTu) phanTu.disabled = taiNanBiKhoa;
     }
-    document.querySelectorAll('.road-pill[data-road]').forEach((el) => {
-      el.disabled = locked || this.state.readOnlyGraph;
+    document.querySelectorAll('.road-pill[data-road]').forEach((phanTu) => {
+      phanTu.disabled = locked || this.trangThai.doThiChiDoc;
     });
-    document.querySelectorAll('#stationListMini button').forEach((el) => {
-      if (locked) el.disabled = true;
+    document.querySelectorAll('#stationListMini button').forEach((phanTu) => {
+      if (locked) phanTu.disabled = true;
     });
   }
 
-  _syncStationListMini() {
+  dongBoDanhSachTramRutGon() {
     const container = document.getElementById('stationListMini');
     if (!container) return;
-    const locked = this.state.isGraphLocked();
+    const locked = this.trangThai.doThiDangKhoa();
     const sig =
       `${locked ? 1 : 0}|` +
-      this.state.stations.map((s) => `${s.nodeId}:${s.number}:${s.capacity}:${s.available}`).join('|');
+      this.trangThai.danhSachTram.map((s) => `${s.maDinh}:${s.number}:${s.sucChua}:${s.available}`).join('|');
     if (sig === this._lastStationsSig) return;
     this._lastStationsSig = sig;
 
-    if (this.state.stations.length === 0) {
+    if (this.trangThai.danhSachTram.length === 0) {
       container.innerHTML = `<div style="font-size:11px;color:var(--text-muted)">Chưa có trạm nào — chạy K-Center hoặc dùng công cụ Trạm trên một giao lộ.</div>`;
       return;
     }
 
-    container.innerHTML = this.state.stations
+    container.innerHTML = this.trangThai.danhSachTram
       .map((s) => {
-        const lbl = this.state.graph.node(s.nodeId)?.label || s.nodeId;
+        const lbl = this.trangThai.doThi.dinh(s.maDinh)?.label || s.maDinh;
         return `
         <div class="entity-item station-entity-item">
-          <span class="station-entity-label"><strong>S${s.number}</strong> · ${lbl} <small style="color:var(--emerald)">(${s.available}/${s.capacity})</small></span>
+          <span class="station-entity-label"><strong>S${s.number}</strong> · ${lbl} <small style="color:var(--emerald)">(${s.available}/${s.sucChua})</small></span>
           <div class="stepper-group station-stepper">
-            <button class="step-mini-btn" data-st-dec="${s.nodeId}" ${locked || s.capacity <= 1 ? 'disabled' : ''}>−</button>
-            <span class="step-val">${s.capacity} xe</span>
-            <button class="step-mini-btn" data-st-inc="${s.nodeId}" ${locked || s.capacity >= MAX_VEHICLES_PER_STATION ? 'disabled title="Tối đa 2 xe/trạm"' : ''}>+</button>
-            <button class="step-mini-btn" data-st-del="${s.nodeId}" ${locked ? 'disabled' : ''} title="Gỡ trạm">✕</button>
+            <button class="step-mini-btn" data-st-dec="${s.maDinh}" ${locked || s.sucChua <= 1 ? 'disabled' : ''}>−</button>
+            <span class="step-val">${s.sucChua} xe</span>
+            <button class="step-mini-btn" data-st-inc="${s.maDinh}" ${locked || s.sucChua >= SO_XE_TOI_DA_MOI_TRAM ? 'disabled title="Tối đa 2 xe/trạm"' : ''}>+</button>
+            <button class="step-mini-btn" data-st-del="${s.maDinh}" ${locked ? 'disabled' : ''} title="Gỡ trạm">✕</button>
           </div>
         </div>
       `;
@@ -433,186 +349,186 @@ export class PanelsUI {
     container.querySelectorAll('[data-st-dec]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nid = parseInt(btn.dataset.stDec, 10);
-        const st = this.state.getStation(nid);
-        if (st && st.capacity > 1) {
-          this.state.setStationCapacity(nid, st.capacity - 1);
-          this.cb.onStateChanged();
+        const st = this.trangThai.layTram(nid);
+        if (st && st.sucChua > 1) {
+          this.trangThai.datSucChuaTram(nid, st.sucChua - 1);
+          this.cb.khiTrangThaiThayDoi();
         }
       });
     });
     container.querySelectorAll('[data-st-inc]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nid = parseInt(btn.dataset.stInc, 10);
-        const st = this.state.getStation(nid);
-        if (st && st.capacity < MAX_VEHICLES_PER_STATION) {
-          this.state.setStationCapacity(nid, st.capacity + 1);
-          this.cb.onStateChanged();
+        const st = this.trangThai.layTram(nid);
+        if (st && st.sucChua < SO_XE_TOI_DA_MOI_TRAM) {
+          this.trangThai.datSucChuaTram(nid, st.sucChua + 1);
+          this.cb.khiTrangThaiThayDoi();
         }
       });
     });
     container.querySelectorAll('[data-st-del]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nid = parseInt(btn.dataset.stDel, 10);
-        this.state.toggleStation(nid);
-        this.cb.onStateChanged();
+        this.trangThai.batTatTram(nid);
+        this.cb.khiTrangThaiThayDoi();
       });
     });
   }
 
-  _syncRandomAccidentControls() {
-    const st = this.state;
-    const button = document.getElementById('btnRandomAccidents');
+  dongBoDieuKhienTaiNanNgauNhien() {
+    const st = this.trangThai;
+    const nut = document.getElementById('btnRandomAccidents');
     const status = document.getElementById('randomAccidentStatus');
-    const stationInput = document.getElementById('inputStationK');
-    const pointInput = document.getElementById('inputRandomAccidentCount');
-    const victimInput = document.getElementById('inputRandomVictims');
-    if (!button || !status || !stationInput || !pointInput || !victimInput) return;
+    const duLieuTram = document.getElementById('inputStationK');
+    const oNhapSoTaiNan = document.getElementById('inputRandomAccidentCount');
+    const oNhapBenhNhan = document.getElementById('inputRandomVictims');
+    if (!nut || !status || !duLieuTram || !oNhapSoTaiNan || !oNhapBenhNhan) return;
 
-    const requestedStations = Number.parseInt(stationInput.value, 10);
-    const stationCount = st.stations.length;
-    let reachableNodeIds = st.reachabilityCache;
-    if (!reachableNodeIds && stationCount > 0 && !this._reachPending) {
-      this._reachPending = true;
-      st.refreshReachability()
+    const soTramDuocYeuCau = Number.parseInt(duLieuTram.value, 10);
+    const soLuongTram = st.danhSachTram.length;
+    let danhSachMaDinhTiepCan = st.boNhoDemKhaNangTiepCan;
+    if (!danhSachMaDinhTiepCan && soLuongTram > 0 && !this._dangChoKetQuaKetNoi) {
+      this._dangChoKetQuaKetNoi = true;
+      st.capNhatKhaNangKetNoi()
         .then(() => {
-          this._reachPending = false;
-          this._syncRandomAccidentControls();
+          this._dangChoKetQuaKetNoi = false;
+          this.dongBoDieuKhienTaiNanNgauNhien();
         })
         .catch(() => {
-          this._reachPending = false;
+          this._dangChoKetQuaKetNoi = false;
         });
     }
-    const matrixReady = Boolean(reachableNodeIds);
-    if (!reachableNodeIds) reachableNodeIds = new Set();
-    const candidates = st.graph.edgeList().filter((edge) =>
-      reachableNodeIds.has(edge.u) && reachableNodeIds.has(edge.v) && Number(edge.lengthKm || 0) > 0.02
+    const maTranDaSanSang = Boolean(danhSachMaDinhTiepCan);
+    if (!danhSachMaDinhTiepCan) danhSachMaDinhTiepCan = new Set();
+    const candidates = st.doThi.danhSachCanh().filter((canh) =>
+      danhSachMaDinhTiepCan.has(canh.u) && danhSachMaDinhTiepCan.has(canh.v) && Number(canh.lengthKm || 0) > 0.02
     ).length;
-    const patientLimit = st.getPatientLimit();
-    const maxPoints = Math.min(patientLimit, candidates);
-    let pointCount = Number.parseInt(pointInput.value, 10);
-    let victimCount = Number.parseInt(victimInput.value, 10);
-    const locked = st.isAccidentEditingLocked();
-    const unresolved = st.accidents.some((accident) =>
-      accident.status === INCIDENT_STATUS.ACTIVE && accident.remainingPatients > 0
+    const gioiHanBenhNhan = st.layGioiHanBenhNhan();
+    const soDiemToiDa = Math.min(gioiHanBenhNhan, candidates);
+    let soLuongDiem = Number.parseInt(oNhapSoTaiNan.value, 10);
+    let soBenhNhan = Number.parseInt(oNhapBenhNhan.value, 10);
+    const locked = st.dangKhoaChinhSuaTaiNan();
+    const unresolved = st.danhSachTaiNan.some((taiNan) =>
+      taiNan.trangThai === TRANG_THAI_TAI_NAN.DANG_HOAT_DONG && taiNan.soBenhNhanConLai > 0
     );
 
-    pointInput.max = String(Math.max(1, maxPoints));
-    if (maxPoints > 0 && Number.isInteger(pointCount) && pointCount > maxPoints) {
-      pointInput.value = String(maxPoints);
-      pointCount = maxPoints;
+    oNhapSoTaiNan.max = String(Math.max(1, soDiemToiDa));
+    if (soDiemToiDa > 0 && Number.isInteger(soLuongDiem) && soLuongDiem > soDiemToiDa) {
+      oNhapSoTaiNan.value = String(soDiemToiDa);
+      soLuongDiem = soDiemToiDa;
     }
-    victimInput.min = String(Math.max(1, Number.isFinite(pointCount) ? pointCount : 1));
-    victimInput.max = String(Math.max(1, patientLimit));
-    if (patientLimit > 0 && Number.isInteger(victimCount) && victimCount > patientLimit) {
-      victimInput.value = String(patientLimit);
-      victimCount = patientLimit;
+    oNhapBenhNhan.min = String(Math.max(1, Number.isFinite(soLuongDiem) ? soLuongDiem : 1));
+    oNhapBenhNhan.max = String(Math.max(1, gioiHanBenhNhan));
+    if (gioiHanBenhNhan > 0 && Number.isInteger(soBenhNhan) && soBenhNhan > gioiHanBenhNhan) {
+      oNhapBenhNhan.value = String(gioiHanBenhNhan);
+      soBenhNhan = gioiHanBenhNhan;
     }
-    if (Number.isInteger(pointCount) && Number.isInteger(victimCount) && victimCount < pointCount) {
-      victimInput.value = String(pointCount);
-      victimCount = pointCount;
+    if (Number.isInteger(soLuongDiem) && Number.isInteger(soBenhNhan) && soBenhNhan < soLuongDiem) {
+      oNhapBenhNhan.value = String(soLuongDiem);
+      soBenhNhan = soLuongDiem;
     }
 
-    let message = '';
+    let thongBao = '';
     let ready = true;
-    if (!Number.isInteger(requestedStations) || requestedStations < 1 || requestedStations > 10) {
-      message = 'Nhập số trạm K hợp lệ (1–10).';
+    if (!Number.isInteger(soTramDuocYeuCau) || soTramDuocYeuCau < 1 || soTramDuocYeuCau > 10) {
+      thongBao = 'Nhập số trạm K hợp lệ (1–10).';
       ready = false;
-    } else if (stationCount !== requestedStations) {
-      message = `Cần đặt đúng K=${requestedStations} trạm; hiện tại có ${stationCount}/${requestedStations}.`;
+    } else if (soLuongTram !== soTramDuocYeuCau) {
+      thongBao = `Cần đặt đúng K=${soTramDuocYeuCau} trạm; hiện tại có ${soLuongTram}/${soTramDuocYeuCau}.`;
       ready = false;
-    } else if (patientLimit < 1) {
-      message = 'Cần có ít nhất một xe cứu thương để tạo kịch bản tai nạn.';
+    } else if (gioiHanBenhNhan < 1) {
+      thongBao = 'Cần có ít nhất một xe cứu thương để tạo kịch bản tai nạn.';
       ready = false;
-    } else if (!matrixReady) {
-      message = 'Đang kiểm tra vùng tiếp cận bằng WASM…';
+    } else if (!maTranDaSanSang) {
+      thongBao = 'Đang kiểm tra vùng tiếp cận bằng WASM…';
       ready = false;
     } else if (locked) {
-      message = ACCIDENT_EDIT_LOCK_MESSAGE;
+      thongBao = THONG_BAO_KHOA_CHINH_SUA_TAI_NAN;
       ready = false;
     } else if (unresolved) {
-      message = 'Còn hiện trường cũ chưa giải quyết. Hãy xóa hoặc hoàn tất trước khi random lượt mới.';
+      thongBao = 'Còn hiện trường cũ chưa giải quyết. Hãy xóa hoặc hoàn tất trước khi random lượt mới.';
       ready = false;
-    } else if (maxPoints < 1) {
-      message = 'Không còn đoạn đường có thể tiếp cận để đặt tai nạn.';
+    } else if (soDiemToiDa < 1) {
+      thongBao = 'Không còn đoạn đường có thể tiếp cận để đặt tai nạn.';
       ready = false;
-    } else if (!Number.isInteger(pointCount) || pointCount < 1 || pointCount > maxPoints) {
-      message = `Số vị trí tai nạn phải từ 1 đến ${maxPoints} (các đoạn đường có thể tiếp cận).`;
+    } else if (!Number.isInteger(soLuongDiem) || soLuongDiem < 1 || soLuongDiem > soDiemToiDa) {
+      thongBao = `Số vị trí tai nạn phải từ 1 đến ${soDiemToiDa} (các đoạn đường có thể tiếp cận).`;
       ready = false;
-    } else if (!Number.isInteger(victimCount) || victimCount < pointCount || victimCount > patientLimit) {
-      message = `Tổng người bị nạn phải từ ${pointCount} đến ${patientLimit}, theo số xe hiện có.`;
+    } else if (!Number.isInteger(soBenhNhan) || soBenhNhan < soLuongDiem || soBenhNhan > gioiHanBenhNhan) {
+      thongBao = `Tổng người bị nạn phải từ ${soLuongDiem} đến ${gioiHanBenhNhan}, theo số xe hiện có.`;
       ready = false;
     } else {
-      message = `Sẵn sàng: ${pointCount} vị trí trên ${candidates} đoạn đường, tổng ${victimCount} người; hệ thống sẽ tự xuất kích.`;
+      thongBao = `Sẵn sàng: ${soLuongDiem} vị trí trên ${candidates} đoạn đường, tổng ${soBenhNhan} người; hệ thống sẽ tự xuất kích.`;
     }
 
-    button.disabled = !ready;
-    button.title = ready
+    nut.disabled = !ready;
+    nut.title = ready
       ? 'Tạo tai nạn tại các vị trí ngẫu nhiên dọc theo những đoạn đường có thể tiếp cận.'
-      : message;
-    status.textContent = message;
+      : thongBao;
+    status.textContent = thongBao;
     status.classList.toggle('ready', ready);
   }
 
-  _syncAccidentListMini() {
+  dongBoDanhSachTaiNanRutGon() {
     const container = document.getElementById('accidentListMini');
     if (!container) return;
-    const activeTotal = this.state.getActivePatientsCount();
-    const patientLimit = this.state.getPatientLimit();
-    const quotaFull = activeTotal >= patientLimit;
-    const accidentLocked = this.state.isAccidentEditingLocked();
+    const tongDangHoatDong = this.trangThai.demBenhNhanDangHoatDong();
+    const gioiHanBenhNhan = this.trangThai.layGioiHanBenhNhan();
+    const daDuHanMuc = tongDangHoatDong >= gioiHanBenhNhan;
+    const taiNanBiKhoa = this.trangThai.dangKhoaChinhSuaTaiNan();
 
-    const quotaBadge = document.getElementById('accidentQuotaBadge');
-    if (quotaBadge) {
-      quotaBadge.textContent = `${activeTotal}/${patientLimit} người`;
-      quotaBadge.classList.toggle('quota-full', quotaFull);
+    const nhanHanMuc = document.getElementById('accidentQuotaBadge');
+    if (nhanHanMuc) {
+      nhanHanMuc.textContent = `${tongDangHoatDong}/${gioiHanBenhNhan} người`;
+      nhanHanMuc.classList.toggle('quota-full', daDuHanMuc);
     }
 
     const sig =
-      `${activeTotal}|${accidentLocked ? 1 : 0}|` +
-      this.state.accidents
-        .map((a) => `${a.id}:${a.locationType}:${a.totalPatients}:${a.rescuedCount}:${a.assignedCount}:${a.status}:${a.source || 'manual'}`)
+      `${tongDangHoatDong}|${taiNanBiKhoa ? 1 : 0}|` +
+      this.trangThai.danhSachTaiNan
+        .map((a) => `${a.id}:${a.loaiViTri}:${a.tongSoBenhNhan}:${a.soBenhNhanDaCuu}:${a.soBenhNhanDaPhanCong}:${a.trangThai}:${a.nguon || 'manual'}`)
         .join('|');
     if (sig === this._lastAccidentsSig) return;
     this._lastAccidentsSig = sig;
 
-    if (this.state.accidents.length === 0) {
+    if (this.trangThai.danhSachTaiNan.length === 0) {
       container.innerHTML = `<div style="font-size:11px;color:var(--text-muted)">Chưa có hiện trường — chọn công cụ A rồi bấm vào giao lộ hoặc đoạn đường.</div>`;
       return;
     }
 
-    const lockAttrs = `disabled title="${ACCIDENT_EDIT_LOCK_MESSAGE}"`;
-    container.innerHTML = this.state.accidents
+    const cacThuocTinhKhoa = `disabled title="${THONG_BAO_KHOA_CHINH_SUA_TAI_NAN}"`;
+    container.innerHTML = this.trangThai.danhSachTaiNan
       .map((a) => {
-        const lbl = a.locationType === 'edge' ? a.label : (this.state.graph.node(a.nodeId)?.label || a.label || a.nodeId);
-        const isResolved = a.status === INCIDENT_STATUS.RESOLVED;
-        const minLocked = a.rescuedCount + a.assignedCount;
-        const decDisabled = accidentLocked || (minLocked > 0 && a.totalPatients <= minLocked);
-        const decAttrs = accidentLocked
-          ? lockAttrs
-          : decDisabled ? 'disabled title="Không thể giảm thấp hơn số đã cứu"' : '';
-        const incAttrs = accidentLocked
-          ? lockAttrs
-          : quotaFull
+        const lbl = a.loaiViTri === 'edge' ? a.label : (this.trangThai.doThi.dinh(a.maDinh)?.label || a.label || a.maDinh);
+        const daGiaiQuyet = a.trangThai === TRANG_THAI_TAI_NAN.DA_GIAI_QUYET;
+        const biKhoaToiThieu = a.soBenhNhanDaCuu + a.soBenhNhanDaPhanCong;
+        const nutGiamBiKhoa = taiNanBiKhoa || (biKhoaToiThieu > 0 && a.tongSoBenhNhan <= biKhoaToiThieu);
+        const cacThuocTinhGiam = taiNanBiKhoa
+          ? cacThuocTinhKhoa
+          : nutGiamBiKhoa ? 'disabled title="Không thể giảm thấp hơn số đã cứu"' : '';
+        const cacThuocTinhTang = taiNanBiKhoa
+          ? cacThuocTinhKhoa
+          : daDuHanMuc
             ? `disabled title="Đã đủ số xe cứu thương hiện có"`
             : 'title="Thêm 1 nạn nhân mới cho lần chọn này"';
-        const delAttrs = accidentLocked ? lockAttrs : 'title="Xóa điểm sự cố này"';
-        const waitBadge =
-          !isResolved && a.waitingPatients > 0 && this.state.sim.running
-            ? ` <small style="color:var(--amber)">⏳${a.waitingPatients}</small>`
+        const delAttrs = taiNanBiKhoa ? cacThuocTinhKhoa : 'title="Xóa điểm sự cố này"';
+        const nhanDangCho =
+          !daGiaiQuyet && a.soBenhNhanDangCho > 0 && this.trangThai.moPhong.dangChay
+            ? ` <small style="color:var(--amber)">⏳${a.soBenhNhanDangCho}</small>`
             : '';
-        const statusText = isResolved
+        const vanBanTrangThai = daGiaiQuyet
           ? ` <small style="color:var(--emerald)">Xong</small>`
-          : a.rescuedCount > 0
-          ? ` <small style="color:#fda4af">(+${a.remainingPatients})</small>`
+          : a.soBenhNhanDaCuu > 0
+          ? ` <small style="color:#fda4af">(+${a.soBenhNhanConLai})</small>`
           : '';
-        const randomTag = a.source === 'random' ? '<small class="random-source-tag">🎲 Random</small>' : '';
+        const nhanNgauNhien = a.nguon === 'random' ? '<small class="random-source-tag">🎲 Random</small>' : '';
         return `
-        <div class="entity-item ${isResolved ? 'incident-resolved' : ''}">
-          <span style="white-space:nowrap">${isResolved ? '✅' : '🩹'} <strong>${lbl}</strong>${randomTag}${statusText}${waitBadge}</span>
+        <div class="entity-item ${daGiaiQuyet ? 'incident-resolved' : ''}">
+          <span style="white-space:nowrap">${daGiaiQuyet ? '✅' : '🩹'} <strong>${lbl}</strong>${nhanNgauNhien}${vanBanTrangThai}${nhanDangCho}</span>
           <div class="stepper-group">
-            <button class="step-mini-btn" data-acc-dec="${a.id}" ${decAttrs}>−</button>
-            <span class="step-val">${isResolved ? `${a.rescuedCount}/${a.totalPatients}` : `${a.remainingPatients} ng`}</span>
-            <button class="step-mini-btn" data-acc-inc="${a.id}" ${incAttrs}>+</button>
+            <button class="step-mini-btn" data-acc-dec="${a.id}" ${cacThuocTinhGiam}>−</button>
+            <span class="step-val">${daGiaiQuyet ? `${a.soBenhNhanDaCuu}/${a.tongSoBenhNhan}` : `${a.soBenhNhanConLai} ng`}</span>
+            <button class="step-mini-btn" data-acc-inc="${a.id}" ${cacThuocTinhTang}>+</button>
             <button class="step-mini-btn" data-acc-del="${a.id}" ${delAttrs}>✕</button>
           </div>
         </div>
@@ -622,45 +538,45 @@ export class PanelsUI {
 
     container.querySelectorAll('[data-acc-dec]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (this.state.isAccidentEditingLocked()) {
-          this.cb.showToast(ACCIDENT_EDIT_LOCK_MESSAGE, 'warn');
+        if (this.trangThai.dangKhoaChinhSuaTaiNan()) {
+          this.cb.hienThongBao(THONG_BAO_KHOA_CHINH_SUA_TAI_NAN, 'warn');
           return;
         }
-        const id = btn.dataset.accDec;
-        const acc = this.state.getAccidentById(id);
+        const id = btn.dataset.giamTaiNan;
+        const acc = this.trangThai.layTaiNanTheoMa(id);
         if (!acc) return;
-        if (acc.locationType === 'edge') this.state.setEdgeAccidentTotal(id, acc.totalPatients - 1, true);
-        else this.state.setAccident(acc.nodeId, acc.totalPatients - 1, true);
-        this.cb.onStateChanged();
+        if (acc.loaiViTri === 'edge') this.trangThai.datTongBenhNhanTaiNanTrenCanh(id, acc.tongSoBenhNhan - 1, true);
+        else this.trangThai.datTaiNan(acc.maDinh, acc.tongSoBenhNhan - 1, true);
+        this.cb.khiTrangThaiThayDoi();
       });
     });
     container.querySelectorAll('[data-acc-inc]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (this.state.isAccidentEditingLocked()) {
-          this.cb.showToast(ACCIDENT_EDIT_LOCK_MESSAGE, 'warn');
+        if (this.trangThai.dangKhoaChinhSuaTaiNan()) {
+          this.cb.hienThongBao(THONG_BAO_KHOA_CHINH_SUA_TAI_NAN, 'warn');
           return;
         }
-        const id = btn.dataset.accInc;
-        const acc = this.state.getAccidentById(id);
+        const id = btn.dataset.tangTaiNan;
+        const acc = this.trangThai.layTaiNanTheoMa(id);
         if (!acc) return;
-        if (this.state.getRemainingSelectionQuota() <= 0) {
-          this.cb.showToast(`Giới hạn bằng tổng số xe hiện có: ${this.state.getPatientLimit()} người.`, 'warn');
+        if (this.trangThai.layHanMucChonConLai() <= 0) {
+          this.cb.hienThongBao(`Giới hạn bằng tổng số xe hiện có: ${this.trangThai.layGioiHanBenhNhan()} người.`, 'warn');
           return;
         }
-        if (acc.locationType === 'edge') this.state.setEdgeAccidentTotal(id, acc.totalPatients + 1, true);
-        else this.state.setAccident(acc.nodeId, acc.totalPatients + 1, true);
-        this.cb.onStateChanged();
+        if (acc.loaiViTri === 'edge') this.trangThai.datTongBenhNhanTaiNanTrenCanh(id, acc.tongSoBenhNhan + 1, true);
+        else this.trangThai.datTaiNan(acc.maDinh, acc.tongSoBenhNhan + 1, true);
+        this.cb.khiTrangThaiThayDoi();
       });
     });
     container.querySelectorAll('[data-acc-del]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (this.state.isAccidentEditingLocked()) {
-          this.cb.showToast(ACCIDENT_EDIT_LOCK_MESSAGE, 'warn');
+        if (this.trangThai.dangKhoaChinhSuaTaiNan()) {
+          this.cb.hienThongBao(THONG_BAO_KHOA_CHINH_SUA_TAI_NAN, 'warn');
           return;
         }
-        const removed = this.state.removeAccident(btn.dataset.accDel, true);
-        if (!removed) this.cb.showToast('Không thể xóa điểm sự cố này.', 'warn');
-        this.cb.onStateChanged();
+        const removed = this.trangThai.xoaTaiNan(btn.dataset.xoaTaiNan, true);
+        if (!removed) this.cb.hienThongBao('Không thể xóa điểm sự cố này.', 'warn');
+        this.cb.khiTrangThaiThayDoi();
       });
     });
   }

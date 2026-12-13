@@ -9,499 +9,509 @@ using namespace std;
 
 
 
-struct SplitPoint {
+struct DiemTachCanh {
     double lambda = 0.0;
-    int nodeId = -1;
-    Point pos;
-    vector<int> crossedEdges;
+    int maDinh = -1;
+    Diem layToaDo;
+    vector<int> cacCanhGiaoCat;
 };
 
-bool compareSplitPointByPosition(const SplitPoint& left, const SplitPoint& right) {
-    return left.lambda < right.lambda;
+bool soSanhDiemTachTheoViTri(const DiemTachCanh& benTrai, const DiemTachCanh& benPhai) {
+    return benTrai.lambda < benPhai.lambda;
 }
 
 
-bool Graph::splitEdgeAt(int edgeId, int nodeId, pair<int, int>& newEdges,
-                        bool recalcFromCoords) {
-    newEdges = {-1, -1};
+bool DoThi::tachCanhTaiDinh(int maCanh, int maDinh, pair<int, int>& cacCanhMoi,
+                        bool tinhLaiTuToaDo) {
+    cacCanhMoi = {-1, -1};
 
-    Edge oldEdge;
-    if (!getEdge(edgeId, oldEdge)) {
+    Canh canhCu;
+    if (!layCanh(maCanh, canhCu)) {
         return false;
     }
 
-    Node fromNode;
-    Node toNode;
-    Node splitNode;
-    if (!getNode(oldEdge.u, fromNode) ||
-        !getNode(oldEdge.v, toNode) ||
-        !getNode(nodeId, splitNode)) {
+    Dinh dinhNguon;
+    Dinh dinhDich;
+    Dinh dinhTach;
+    if (!layDinh(canhCu.u, dinhNguon) ||
+        !layDinh(canhCu.v, dinhDich) ||
+        !layDinh(maDinh, dinhTach)) {
         return false;
     }
 
-    if (nodeId == oldEdge.u || nodeId == oldEdge.v) {
-        newEdges = {edgeId, -1};
+    if (maDinh == canhCu.u || maDinh == canhCu.v) {
+        cacCanhMoi = {maCanh, -1};
         return true;
     }
 
-    const double firstLengthPx = distance(fromNode.pos(), splitNode.pos());
-    const double secondLengthPx = distance(splitNode.pos(), toNode.pos());
-    double firstLengthKm = 0.0;
-    double secondLengthKm = 0.0;
+    const double chieuDaiDauPixel = khoangCach(dinhNguon.layToaDo(), dinhTach.layToaDo());
+    const double chieuDaiCuoiPixel = khoangCach(dinhTach.layToaDo(), dinhDich.layToaDo());
+    double chieuDaiDauKm = 0.0;
+    double chieuDaiCuoiKm = 0.0;
 
-    if (recalcFromCoords || firstLengthPx + secondLengthPx < EPS) {
-        firstLengthKm = max(1e-4, pixelsToKm(firstLengthPx));
-        secondLengthKm = max(1e-4, pixelsToKm(secondLengthPx));
+    if (tinhLaiTuToaDo || chieuDaiDauPixel + chieuDaiCuoiPixel < EPS) {
+        chieuDaiDauKm = max(1e-4, doiPixelSangKm(chieuDaiDauPixel));
+        chieuDaiCuoiKm = max(1e-4, doiPixelSangKm(chieuDaiCuoiPixel));
     } else {
-        firstLengthKm = oldEdge.lengthKm * firstLengthPx / (firstLengthPx + secondLengthPx);
-        secondLengthKm = max(1e-6, oldEdge.lengthKm - firstLengthKm);
+        chieuDaiDauKm = canhCu.lengthKm * chieuDaiDauPixel / (chieuDaiDauPixel + chieuDaiCuoiPixel);
+        chieuDaiCuoiKm = max(1e-6, canhCu.lengthKm - chieuDaiDauKm);
     }
 
-    if (!removeEdge(edgeId)) {
+    if (!xoaCanh(maCanh)) {
         return false;
     }
 
-    int firstEdgeId = findEdge(oldEdge.u, nodeId);
-    if (firstEdgeId == -1 &&
-        !addEdge(oldEdge.u, nodeId, oldEdge.type, firstLengthKm, oldEdge.speedKmh,
-                 firstEdgeId)) {
+    int maCanhDau = timCanh(canhCu.u, maDinh);
+    if (maCanhDau == -1 &&
+        !themCanh(canhCu.u, maDinh, canhCu.loai, chieuDaiDauKm, canhCu.speedKmh,
+                 maCanhDau)) {
         return false;
     }
 
-    int secondEdgeId = findEdge(nodeId, oldEdge.v);
-    if (secondEdgeId == -1 &&
-        !addEdge(nodeId, oldEdge.v, oldEdge.type, secondLengthKm, oldEdge.speedKmh,
-                 secondEdgeId)) {
+    int maCanhCuoi = timCanh(maDinh, canhCu.v);
+    if (maCanhCuoi == -1 &&
+        !themCanh(maDinh, canhCu.v, canhCu.loai, chieuDaiCuoiKm, canhCu.speedKmh,
+                 maCanhCuoi)) {
         return false;
     }
 
-    newEdges = {firstEdgeId, secondEdgeId};
+    cacCanhMoi = {maCanhDau, maCanhCuoi};
     return true;
 }
 
-EdgeSnapResult findEdgeSnap(const Graph& graph, Point point, double maxRadius,
-                            double endpointExcludeRadius) {
-    EdgeSnapResult best;
-    best.distPx = maxRadius + 1.0;
+KetQuaBatDinhCanh timCanhGan(const DoThi& doThi, Diem diem, double banKinhToiDa,
+                            double banKinhLoaiTruDauMut) {
+    KetQuaBatDinhCanh totNhat;
+    totNhat.khoangCachPixel = banKinhToiDa + 1.0;
 
-    for (int edgeId : graph.edgeIds()) {
-        Edge currentEdge;
-        Node fromNode;
-        Node toNode;
-        if (!graph.getEdge(edgeId, currentEdge) ||
-            !graph.getNode(currentEdge.u, fromNode) ||
-            !graph.getNode(currentEdge.v, toNode)) {
+    for (int maCanh : doThi.layDanhSachMaCanh()) {
+        Canh canhHienTai;
+        Dinh dinhNguon;
+        Dinh dinhDich;
+        if (!doThi.layCanh(maCanh, canhHienTai) ||
+            !doThi.layDinh(canhHienTai.u, dinhNguon) ||
+            !doThi.layDinh(canhHienTai.v, dinhDich)) {
             continue;
         }
 
-        const ClosestPointResult closest = diemGanNhatTrenDoan(fromNode.pos(), toNode.pos(), point);
-        if (closest.dist > maxRadius) {
+        const KetQuaDiemGanNhat ketQuaDiemGanNhat = diemGanNhatTrenDoan(dinhNguon.layToaDo(), dinhDich.layToaDo(), diem);
+        if (ketQuaDiemGanNhat.dist > banKinhToiDa) {
             continue;
         }
 
-        const bool nearEndpoint = distance(closest.point, fromNode.pos()) <= endpointExcludeRadius ||
-                                  distance(closest.point, toNode.pos()) <= endpointExcludeRadius;
-        if (nearEndpoint) {
+        const bool dauMutGan = khoangCach(ketQuaDiemGanNhat.diem, dinhNguon.layToaDo()) <= banKinhLoaiTruDauMut ||
+                                  khoangCach(ketQuaDiemGanNhat.diem, dinhDich.layToaDo()) <= banKinhLoaiTruDauMut;
+        if (dauMutGan) {
             continue;
         }
 
-        if (closest.dist < best.distPx) {
-            best.hit = true;
-            best.edgeId = edgeId;
-            best.point = closest.point;
-            best.lambda = closest.lambda;
-            best.distPx = closest.dist;
+        if (ketQuaDiemGanNhat.dist < totNhat.khoangCachPixel) {
+            totNhat.daBatDuoc = true;
+            totNhat.maCanh = maCanh;
+            totNhat.diem = ketQuaDiemGanNhat.diem;
+            totNhat.lambda = ketQuaDiemGanNhat.lambda;
+            totNhat.khoangCachPixel = ketQuaDiemGanNhat.dist;
         }
     }
 
-    return best;
+    return totNhat;
 }
 
-bool addNodeWithSnap(Graph& graph, double x, double y, AddNodeSnapResult& result,
-                     const PlanarInsertOptions& options) {
-    result = AddNodeSnapResult();
+bool themDinhCoBatCanh(DoThi& doThi, double x, double y, KetQuaThemDinhBatCanh& result,
+                     const TuyChonChenDuongPhang& tuyChon) {
+    result = KetQuaThemDinhBatCanh();
 
-    Graph workingGraph = graph;
-    const Point point{x, y};
-    const int existingNodeId = workingGraph.findNodeNear(point, options.mergeRadius);
+    DoThi doThiDangXuLy = doThi;
+    Diem diem;
+    diem.x = x;
+    diem.y = y;
+    const int maDinhDaCo = doThiDangXuLy.timDinhGan(diem, tuyChon.banKinhGop);
 
-    if (existingNodeId != -1) {
-        result.nodeId = existingNodeId;
-        result.created = false;
+    if (maDinhDaCo != -1) {
+        result.maDinh = maDinhDaCo;
+        result.daTao = false;
         return true;
     }
 
-    if (options.autoSplit) {
-        const EdgeSnapResult snap = findEdgeSnap(workingGraph, point,
-                                                 options.tJunctionRadius,
-                                                 options.mergeRadius);
-        if (snap.hit) {
-            int newNodeId = -1;
-            if (!workingGraph.addNode(snap.point.x, snap.point.y, newNodeId)) {
+    if (tuyChon.tuDongTach) {
+        const KetQuaBatDinhCanh snap = timCanhGan(doThiDangXuLy, diem,
+                                                 tuyChon.banKinhNgaBa,
+                                                 tuyChon.banKinhGop);
+        if (snap.daBatDuoc) {
+            int maDinhMoi = -1;
+            if (!doThiDangXuLy.themDinh(snap.diem.x, snap.diem.y, maDinhMoi)) {
                 return false;
             }
 
-            pair<int, int> pieces;
-            if (!workingGraph.splitEdgeAt(snap.edgeId, newNodeId, pieces, false)) {
+            pair<int, int> cacCanhDuocTach;
+            if (!doThiDangXuLy.tachCanhTaiDinh(snap.maCanh, maDinhMoi, cacCanhDuocTach, false)) {
                 return false;
             }
 
-            result.nodeId = newNodeId;
-            result.created = true;
-            result.snappedToEdge = true;
-            result.splitEdgeId = snap.edgeId;
-            if (pieces.first != -1) {
-                result.createdEdges.push_back(pieces.first);
+            result.maDinh = maDinhMoi;
+            result.daTao = true;
+            result.daBatVaoCanh = true;
+            result.maCanhBiTach = snap.maCanh;
+            if (cacCanhDuocTach.first != -1) {
+                result.cacCanhDaTao.push_back(cacCanhDuocTach.first);
             }
-            if (pieces.second != -1) {
-                result.createdEdges.push_back(pieces.second);
+            if (cacCanhDuocTach.second != -1) {
+                result.cacCanhDaTao.push_back(cacCanhDuocTach.second);
             }
 
-            graph = workingGraph;
+            doThi = doThiDangXuLy;
             return true;
         }
     }
 
-    if (!workingGraph.addNode(x, y, result.nodeId)) {
+    if (!doThiDangXuLy.themDinh(x, y, result.maDinh)) {
         return false;
     }
 
-    result.created = true;
-    graph = workingGraph;
+    result.daTao = true;
+    doThi = doThiDangXuLy;
     return true;
 }
 
-bool Graph::addRoad(int a, int b, RoadType type, double lengthKm, double speedKmh,
-                    double mergeRadius, AddRoadResult& result) {
-    PlanarInsertOptions options;
-    options.mergeRadius = mergeRadius;
-    return insertRoadPlanar(*this, a, b, type, lengthKm, speedKmh, result, options);
+bool DoThi::themDuong(int a, int b, LoaiDuong loai, double lengthKm, double speedKmh,
+                    double banKinhGop, KetQuaThemDuong& result) {
+    TuyChonChenDuongPhang tuyChon;
+    tuyChon.banKinhGop = banKinhGop;
+    return chenDuongPhang(*this, a, b, loai, lengthKm, speedKmh, result, tuyChon);
 }
 
-bool insertRoadPlanar(Graph& graph, int a, int b, RoadType type, double lengthKm,
-                      double speedKmh, AddRoadResult& result,
-                      const PlanarInsertOptions& options) {
-    result = AddRoadResult();
+bool chenDuongPhang(DoThi& doThi, int a, int b, LoaiDuong loai, double lengthKm,
+                      double speedKmh, KetQuaThemDuong& result,
+                      const TuyChonChenDuongPhang& tuyChon) {
+    result = KetQuaThemDuong();
 
-    if (!graph.hasNode(a) || !graph.hasNode(b)) {
+    if (!doThi.coDinh(a) || !doThi.coDinh(b)) {
         return false;
     }
     if (a == b) {
         return false;
     }
 
-    Node firstNode;
-    Node secondNode;
-    if (!graph.getNode(a, firstNode) ||
-        !graph.getNode(b, secondNode)) {
+    Dinh dinhDauTien;
+    Dinh dinhThuHai;
+    if (!doThi.layDinh(a, dinhDauTien) ||
+        !doThi.layDinh(b, dinhThuHai)) {
         return false;
     }
 
-    const Point firstPoint = firstNode.pos();
-    const Point secondPoint = secondNode.pos();
-    const double lineLengthPx = distance(firstPoint, secondPoint);
+    const Diem diemDau = dinhDauTien.layToaDo();
+    const Diem diemCuoi = dinhThuHai.layToaDo();
+    const double chieuDaiDuongPixel = khoangCach(diemDau, diemCuoi);
     if (lengthKm <= 0.0) {
-        lengthKm = pixelsToKm(lineLengthPx);
+        lengthKm = doiPixelSangKm(chieuDaiDuongPixel);
     }
     if (!isfinite(lengthKm) || lengthKm <= 0.0) {
         return false;
     }
-    if (graph.findEdge(a, b) != -1) {
+    if (doThi.timCanh(a, b) != -1) {
         return false;
     }
 
     // Lam tren ban sao de neu co loi thi do thi goc khong bi thay doi nua chung.
-    Graph workingGraph = graph;
+    DoThi doThiDangXuLy = doThi;
 
-    if (!options.autoSplit) {
-        int newEdgeId = -1;
-        if (!workingGraph.addEdge(a, b, type, lengthKm, speedKmh, newEdgeId)) {
+    if (!tuyChon.tuDongTach) {
+        int maCanhMoi = -1;
+        if (!doThiDangXuLy.themCanh(a, b, loai, lengthKm, speedKmh, maCanhMoi)) {
             return false;
         }
-        result.createdEdges.push_back(newEdgeId);
-        graph = workingGraph;
+        result.cacCanhDaTao.push_back(maCanhMoi);
+        doThi = doThiDangXuLy;
         return true;
     }
 
-    const double mergeRadius = max(EPS, options.mergeRadius);
-    vector<SplitPoint> points;
-    vector<pair<int, int>> endpointSplits;
+    const double banKinhGop = max(EPS, tuyChon.banKinhGop);
+    vector<DiemTachCanh> danhSachDiem;
+    vector<pair<int, int>> cacLanTachTaiDauMut;
 
-    for (int nodeId : workingGraph.nodeIds()) {
-        if (nodeId == a || nodeId == b) {
+    for (int maDinh : doThiDangXuLy.danhSachMaDinh()) {
+        if (maDinh == a || maDinh == b) {
             continue;
         }
 
-        Node currentNode;
-        if (!workingGraph.getNode(nodeId, currentNode)) {
+        Dinh maDinhHienTai;
+        if (!doThiDangXuLy.layDinh(maDinh, maDinhHienTai)) {
             return false;
         }
 
         double lambda = 0.0;
-        if (diemNamTrongDoan(firstPoint, secondPoint, currentNode.pos(), &lambda, EPS)) {
-            SplitPoint splitPoint;
-            splitPoint.lambda = lambda;
-            splitPoint.nodeId = nodeId;
-            splitPoint.pos = currentNode.pos();
-            points.push_back(splitPoint);
+        if (diemNamTrongLongDoan(diemDau, diemCuoi, maDinhHienTai.layToaDo(), &lambda, EPS)) {
+            DiemTachCanh diemTach;
+            diemTach.lambda = lambda;
+            diemTach.maDinh = maDinh;
+            diemTach.layToaDo = maDinhHienTai.layToaDo();
+            danhSachDiem.push_back(diemTach);
         }
     }
 
-    for (int edgeId : workingGraph.edgeIds()) {
-        Edge currentEdge;
-        Node fromNode;
-        Node toNode;
-        if (!workingGraph.getEdge(edgeId, currentEdge) ||
-            !workingGraph.getNode(currentEdge.u, fromNode) ||
-            !workingGraph.getNode(currentEdge.v, toNode)) {
+    for (int maCanh : doThiDangXuLy.layDanhSachMaCanh()) {
+        Canh canhHienTai;
+        Dinh dinhNguon;
+        Dinh dinhDich;
+        if (!doThiDangXuLy.layCanh(maCanh, canhHienTai) ||
+            !doThiDangXuLy.layDinh(canhHienTai.u, dinhNguon) ||
+            !doThiDangXuLy.layDinh(canhHienTai.v, dinhDich)) {
             return false;
         }
 
-        const Point pointC = fromNode.pos();
-        const Point pointD = toNode.pos();
-        const SegmentIntersection intersection = giaoHaiDoanThang(firstPoint, secondPoint,
-                                                                   pointC, pointD);
+        const Diem diemC = dinhNguon.layToaDo();
+        const Diem diemD = dinhDich.layToaDo();
+        const KetQuaGiaoHaiDoanThang ketQuaGiao = giaoHaiDuongThang(diemDau, diemCuoi,
+                                                                   diemC, diemD);
 
-        if (intersection.relation == SegmentRelation::CollinearOverlap) {
+        if (ketQuaGiao.quanHe == QuanHeDoanThang::ChongLan) {
             return false;
         }
 
-        const bool sharesEndpoint = currentEdge.u == a || currentEdge.u == b ||
-                                    currentEdge.v == a || currentEdge.v == b;
-        if (sharesEndpoint) {
+        const bool chungDauMut = canhHienTai.u == a || canhHienTai.u == b ||
+                                    canhHienTai.v == a || canhHienTai.v == b;
+        if (chungDauMut) {
             continue;
         }
 
-        if (intersection.relation == SegmentRelation::Proper) {
-            if (distance(intersection.point, firstPoint) <= mergeRadius) {
-                endpointSplits.push_back({edgeId, a});
+        if (ketQuaGiao.quanHe == QuanHeDoanThang::CatTrong) {
+            if (khoangCach(ketQuaGiao.diem, diemDau) <= banKinhGop) {
+                cacLanTachTaiDauMut.push_back({maCanh, a});
                 continue;
             }
-            if (distance(intersection.point, secondPoint) <= mergeRadius) {
-                endpointSplits.push_back({edgeId, b});
+            if (khoangCach(ketQuaGiao.diem, diemCuoi) <= banKinhGop) {
+                cacLanTachTaiDauMut.push_back({maCanh, b});
                 continue;
             }
 
-            const int nearNodeId = workingGraph.findNodeNear(intersection.point, mergeRadius);
-            SplitPoint splitPoint;
-            if (nearNodeId != -1) {
-                Node nearNode;
-                if (!workingGraph.getNode(nearNodeId, nearNode)) {
+            const int maDinhGan = doThiDangXuLy.timDinhGan(ketQuaGiao.diem, banKinhGop);
+            DiemTachCanh diemTach;
+            if (maDinhGan != -1) {
+                Dinh dinhGan;
+                if (!doThiDangXuLy.layDinh(maDinhGan, dinhGan)) {
                     return false;
                 }
-                splitPoint.nodeId = nearNodeId;
-                splitPoint.pos = nearNode.pos();
-                splitPoint.lambda = max(0.0, min(1.0,
-                    thamSoHinhChieu(firstPoint, secondPoint, splitPoint.pos)));
+                diemTach.maDinh = maDinhGan;
+                diemTach.layToaDo = dinhGan.layToaDo();
+                diemTach.lambda = max(0.0, min(1.0,
+                    thamSoHinhChieu(diemDau, diemCuoi, diemTach.layToaDo)));
             } else {
-                splitPoint.nodeId = -1;
-                splitPoint.pos = intersection.point;
-                splitPoint.lambda = intersection.lambda;
+                diemTach.maDinh = -1;
+                diemTach.layToaDo = ketQuaGiao.diem;
+                diemTach.lambda = ketQuaGiao.lambda;
             }
-            splitPoint.crossedEdges.push_back(edgeId);
-            points.push_back(splitPoint);
-        } else if (intersection.relation == SegmentRelation::Touch) {
-            if (diemNamTrongDoan(pointC, pointD, firstPoint, nullptr, EPS)) {
-                endpointSplits.push_back({edgeId, a});
+            diemTach.cacCanhGiaoCat.push_back(maCanh);
+            danhSachDiem.push_back(diemTach);
+        } else if (ketQuaGiao.quanHe == QuanHeDoanThang::ChamDauMut) {
+            if (diemNamTrongLongDoan(diemC, diemD, diemDau, nullptr, EPS)) {
+                cacLanTachTaiDauMut.push_back({maCanh, a});
             }
-            if (diemNamTrongDoan(pointC, pointD, secondPoint, nullptr, EPS)) {
-                endpointSplits.push_back({edgeId, b});
+            if (diemNamTrongLongDoan(diemC, diemD, diemCuoi, nullptr, EPS)) {
+                cacLanTachTaiDauMut.push_back({maCanh, b});
             }
         }
     }
 
-    sort(points.begin(), points.end(), compareSplitPointByPosition);
+    sort(danhSachDiem.begin(), danhSachDiem.end(), soSanhDiemTachTheoViTri);
 
-    vector<SplitPoint> mergedPoints;
-    for (const SplitPoint& currentPoint : points) {
-        bool wasMerged = false;
+    vector<DiemTachCanh> cacDiemDaGop;
+    for (const DiemTachCanh& diemHienTai : danhSachDiem) {
+        bool daGop = false;
 
-        for (SplitPoint& existingPoint : mergedPoints) {
-            if (distance(existingPoint.pos, currentPoint.pos) > mergeRadius) {
+        for (DiemTachCanh& diemDaCo : cacDiemDaGop) {
+            if (khoangCach(diemDaCo.layToaDo, diemHienTai.layToaDo) > banKinhGop) {
                 continue;
             }
 
-            if (existingPoint.nodeId == -1 && currentPoint.nodeId != -1) {
-                existingPoint.nodeId = currentPoint.nodeId;
-                existingPoint.pos = currentPoint.pos;
-                existingPoint.lambda = currentPoint.lambda;
-            } else if (existingPoint.nodeId == -1 && currentPoint.nodeId == -1) {
-                existingPoint.pos = multiplyPoint(addPoints(existingPoint.pos, currentPoint.pos), 0.5);
-                existingPoint.lambda = max(0.0, min(1.0,
-                    thamSoHinhChieu(firstPoint, secondPoint, existingPoint.pos)));
+            if (diemDaCo.maDinh == -1 && diemHienTai.maDinh != -1) {
+                diemDaCo.maDinh = diemHienTai.maDinh;
+                diemDaCo.layToaDo = diemHienTai.layToaDo;
+                diemDaCo.lambda = diemHienTai.lambda;
+            } else if (diemDaCo.maDinh == -1 && diemHienTai.maDinh == -1) {
+                diemDaCo.layToaDo = nhanDiem(congDiem(diemDaCo.layToaDo, diemHienTai.layToaDo), 0.5);
+                diemDaCo.lambda = max(0.0, min(1.0,
+                    thamSoHinhChieu(diemDau, diemCuoi, diemDaCo.layToaDo)));
             }
 
-            existingPoint.crossedEdges.insert(existingPoint.crossedEdges.end(),
-                                              currentPoint.crossedEdges.begin(),
-                                              currentPoint.crossedEdges.end());
-            wasMerged = true;
+            diemDaCo.cacCanhGiaoCat.insert(diemDaCo.cacCanhGiaoCat.end(),
+                                              diemHienTai.cacCanhGiaoCat.begin(),
+                                              diemHienTai.cacCanhGiaoCat.end());
+            daGop = true;
             break;
         }
 
-        if (!wasMerged) {
-            mergedPoints.push_back(currentPoint);
+        if (!daGop) {
+            cacDiemDaGop.push_back(diemHienTai);
         }
     }
 
-    for (SplitPoint& splitPoint : mergedPoints) {
-        if (splitPoint.nodeId != -1) {
+    for (DiemTachCanh& diemTach : cacDiemDaGop) {
+        if (diemTach.maDinh != -1) {
             continue;
         }
 
-        const int nearNodeId = workingGraph.findNodeNear(splitPoint.pos, mergeRadius);
-        if (nearNodeId != -1 && nearNodeId != a && nearNodeId != b) {
-            Node nearNode;
-            if (!workingGraph.getNode(nearNodeId, nearNode)) {
+        const int maDinhGan = doThiDangXuLy.timDinhGan(diemTach.layToaDo, banKinhGop);
+        if (maDinhGan != -1 && maDinhGan != a && maDinhGan != b) {
+            Dinh dinhGan;
+            if (!doThiDangXuLy.layDinh(maDinhGan, dinhGan)) {
                 return false;
             }
-            splitPoint.nodeId = nearNodeId;
-            splitPoint.pos = nearNode.pos();
-            splitPoint.lambda = max(0.0, min(1.0,
-                thamSoHinhChieu(firstPoint, secondPoint, splitPoint.pos)));
+            diemTach.maDinh = maDinhGan;
+            diemTach.layToaDo = dinhGan.layToaDo();
+            diemTach.lambda = max(0.0, min(1.0,
+                thamSoHinhChieu(diemDau, diemCuoi, diemTach.layToaDo)));
         }
     }
 
-    sort(mergedPoints.begin(), mergedPoints.end(), compareSplitPointByPosition);
+    sort(cacDiemDaGop.begin(), cacDiemDaGop.end(), soSanhDiemTachTheoViTri);
 
-    set<int> edgesToRemove;
-    for (const SplitPoint& splitPoint : mergedPoints) {
-        for (int edgeId : splitPoint.crossedEdges) {
-            edgesToRemove.insert(edgeId);
+    set<int> cacCanhCanXoa;
+    for (const DiemTachCanh& diemTach : cacDiemDaGop) {
+        for (int maCanh : diemTach.cacCanhGiaoCat) {
+            cacCanhCanXoa.insert(maCanh);
         }
     }
-    for (const auto& endpointSplit : endpointSplits) {
-        edgesToRemove.insert(endpointSplit.first);
+    for (const auto& tachTaiDauMut : cacLanTachTaiDauMut) {
+        cacCanhCanXoa.insert(tachTaiDauMut.first);
     }
 
-    int previousNode = a;
-    for (const SplitPoint& splitPoint : mergedPoints) {
-        if (splitPoint.nodeId == -1 || splitPoint.nodeId == previousNode) {
+    int maDinhTruoc = a;
+    for (const DiemTachCanh& diemTach : cacDiemDaGop) {
+        if (diemTach.maDinh == -1 || diemTach.maDinh == maDinhTruoc) {
             continue;
         }
 
-        const int existingEdgeId = workingGraph.findEdge(previousNode, splitPoint.nodeId);
-        if (existingEdgeId != -1 && edgesToRemove.count(existingEdgeId) == 0) {
+        const int maCanhDaCo = doThiDangXuLy.timCanh(maDinhTruoc, diemTach.maDinh);
+        if (maCanhDaCo != -1 && cacCanhCanXoa.count(maCanhDaCo) == 0) {
             return false;
         }
-        previousNode = splitPoint.nodeId;
+        maDinhTruoc = diemTach.maDinh;
     }
 
-    if (previousNode != -1 && previousNode != b) {
-        const int existingEdgeId = workingGraph.findEdge(previousNode, b);
-        if (existingEdgeId != -1 && edgesToRemove.count(existingEdgeId) == 0) {
+    if (maDinhTruoc != -1 && maDinhTruoc != b) {
+        const int maCanhDaCo = doThiDangXuLy.timCanh(maDinhTruoc, b);
+        if (maCanhDaCo != -1 && cacCanhCanXoa.count(maCanhDaCo) == 0) {
             return false;
         }
     }
 
-    set<int> alreadySplitEdges;
-    for (SplitPoint& splitPoint : mergedPoints) {
-        if (splitPoint.nodeId == -1) {
-            if (!workingGraph.addNode(splitPoint.pos.x, splitPoint.pos.y,
-                                      workingGraph.nextIntersectionLabel(), true,
-                                      splitPoint.nodeId)) {
+    set<int> cacCanhDaTach;
+    for (DiemTachCanh& diemTach : cacDiemDaGop) {
+        if (diemTach.maDinh == -1) {
+            if (!doThiDangXuLy.themDinh(diemTach.layToaDo.x, diemTach.layToaDo.y,
+                                      doThiDangXuLy.nhanGiaoLoTiepTheo(), true,
+                                      diemTach.maDinh)) {
                 return false;
             }
-            result.createdNodes.push_back(splitPoint.nodeId);
-        } else if (!splitPoint.crossedEdges.empty()) {
-            result.mergedNodes.push_back(splitPoint.nodeId);
+            result.cacDinhDaTao.push_back(diemTach.maDinh);
+        } else if (!diemTach.cacCanhGiaoCat.empty()) {
+            result.cacDinhDaGop.push_back(diemTach.maDinh);
         }
 
-        for (int crossedEdgeId : splitPoint.crossedEdges) {
-            if (alreadySplitEdges.count(crossedEdgeId) > 0 || !workingGraph.hasEdge(crossedEdgeId)) {
+        for (int maCanhGiaoCat : diemTach.cacCanhGiaoCat) {
+            if (cacCanhDaTach.count(maCanhGiaoCat) > 0 || !doThiDangXuLy.coCanh(maCanhGiaoCat)) {
                 continue;
             }
 
-            Edge crossedEdge;
-            Node crossedFrom;
-            Node crossedTo;
-            if (!workingGraph.getEdge(crossedEdgeId, crossedEdge) ||
-                !workingGraph.getNode(crossedEdge.u, crossedFrom) ||
-                !workingGraph.getNode(crossedEdge.v, crossedTo)) {
+            Canh canhGiaoCat;
+            Dinh dinhGiaoCatDau;
+            Dinh dinhGiaoCatCuoi;
+            if (!doThiDangXuLy.layCanh(maCanhGiaoCat, canhGiaoCat) ||
+                !doThiDangXuLy.layDinh(canhGiaoCat.u, dinhGiaoCatDau) ||
+                !doThiDangXuLy.layDinh(canhGiaoCat.v, dinhGiaoCatCuoi)) {
                 return false;
             }
 
-            if (splitPoint.nodeId == crossedEdge.u || splitPoint.nodeId == crossedEdge.v) {
+            if (diemTach.maDinh == canhGiaoCat.u || diemTach.maDinh == canhGiaoCat.v) {
                 continue;
             }
 
-            const bool recalcFromCoords = !diemNamTrongDoan(
-                crossedFrom.pos(), crossedTo.pos(), splitPoint.pos, nullptr, 0.5);
-            pair<int, int> pieces;
-            if (!workingGraph.splitEdgeAt(crossedEdgeId, splitPoint.nodeId,
-                                          pieces, recalcFromCoords)) {
+            const bool tinhLaiTuToaDo = !diemNamTrongLongDoan(
+                dinhGiaoCatDau.layToaDo(), dinhGiaoCatCuoi.layToaDo(), diemTach.layToaDo, nullptr, 0.5);
+            pair<int, int> cacCanhDuocTach;
+            if (!doThiDangXuLy.tachCanhTaiDinh(maCanhGiaoCat, diemTach.maDinh,
+                                          cacCanhDuocTach, tinhLaiTuToaDo)) {
                 return false;
             }
 
-            alreadySplitEdges.insert(crossedEdgeId);
-            result.removedEdges.push_back(crossedEdgeId);
-            if (pieces.first != -1) result.createdEdges.push_back(pieces.first);
-            if (pieces.second != -1) result.createdEdges.push_back(pieces.second);
+            cacCanhDaTach.insert(maCanhGiaoCat);
+            result.cacCanhDaXoa.push_back(maCanhGiaoCat);
+            if (cacCanhDuocTach.first != -1) {
+                result.cacCanhDaTao.push_back(cacCanhDuocTach.first);
+            }
+            if (cacCanhDuocTach.second != -1) {
+                result.cacCanhDaTao.push_back(cacCanhDuocTach.second);
+            }
         }
     }
 
-    for (const auto& endpointSplit : endpointSplits) {
-        const int crossedEdgeId = endpointSplit.first;
-        const int endpointNodeId = endpointSplit.second;
-        if (alreadySplitEdges.count(crossedEdgeId) > 0 || !workingGraph.hasEdge(crossedEdgeId)) {
+    for (const auto& tachTaiDauMut : cacLanTachTaiDauMut) {
+        const int maCanhGiaoCat = tachTaiDauMut.first;
+        const int maDinhDauMut = tachTaiDauMut.second;
+        if (cacCanhDaTach.count(maCanhGiaoCat) > 0 || !doThiDangXuLy.coCanh(maCanhGiaoCat)) {
             continue;
         }
 
-        Edge crossedEdge;
-        if (!workingGraph.getEdge(crossedEdgeId, crossedEdge)) {
+        Canh canhGiaoCat;
+        if (!doThiDangXuLy.layCanh(maCanhGiaoCat, canhGiaoCat)) {
             return false;
         }
-        if (endpointNodeId == crossedEdge.u || endpointNodeId == crossedEdge.v) {
+        if (maDinhDauMut == canhGiaoCat.u || maDinhDauMut == canhGiaoCat.v) {
             continue;
         }
 
-        pair<int, int> pieces;
-        if (!workingGraph.splitEdgeAt(crossedEdgeId, endpointNodeId,
-                                      pieces, true)) {
+        pair<int, int> cacCanhDuocTach;
+        if (!doThiDangXuLy.tachCanhTaiDinh(maCanhGiaoCat, maDinhDauMut,
+                                      cacCanhDuocTach, true)) {
             return false;
         }
 
-        alreadySplitEdges.insert(crossedEdgeId);
-        result.removedEdges.push_back(crossedEdgeId);
-        result.mergedNodes.push_back(endpointNodeId);
-        if (pieces.first != -1) result.createdEdges.push_back(pieces.first);
-        if (pieces.second != -1) result.createdEdges.push_back(pieces.second);
+        cacCanhDaTach.insert(maCanhGiaoCat);
+        result.cacCanhDaXoa.push_back(maCanhGiaoCat);
+        result.cacDinhDaGop.push_back(maDinhDauMut);
+        if (cacCanhDuocTach.first != -1) {
+            result.cacCanhDaTao.push_back(cacCanhDuocTach.first);
+        }
+        if (cacCanhDuocTach.second != -1) {
+            result.cacCanhDaTao.push_back(cacCanhDuocTach.second);
+        }
     }
 
-    int previousSegmentNode = a;
-    double previousLambda = 0.0;
-    double usedLengthKm = 0.0;
+    int maDinhDoanTruoc = a;
+    double lambdaTruoc = 0.0;
+    double chieuDaiDaDungKm = 0.0;
 
-    for (const SplitPoint& splitPoint : mergedPoints) {
-        if (splitPoint.nodeId == previousSegmentNode || splitPoint.nodeId == b) {
+    for (const DiemTachCanh& diemTach : cacDiemDaGop) {
+        if (diemTach.maDinh == maDinhDoanTruoc || diemTach.maDinh == b) {
             continue;
         }
 
         const double portion = max(1e-6, lengthKm *
-            max(0.0, splitPoint.lambda - previousLambda));
-        if (workingGraph.findEdge(previousSegmentNode, splitPoint.nodeId) == -1) {
-            int newEdgeId = -1;
-            if (!workingGraph.addEdge(previousSegmentNode, splitPoint.nodeId, type,
-                                      portion, speedKmh, newEdgeId)) {
+            max(0.0, diemTach.lambda - lambdaTruoc));
+        if (doThiDangXuLy.timCanh(maDinhDoanTruoc, diemTach.maDinh) == -1) {
+            int maCanhMoi = -1;
+            if (!doThiDangXuLy.themCanh(maDinhDoanTruoc, diemTach.maDinh, loai,
+                                      portion, speedKmh, maCanhMoi)) {
                 return false;
             }
-            result.createdEdges.push_back(newEdgeId);
+            result.cacCanhDaTao.push_back(maCanhMoi);
         }
 
-        usedLengthKm += portion;
-        previousSegmentNode = splitPoint.nodeId;
-        previousLambda = splitPoint.lambda;
+        chieuDaiDaDungKm += portion;
+        maDinhDoanTruoc = diemTach.maDinh;
+        lambdaTruoc = diemTach.lambda;
     }
 
-    if (previousSegmentNode != b && workingGraph.findEdge(previousSegmentNode, b) == -1) {
-        const double remainingLengthKm = max(1e-6, lengthKm - usedLengthKm);
-        int newEdgeId = -1;
-        if (!workingGraph.addEdge(previousSegmentNode, b, type, remainingLengthKm,
-                                  speedKmh, newEdgeId)) {
+    if (maDinhDoanTruoc != b && doThiDangXuLy.timCanh(maDinhDoanTruoc, b) == -1) {
+        const double chieuDaiConLaiKm = max(1e-6, lengthKm - chieuDaiDaDungKm);
+        int maCanhMoi = -1;
+        if (!doThiDangXuLy.themCanh(maDinhDoanTruoc, b, loai, chieuDaiConLaiKm,
+                                  speedKmh, maCanhMoi)) {
             return false;
         }
-        result.createdEdges.push_back(newEdgeId);
+        result.cacCanhDaTao.push_back(maCanhMoi);
     }
 
-    graph = workingGraph;
+    doThi = doThiDangXuLy;
     return true;
 }

@@ -1,17 +1,17 @@
-// renderer.js — Bộ dựng hình Canvas 2D: Lưới tọa độ 100%, ảnh nền, đồ thị phẳng, lộ trình RTB & hoạt ảnh xe cứu thương
+// renderer.js — Bộ dựng hình Canvas 2D: lưới tọa độ, đồ thị phẳng, lộ trình RTB và hoạt ảnh xe cứu thương
 
 import {
-  GRID_MINOR,
-  GRID_MAJOR,
-  MERGE_RADIUS,
-  TJUNC_RADIUS,
-  getRoadSpec,
-  snapPointToGrid,
+  KICH_THUOC_LUOI_PHU,
+  KICH_THUOC_LUOI_CHINH,
+  BAN_KINH_GOP,
+  BAN_KINH_NGA_BA,
+  layThongSoLoaiDuong,
+  batDiemTheoLuoi,
 } from '../core/geometry.js';
-import { findEdgeSnap, previewRoadPlanar } from '../core/planar_insert.js';
-import { VEHICLE_STAGE, INCIDENT_STATUS } from '../core/dispatch.js';
+import { timCanhGan, xemTruocChenDuongPhang } from '../core/planar_insert.js';
+import { GIAI_DOAN_XE, TRANG_THAI_TAI_NAN } from '../core/dispatch.js';
 
-const STATION_PALETTE = [
+const BANG_MAU_TRAM = [
   '#2563eb',
   '#0891b2',
   '#7c3aed',
@@ -19,538 +19,534 @@ const STATION_PALETTE = [
   '#64748b',
 ];
 
-function edgePoints(edge, graph) {
-  if (Array.isArray(edge.geometry) && edge.geometry.length >= 2) return edge.geometry;
-  const a = graph.node(edge.u);
-  const b = graph.node(edge.v);
+function layCacDiemTrenCanh(canh, doThi) {
+  if (Array.isArray(canh.geometry) && canh.geometry.length >= 2) return canh.geometry;
+  const a = doThi.dinh(canh.u);
+  const b = doThi.dinh(canh.v);
   return a && b ? [a, b] : [];
 }
 
-function polylineMidpoint(points) {
-  if (!points || points.length < 2) return null;
+function diemGiuaDuongGhep(danhSachDiem) {
+  if (!danhSachDiem || danhSachDiem.length < 2) return null;
   const lengths = [];
-  let total = 0;
-  for (let i = 1; i < points.length; i++) {
-    const length = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+  let tong = 0;
+  for (let i = 1; i < danhSachDiem.length; i++) {
+    const length = Math.hypot(danhSachDiem[i].x - danhSachDiem[i - 1].x, danhSachDiem[i].y - danhSachDiem[i - 1].y);
     lengths.push(length);
-    total += length;
+    tong += length;
   }
-  if (total <= 1e-9) return { ...points[0], angle: 0 };
-  let target = total * 0.5;
+  if (tong <= 1e-9) return { ...danhSachDiem[0], gocNghieng: 0 };
+  let dich = tong * 0.5;
   for (let i = 0; i < lengths.length; i++) {
     const length = lengths[i];
-    if (target <= length || i === lengths.length - 1) {
-      const t = length > 1e-9 ? target / length : 0;
-      const a = points[i];
-      const b = points[i + 1];
-      let angle = Math.atan2(b.y - a.y, b.x - a.x);
-      if (angle > Math.PI * 0.5 || angle < -Math.PI * 0.5) angle += Math.PI;
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, angle };
+    if (dich <= length || i === lengths.length - 1) {
+      const t = length > 1e-9 ? dich / length : 0;
+      const a = danhSachDiem[i];
+      const b = danhSachDiem[i + 1];
+      let gocNghieng = Math.atan2(b.y - a.y, b.x - a.x);
+      if (gocNghieng > Math.PI * 0.5 || gocNghieng < -Math.PI * 0.5) gocNghieng += Math.PI;
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, gocNghieng };
     }
-    target -= length;
+    dich -= length;
   }
   return null;
 }
 
-function tracePolyline(ctx, points) {
-  if (!points || points.length < 2) return false;
-  ctx.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+function veDuongGhep(nguCanhVe, danhSachDiem) {
+  if (!danhSachDiem || danhSachDiem.length < 2) return false;
+  nguCanhVe.moveTo(danhSachDiem[0].x, danhSachDiem[0].y);
+  for (let i = 1; i < danhSachDiem.length; i++) nguCanhVe.lineTo(danhSachDiem[i].x, danhSachDiem[i].y);
   return true;
 }
 
-function themeAwareLabelColors(textColor, backgroundColor, borderColor) {
-  const darkTheme = document.documentElement.dataset.theme === 'dark';
-  const normalizedBackground = String(backgroundColor || '').replace(/\s+/g, '').toLowerCase();
-  const isLightBackground = normalizedBackground === '#fff' ||
-    normalizedBackground === '#ffffff' ||
-    normalizedBackground.startsWith('rgba(255,255,255,');
+function layMauNhanTheoGiaoDien(mauChu, mauNen, mauVien) {
+  const giaoDienToi = document.documentElement.dataset.theme === 'dark';
+  const nenDaChuanHoa = String(mauNen || '').replace(/\s+/g, '').toLowerCase();
+  const laNenSang = nenDaChuanHoa === '#fff' ||
+    nenDaChuanHoa === '#ffffff' ||
+    nenDaChuanHoa.startsWith('rgba(255,255,255,');
 
-  if (!darkTheme || !isLightBackground) {
-    return { textColor, backgroundColor, borderColor };
+  if (!giaoDienToi || !laNenSang) {
+    return { mauChu, mauNen, mauVien };
   }
 
   return {
-    textColor: '#e6edf7',
-    backgroundColor: 'rgba(23, 35, 56, 0.97)',
-    borderColor: 'rgba(91, 116, 146, 0.88)',
+    mauChu: '#e6edf7',
+    mauNen: 'rgba(23, 35, 56, 0.97)',
+    mauVien: 'rgba(91, 116, 146, 0.88)',
   };
 }
 
 export class CanvasRenderer {
-  constructor(canvas, camera, bgManager) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
-    this.camera = camera;
-    this.bgManager = bgManager;
+  constructor(khungVe, gocNhin) {
+    this.khungVe = khungVe;
+    this.nguCanhVe = khungVe.getContext('2d');
+    this.gocNhin = gocNhin;
   }
 
-  render(state, nowMs = performance.now()) {
-    const ctx = this.ctx;
-    const cam = this.camera;
-    const dpr = cam.dpr;
+  veKhungHinh(trangThai, nowMs = performance.now()) {
+    const nguCanhVe = this.nguCanhVe;
+    const gocNhin = this.gocNhin;
+    const dpr = gocNhin.dpr;
 
-    ctx.save();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    nguCanhVe.save();
+    nguCanhVe.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const darkTheme = document.documentElement.dataset.theme === 'dark';
-    ctx.fillStyle = darkTheme ? '#101827' : '#f3f5f7';
-    ctx.fillRect(0, 0, cam.viewportWidth, cam.viewportHeight);
+    const giaoDienToi = document.documentElement.dataset.theme === 'dark';
+    nguCanhVe.fillStyle = giaoDienToi ? '#101827' : '#f3f5f7';
+    nguCanhVe.fillRect(0, 0, gocNhin.chieuRongVungHienThi, gocNhin.chieuCaoVungHienThi);
 
     // Áp ma trận Camera cho các lớp tương tác/thuật toán.
-    ctx.save();
-    ctx.translate(cam.offsetX, cam.offsetY);
-    ctx.scale(cam.scale, cam.scale);
+    nguCanhVe.save();
+    nguCanhVe.translate(gocNhin.offsetX, gocNhin.offsetY);
+    nguCanhVe.scale(gocNhin.scale, gocNhin.scale);
 
-    if (this.bgManager && this.bgManager.hasImage) {
-      this.bgManager.draw(ctx, cam);
-    }
-    this._drawFullViewportGrid(ctx, cam);
-    if (state.mapData?.mapType === 'schematic') {
+    this.veLuoiToanKhung(nguCanhVe, gocNhin);
+    if (trangThai.duLieuBanDo?.mapType === 'schematic') {
       // Sơ đồ HCMUE dùng nhà giản lược dọc hai bên đường; không vẽ face bằng dây cung thẳng.
-      this._drawRoadsideBuildings(ctx, state);
+      this.veToaNhaVenDuong(nguCanhVe, trangThai);
     } else {
       // Bản đồ mẫu vẫn dùng các miền khép kín để minh họa block phố.
-      this._drawClosedFaces(ctx, state);
+      this.veCacMatKhep(nguCanhVe, trangThai);
     }
-    if (state.mapData?.centerWorld) {
-      this._drawDatasetCenter(ctx, state);
+    if (trangThai.duLieuBanDo?.centerWorld) {
+      this.veTamDuLieu(nguCanhVe, trangThai);
     }
 
     // 4b) Vùng phục vụ của các trạm (nếu bật, dùng màu xanh dương/tím rất nhạt)
-    if (state.showVoronoi && state.placementResult && state.stations.length > 0) {
-      this._drawVoronoiHalos(ctx, state);
+    if (trangThai.hienVungVoronoi && trangThai.ketQuaDatTram && trangThai.danhSachTram.length > 0) {
+      this.veVungVoronoi(nguCanhVe, trangThai);
     }
 
     // 5) Các tuyến đường trong sơ đồ, kèm nhãn tên và thời gian di chuyển
-    this._drawEdges(ctx, cam, state);
+    this.veCacCanh(nguCanhVe, gocNhin, trangThai);
 
     // 6) Đường đi ngắn nhất A -> B (Dijkstra)
-    if (state.pathQuery.result && state.pathQuery.result.reachable) {
-      this._drawShortestPathHighlight(ctx, cam, state.pathQuery.result, nowMs);
+    if (trangThai.truyVanDuongDi.result && trangThai.truyVanDuongDi.result.reachable) {
+      this.veNoiBatDuongDiNganNhat(nguCanhVe, gocNhin, trangThai.truyVanDuongDi.result, nowMs);
     }
 
     // 7) Tuyến điều phối và tuyến xe quay về trạm (nét đứt có hướng)
-    this._drawActiveVehicleRoutes(ctx, cam, state, nowMs);
+    this.veLoTrinhXeDangHoatDong(nguCanhVe, gocNhin, trangThai, nowMs);
 
     // 8) Xem trước thao tác chuột (Tách ngã ba <= 10px, Nối đường + Điểm cắt dự kiến)
-    this._drawInteractivePreview(ctx, cam, state, nowMs);
+    this.veXemTruocTuongTac(nguCanhVe, gocNhin, trangThai, nowMs);
 
     // 9) Đỉnh giao lộ, Trạm cứu thương & Điểm bị thương
-    this._drawNodes(ctx, cam, state, nowMs);
-    this._drawEdgeIncidents(ctx, cam, state, nowMs);
+    this.veCacDinh(nguCanhVe, gocNhin, trangThai, nowMs);
+    this.veTaiNanTrenCanh(nguCanhVe, gocNhin, trangThai, nowMs);
 
     // 10) Hiệu ứng vòng sáng vàng thông báo tự tách / gộp giao điểm phẳng
-    this._drawHighlightRings(ctx, cam, state, nowMs);
+    this.veCacVongNoiBat(nguCanhVe, gocNhin, trangThai, nowMs);
 
     // 11) Đội xe cứu thương chuyển động thời gian thực
-    this._drawFleet(ctx, cam, state, nowMs);
+    this.veDoiXe(nguCanhVe, gocNhin, trangThai, nowMs);
 
     // 12) Khung quét chọn nhiều điểm (Shift + Kéo chuột)
-    if (state.marquee) {
-      this._drawMarquee(ctx, cam, state.marquee);
+    if (trangThai.vungChonKeo) {
+      this.veVungChon(nguCanhVe, gocNhin, trangThai.vungChonKeo);
     }
 
-    ctx.restore();
+    nguCanhVe.khoiPhucDuLieu();
 
     // 13) Thanh thước tọa độ gọn nhẹ sát mép trên & trái khung nhìn + Tooltip cạnh
-    this._drawScreenEdgeRulers(ctx, cam);
-    if (state.hoveredEdgeId !== -1 && state.tool !== 'add_road') {
-      this._drawHoveredEdgeTooltip(ctx, cam, state);
+    this.veThuocCanhManHinh(nguCanhVe, gocNhin);
+    if (trangThai.maCanhDangTro !== -1 && trangThai.congCu !== 'add_road') {
+      this.veThongTinCanhDangTro(nguCanhVe, gocNhin, trangThai);
     }
 
-    ctx.restore();
+    nguCanhVe.khoiPhucDuLieu();
   }
 
-  _drawFullViewportGrid(ctx, cam) {
-    const b = cam.getWorldBounds();
-    const inv = 1 / cam.scale;
+  veLuoiToanKhung(nguCanhVe, gocNhin) {
+    const b = gocNhin.layGioiHanTheGioi();
+    const tiLeNghich = 1 / gocNhin.scale;
 
     // Lưới phụ 25px (ẩn tự động nếu zoom quá nhỏ < 0.38 để không rối mắt)
-    if (cam.scale >= 0.38) {
-      const startMinorX = Math.floor(b.worldLeft / GRID_MINOR) * GRID_MINOR;
-      const endMinorX = Math.ceil(b.worldRight / GRID_MINOR) * GRID_MINOR;
-      const startMinorY = Math.floor(b.worldTop / GRID_MINOR) * GRID_MINOR;
-      const endMinorY = Math.ceil(b.worldBottom / GRID_MINOR) * GRID_MINOR;
+    if (gocNhin.scale >= 0.38) {
+      const xLuoiPhuBatDau = Math.floor(b.bienTraiTheGioi / KICH_THUOC_LUOI_PHU) * KICH_THUOC_LUOI_PHU;
+      const xCuoiLuoiPhu = Math.ceil(b.bienPhaiTheGioi / KICH_THUOC_LUOI_PHU) * KICH_THUOC_LUOI_PHU;
+      const yLuoiPhuBatDau = Math.floor(b.bienTrenTheGioi / KICH_THUOC_LUOI_PHU) * KICH_THUOC_LUOI_PHU;
+      const yCuoiLuoiPhu = Math.ceil(b.bienDuoiTheGioi / KICH_THUOC_LUOI_PHU) * KICH_THUOC_LUOI_PHU;
 
-      const alphaMinor = Math.min(0.20, (cam.scale - 0.32) * 0.28);
-      ctx.beginPath();
-      ctx.strokeStyle = document.documentElement.dataset.theme === 'dark'
-        ? `rgba(148, 163, 184, ${(alphaMinor * 0.85).toFixed(3)})`
-        : `rgba(148, 163, 184, ${alphaMinor.toFixed(3)})`;
-      ctx.lineWidth = inv;
+      const doMoLuoiPhu = Math.min(0.20, (gocNhin.scale - 0.32) * 0.28);
+      nguCanhVe.beginPath();
+      nguCanhVe.strokeStyle = document.documentElement.dataset.theme === 'dark'
+        ? `rgba(148, 163, 184, ${(doMoLuoiPhu * 0.85).toFixed(3)})`
+        : `rgba(148, 163, 184, ${doMoLuoiPhu.toFixed(3)})`;
+      nguCanhVe.lineWidth = tiLeNghich;
 
-      for (let x = startMinorX; x <= endMinorX; x += GRID_MINOR) {
-        if (x % GRID_MAJOR === 0) continue;
-        ctx.moveTo(x, b.worldTop);
-        ctx.lineTo(x, b.worldBottom);
+      for (let x = xLuoiPhuBatDau; x <= xCuoiLuoiPhu; x += KICH_THUOC_LUOI_PHU) {
+        if (x % KICH_THUOC_LUOI_CHINH === 0) continue;
+        nguCanhVe.moveTo(x, b.bienTrenTheGioi);
+        nguCanhVe.lineTo(x, b.bienDuoiTheGioi);
       }
-      for (let y = startMinorY; y <= endMinorY; y += GRID_MINOR) {
-        if (y % GRID_MAJOR === 0) continue;
-        ctx.moveTo(b.worldLeft, y);
-        ctx.lineTo(b.worldRight, y);
+      for (let y = yLuoiPhuBatDau; y <= yCuoiLuoiPhu; y += KICH_THUOC_LUOI_PHU) {
+        if (y % KICH_THUOC_LUOI_CHINH === 0) continue;
+        nguCanhVe.moveTo(b.bienTraiTheGioi, y);
+        nguCanhVe.lineTo(b.bienPhaiTheGioi, y);
       }
-      ctx.stroke();
+      nguCanhVe.stroke();
     }
 
     // Lưới chính 100px luôn phủ kín 100% ở mọi mức zoom
-    const majorStep = cam.scale < 0.3 ? GRID_MAJOR * 2 : GRID_MAJOR;
-    const startMajorX = Math.floor(b.worldLeft / majorStep) * majorStep;
-    const endMajorX = Math.ceil(b.worldRight / majorStep) * majorStep;
-    const startMajorY = Math.floor(b.worldTop / majorStep) * majorStep;
-    const endMajorY = Math.ceil(b.worldBottom / majorStep) * majorStep;
+    const buocLuoiChinh = gocNhin.scale < 0.3 ? KICH_THUOC_LUOI_CHINH * 2 : KICH_THUOC_LUOI_CHINH;
+    const xLuoiChinhBatDau = Math.floor(b.bienTraiTheGioi / buocLuoiChinh) * buocLuoiChinh;
+    const xCuoiLuoiChinh = Math.ceil(b.bienPhaiTheGioi / buocLuoiChinh) * buocLuoiChinh;
+    const yLuoiChinhBatDau = Math.floor(b.bienTrenTheGioi / buocLuoiChinh) * buocLuoiChinh;
+    const yCuoiLuoiChinh = Math.ceil(b.bienDuoiTheGioi / buocLuoiChinh) * buocLuoiChinh;
 
-    ctx.beginPath();
-    ctx.strokeStyle = document.documentElement.dataset.theme === 'dark'
+    nguCanhVe.beginPath();
+    nguCanhVe.strokeStyle = document.documentElement.dataset.theme === 'dark'
       ? 'rgba(148, 163, 184, 0.13)'
       : 'rgba(148, 163, 184, 0.22)';
-    ctx.lineWidth = 1.15 * inv;
-    for (let x = startMajorX; x <= endMajorX; x += majorStep) {
-      ctx.moveTo(x, b.worldTop);
-      ctx.lineTo(x, b.worldBottom);
+    nguCanhVe.lineWidth = 1.15 * tiLeNghich;
+    for (let x = xLuoiChinhBatDau; x <= xCuoiLuoiChinh; x += buocLuoiChinh) {
+      nguCanhVe.moveTo(x, b.bienTrenTheGioi);
+      nguCanhVe.lineTo(x, b.bienDuoiTheGioi);
     }
-    for (let y = startMajorY; y <= endMajorY; y += majorStep) {
-      ctx.moveTo(b.worldLeft, y);
-      ctx.lineTo(b.worldRight, y);
+    for (let y = yLuoiChinhBatDau; y <= yCuoiLuoiChinh; y += buocLuoiChinh) {
+      nguCanhVe.moveTo(b.bienTraiTheGioi, y);
+      nguCanhVe.lineTo(b.bienPhaiTheGioi, y);
     }
-    ctx.stroke();
+    nguCanhVe.stroke();
 
     // Trục gốc (0, 0) nhẹ nhàng để định hướng không gian
-    if (b.worldLeft <= 0 && b.worldRight >= 0) {
-      ctx.beginPath();
-      ctx.strokeStyle = document.documentElement.dataset.theme === 'dark'
+    if (b.bienTraiTheGioi <= 0 && b.bienPhaiTheGioi >= 0) {
+      nguCanhVe.beginPath();
+      nguCanhVe.strokeStyle = document.documentElement.dataset.theme === 'dark'
         ? 'rgba(148, 163, 184, 0.18)'
         : 'rgba(100, 116, 139, 0.12)';
-      ctx.lineWidth = 1.4 * inv;
-      ctx.moveTo(0, b.worldTop);
-      ctx.lineTo(0, b.worldBottom);
-      ctx.stroke();
+      nguCanhVe.lineWidth = 1.4 * tiLeNghich;
+      nguCanhVe.moveTo(0, b.bienTrenTheGioi);
+      nguCanhVe.lineTo(0, b.bienDuoiTheGioi);
+      nguCanhVe.stroke();
     }
-    if (b.worldTop <= 0 && b.worldBottom >= 0) {
-      ctx.beginPath();
-      ctx.strokeStyle = document.documentElement.dataset.theme === 'dark'
+    if (b.bienTrenTheGioi <= 0 && b.bienDuoiTheGioi >= 0) {
+      nguCanhVe.beginPath();
+      nguCanhVe.strokeStyle = document.documentElement.dataset.theme === 'dark'
         ? 'rgba(148, 163, 184, 0.18)'
         : 'rgba(100, 116, 139, 0.12)';
-      ctx.lineWidth = 1.4 * inv;
-      ctx.moveTo(b.worldLeft, 0);
-      ctx.lineTo(b.worldRight, 0);
-      ctx.stroke();
+      nguCanhVe.lineWidth = 1.4 * tiLeNghich;
+      nguCanhVe.moveTo(b.bienTraiTheGioi, 0);
+      nguCanhVe.lineTo(b.bienPhaiTheGioi, 0);
+      nguCanhVe.stroke();
     }
   }
 
-  _drawScreenEdgeRulers(ctx, cam) {
-    const b = cam.getWorldBounds();
-    const step = cam.scale < 0.45 ? 200 : 100;
+  veThuocCanhManHinh(nguCanhVe, gocNhin) {
+    const b = gocNhin.layGioiHanTheGioi();
+    const step = gocNhin.scale < 0.45 ? 200 : 100;
 
-    const darkTheme = document.documentElement.dataset.theme === 'dark';
-    ctx.save();
-    ctx.font = '10px "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = darkTheme ? 'rgba(177, 193, 213, 0.58)' : 'rgba(100, 116, 139, 0.52)';
+    const giaoDienToi = document.documentElement.dataset.theme === 'dark';
+    nguCanhVe.save();
+    nguCanhVe.font = '10px "JetBrains Mono", Consolas, monospace';
+    nguCanhVe.fillStyle = giaoDienToi ? 'rgba(177, 193, 213, 0.58)' : 'rgba(100, 116, 139, 0.52)';
 
-    const startX = Math.ceil(b.worldLeft / step) * step;
-    for (let wx = startX; wx <= b.worldRight; wx += step) {
-      const sx = wx * cam.scale + cam.offsetX;
-      if (sx < 36 || sx > cam.viewportWidth - 24) continue;
-      ctx.fillText(`${wx}`, sx + 3, 12);
+    const xBatDau = Math.ceil(b.bienTraiTheGioi / step) * step;
+    for (let wx = xBatDau; wx <= b.bienPhaiTheGioi; wx += step) {
+      const sx = wx * gocNhin.scale + gocNhin.offsetX;
+      if (sx < 36 || sx > gocNhin.chieuRongVungHienThi - 24) continue;
+      nguCanhVe.fillText(`${wx}`, sx + 3, 12);
     }
 
-    const startY = Math.ceil(b.worldTop / step) * step;
-    for (let wy = startY; wy <= b.worldBottom; wy += step) {
-      const sy = wy * cam.scale + cam.offsetY;
-      if (sy < 22 || sy > cam.viewportHeight - 36) continue;
-      ctx.fillText(`${wy}`, 5, sy - 3);
+    const yBatDau = Math.ceil(b.bienTrenTheGioi / step) * step;
+    for (let wy = yBatDau; wy <= b.bienDuoiTheGioi; wy += step) {
+      const sy = wy * gocNhin.scale + gocNhin.offsetY;
+      if (sy < 22 || sy > gocNhin.chieuCaoVungHienThi - 36) continue;
+      nguCanhVe.fillText(`${wy}`, 5, sy - 3);
     }
-    ctx.restore();
+    nguCanhVe.khoiPhucDuLieu();
   }
 
-  _drawVoronoiHalos(ctx, state) {
-    const assignment = state.placementResult.assignment;
+  veVungVoronoi(nguCanhVe, trangThai) {
+    const assignment = trangThai.ketQuaDatTram.assignment;
     if (!assignment) return;
 
-    const stationColorMap = new Map();
-    state.stations.forEach((s, idx) => {
-      stationColorMap.set(s.nodeId, STATION_PALETTE[idx % STATION_PALETTE.length]);
+    const bangMauTram = new Map();
+    trangThai.danhSachTram.forEach((s, idx) => {
+      bangMauTram.set(s.maDinh, BANG_MAU_TRAM[idx % BANG_MAU_TRAM.length]);
     });
 
-    ctx.save();
-    for (const n of state.graph.nodes.values()) {
+    nguCanhVe.save();
+    for (const n of trangThai.doThi.cacDinh.values()) {
       const info = assignment.get(n.id);
-      if (!info || info.stationNodeId == null) continue;
-      const color = stationColorMap.get(info.stationNodeId);
+      if (!info || info.maTram == null) continue;
+      const color = bangMauTram.get(info.maTram);
       if (!color) continue;
 
-      const grad = ctx.createRadialGradient(n.x, n.y, 4, n.x, n.y, 58);
+      const grad = nguCanhVe.createRadialGradient(n.x, n.y, 4, n.x, n.y, 58);
       grad.addColorStop(0, `${color}22`);
       grad.addColorStop(1, `${color}00`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, 58, 0, Math.PI * 2);
-      ctx.fill();
+      nguCanhVe.fillStyle = grad;
+      nguCanhVe.beginPath();
+      nguCanhVe.arc(n.x, n.y, 58, 0, Math.PI * 2);
+      nguCanhVe.fill();
     }
-    ctx.restore();
+    nguCanhVe.khoiPhucDuLieu();
   }
 
-  _pointInPolygon(point, polygon) {
+  diemNamTrongDaGiac(diem, daGiac) {
     let inside = false;
-    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-      const a = polygon[i];
-      const b = polygon[j];
-      const crosses = (a.y > point.y) !== (b.y > point.y);
+    for (let i = 0, j = daGiac.length - 1; i < daGiac.length; j = i++) {
+      const a = daGiac[i];
+      const b = daGiac[j];
+      const crosses = (a.y > diem.y) !== (b.y > diem.y);
       if (!crosses) continue;
-      const xAtY = ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y || 1e-9) + a.x;
-      if (point.x < xAtY) inside = !inside;
+      const xTaiY = ((b.x - a.x) * (diem.y - a.y)) / (b.y - a.y || 1e-9) + a.x;
+      if (diem.x < xTaiY) inside = !inside;
     }
     return inside;
   }
 
-  _distanceToPolygonBoundary(point, polygon) {
-    let minDistance = Infinity;
-    for (let i = 0; i < polygon.length; i++) {
-      const a = polygon[i];
-      const b = polygon[(i + 1) % polygon.length];
+  khoangCachDenBienDaGiac(diem, daGiac) {
+    let khoangCachNhoNhat = Infinity;
+    for (let i = 0; i < daGiac.length; i++) {
+      const a = daGiac[i];
+      const b = daGiac[(i + 1) % daGiac.length];
       const dx = b.x - a.x;
       const dy = b.y - a.y;
-      const lengthSquared = dx * dx + dy * dy;
-      const t = lengthSquared > 0
-        ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared))
+      const chieuDaiBinhPhuong = dx * dx + dy * dy;
+      const t = chieuDaiBinhPhuong > 0
+        ? Math.max(0, Math.min(1, ((diem.x - a.x) * dx + (diem.y - a.y) * dy) / chieuDaiBinhPhuong))
         : 0;
-      const nearestX = a.x + t * dx;
-      const nearestY = a.y + t * dy;
-      minDistance = Math.min(minDistance, Math.hypot(point.x - nearestX, point.y - nearestY));
+      const xGanNhat = a.x + t * dx;
+      const yGanNhat = a.y + t * dy;
+      khoangCachNhoNhat = Math.min(khoangCachNhoNhat, Math.hypot(diem.x - xGanNhat, diem.y - yGanNhat));
     }
-    return minDistance;
+    return khoangCachNhoNhat;
   }
 
-  _drawDatasetCenter(ctx, state) {
-    const center = state.mapData?.centerWorld;
-    if (!center || !Number.isFinite(center.x) || !Number.isFinite(center.y)) return;
+  veTamDuLieu(nguCanhVe, trangThai) {
+    const tam = trangThai.duLieuBanDo?.centerWorld;
+    if (!tam || !Number.isFinite(tam.x) || !Number.isFinite(tam.y)) return;
 
     // The campus marker is a geographic landmark, not a vertex of the graph.
-    ctx.save();
-    ctx.translate(center.x, center.y);
-    ctx.shadowColor = 'rgba(37, 99, 235, 0.24)';
-    ctx.shadowBlur = 8;
-    ctx.beginPath();
-    ctx.arc(0, 0, 10, 0, Math.PI * 2);
-    ctx.fillStyle = '#2563eb';
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    const darkTheme = document.documentElement.dataset.theme === 'dark';
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = darkTheme ? '#101827' : '#ffffff';
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 11px Inter, Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('H', 0, 0.5);
-    ctx.font = '600 10px Inter, Arial, sans-serif';
-    ctx.textBaseline = 'bottom';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = darkTheme ? 'rgba(16, 24, 39, 0.96)' : 'rgba(255,255,255,0.96)';
-    ctx.strokeText('HCMUE', 0, -14);
-    ctx.fillStyle = darkTheme ? '#bfdbfe' : '#174ea6';
-    ctx.fillText('HCMUE', 0, -14);
-    ctx.restore();
+    nguCanhVe.save();
+    nguCanhVe.translate(tam.x, tam.y);
+    nguCanhVe.shadowColor = 'rgba(37, 99, 235, 0.24)';
+    nguCanhVe.shadowBlur = 8;
+    nguCanhVe.beginPath();
+    nguCanhVe.arc(0, 0, 10, 0, Math.PI * 2);
+    nguCanhVe.fillStyle = '#2563eb';
+    nguCanhVe.fill();
+    nguCanhVe.shadowBlur = 0;
+    const giaoDienToi = document.documentElement.dataset.theme === 'dark';
+    nguCanhVe.lineWidth = 2.5;
+    nguCanhVe.strokeStyle = giaoDienToi ? '#101827' : '#ffffff';
+    nguCanhVe.stroke();
+    nguCanhVe.fillStyle = '#ffffff';
+    nguCanhVe.font = 'bold 11px Inter, Arial, sans-serif';
+    nguCanhVe.textAlign = 'center';
+    nguCanhVe.textBaseline = 'middle';
+    nguCanhVe.fillText('H', 0, 0.5);
+    nguCanhVe.font = '600 10px Inter, Arial, sans-serif';
+    nguCanhVe.textBaseline = 'bottom';
+    nguCanhVe.lineWidth = 3;
+    nguCanhVe.strokeStyle = giaoDienToi ? 'rgba(16, 24, 39, 0.96)' : 'rgba(255,255,255,0.96)';
+    nguCanhVe.strokeText('HCMUE', 0, -14);
+    nguCanhVe.fillStyle = giaoDienToi ? '#bfdbfe' : '#174ea6';
+    nguCanhVe.fillText('HCMUE', 0, -14);
+    nguCanhVe.khoiPhucDuLieu();
   }
 
-  _drawBuilding(ctx, center, width, height, angle, paletteIndex, inv, darkTheme = false) {
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    const toWorld = (x, y) => ({
-      x: center.x + x * cos - y * sin,
-      y: center.y + x * sin + y * cos,
+  veToaNha(nguCanhVe, tam, width, height, gocNghieng, chiSoBangMau, tiLeNghich, giaoDienToi = false) {
+    const cos = Math.cos(gocNghieng);
+    const sin = Math.sin(gocNghieng);
+    const toaDoTheGioi = (x, y) => ({
+      x: tam.x + x * cos - y * sin,
+      y: tam.y + x * sin + y * cos,
     });
-    const drawRect = (cx, cy, w, h, fill, stroke, lineWidth = 0.8) => {
+    const veHinhChuNhat = (cx, cy, w, h, fill, stroke, lineWidth = 0.8) => {
       const corners = [
-        toWorld(cx - w * 0.5, cy - h * 0.5),
-        toWorld(cx + w * 0.5, cy - h * 0.5),
-        toWorld(cx + w * 0.5, cy + h * 0.5),
-        toWorld(cx - w * 0.5, cy + h * 0.5),
+        toaDoTheGioi(cx - w * 0.5, cy - h * 0.5),
+        toaDoTheGioi(cx + w * 0.5, cy - h * 0.5),
+        toaDoTheGioi(cx + w * 0.5, cy + h * 0.5),
+        toaDoTheGioi(cx - w * 0.5, cy + h * 0.5),
       ];
-      ctx.beginPath();
-      ctx.moveTo(corners[0].x, corners[0].y);
-      for (let i = 1; i < corners.length; i++) ctx.lineTo(corners[i].x, corners[i].y);
-      ctx.closePath();
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = lineWidth * inv;
-      ctx.stroke();
+      nguCanhVe.beginPath();
+      nguCanhVe.moveTo(corners[0].x, corners[0].y);
+      for (let i = 1; i < corners.length; i++) nguCanhVe.lineTo(corners[i].x, corners[i].y);
+      nguCanhVe.closePath();
+      nguCanhVe.fillStyle = fill;
+      nguCanhVe.fill();
+      nguCanhVe.strokeStyle = stroke;
+      nguCanhVe.lineWidth = lineWidth * tiLeNghich;
+      nguCanhVe.stroke();
     };
 
-    const roofs = darkTheme
+    const roofs = giaoDienToi
       ? ['#26364b', '#2a3b52', '#233349', '#2b3d54', '#25364c', '#2d4058']
       : ['#e5e7e8', '#e9e7e1', '#dfe5e8', '#e8e9e6', '#e2e4e1', '#ece9e3'];
-    const roof = roofs[paletteIndex % roofs.length];
+    const roof = roofs[chiSoBangMau % roofs.length];
 
     // Shadow, main footprint and a smaller rooftop inset imitate simple map building footprints.
-    if (darkTheme) {
-      drawRect(1.2 * inv, 1.6 * inv, width, height, 'rgba(0, 0, 0, 0.24)', 'rgba(0, 0, 0, 0.18)', 0.6);
-      drawRect(0, 0, width, height, roof, '#526780', 0.9);
-      drawRect(-0.4 * inv, -0.2 * inv, width * 0.68, height * 0.62, '#1b2a3e', '#41566f', 0.55);
+    if (giaoDienToi) {
+      veHinhChuNhat(1.2 * tiLeNghich, 1.6 * tiLeNghich, width, height, 'rgba(0, 0, 0, 0.24)', 'rgba(0, 0, 0, 0.18)', 0.6);
+      veHinhChuNhat(0, 0, width, height, roof, '#526780', 0.9);
+      veHinhChuNhat(-0.4 * tiLeNghich, -0.2 * tiLeNghich, width * 0.68, height * 0.62, '#1b2a3e', '#41566f', 0.55);
     } else {
-      drawRect(1.2 * inv, 1.6 * inv, width, height, 'rgba(71, 85, 105, 0.10)', 'rgba(71, 85, 105, 0.08)', 0.6);
-      drawRect(0, 0, width, height, roof, '#c7cdd1', 0.9);
-      drawRect(-0.4 * inv, -0.2 * inv, width * 0.68, height * 0.62, '#f3f3f0', '#d4d8d8', 0.55);
+      veHinhChuNhat(1.2 * tiLeNghich, 1.6 * tiLeNghich, width, height, 'rgba(71, 85, 105, 0.10)', 'rgba(71, 85, 105, 0.08)', 0.6);
+      veHinhChuNhat(0, 0, width, height, roof, '#c7cdd1', 0.9);
+      veHinhChuNhat(-0.4 * tiLeNghich, -0.2 * tiLeNghich, width * 0.68, height * 0.62, '#f3f3f0', '#d4d8d8', 0.55);
     }
 
     // A small darker service/roof section gives some buildings a recognizable footprint.
-    if (paletteIndex % 3 !== 0) {
-      drawRect(
+    if (chiSoBangMau % 3 !== 0) {
+      veHinhChuNhat(
         width * 0.27,
         height * 0.25,
         width * 0.18,
         height * 0.18,
-        darkTheme ? '#3a4f68' : '#d5dadd',
-        darkTheme ? 'rgba(132, 154, 181, 0.58)' : 'rgba(155, 166, 173, 0.55)',
+        giaoDienToi ? '#3a4f68' : '#d5dadd',
+        giaoDienToi ? 'rgba(132, 154, 181, 0.58)' : 'rgba(155, 166, 173, 0.55)',
         0.45,
       );
     }
   }
 
-  _drawRoadsideBuildings(ctx, state) {
-    const graph = state.graph;
-    if (!graph || graph.edges.size === 0) return;
+  veToaNhaVenDuong(nguCanhVe, trangThai) {
+    const doThi = trangThai.doThi;
+    if (!doThi || doThi.cacCanh.size === 0) return;
 
-    const darkTheme = document.documentElement.dataset.theme === 'dark';
-    const mapBounds = state.mapData?.mapBounds || {
+    const giaoDienToi = document.documentElement.dataset.theme === 'dark';
+    const mapBounds = trangThai.duLieuBanDo?.mapBounds || {
       minX: 0,
       minY: 0,
       maxX: 600,
       maxY: 600,
     };
-    const roadEdges = [...graph.edges.values()];
-    const roadSegments = [];
+    const danhSachCanhDuong = [...doThi.cacCanh.values()];
+    const danhSachDoanDuong = [];
 
-    for (const edge of roadEdges) {
-      const points = edgePoints(edge, graph);
-      for (let i = 1; i < points.length; i++) {
-        roadSegments.push({ a: points[i - 1], b: points[i] });
+    for (const canh of danhSachCanhDuong) {
+      const danhSachDiem = layCacDiemTrenCanh(canh, doThi);
+      for (let i = 1; i < danhSachDiem.length; i++) {
+        danhSachDoanDuong.push({ a: danhSachDiem[i - 1], b: danhSachDiem[i] });
       }
     }
 
-    const distanceToSegment = (point, a, b) => {
+    const khoangCachDenDoanThang = (diem, a, b) => {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
-      const lengthSquared = dx * dx + dy * dy;
-      const t = lengthSquared > 0
-        ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared))
+      const chieuDaiBinhPhuong = dx * dx + dy * dy;
+      const t = chieuDaiBinhPhuong > 0
+        ? Math.max(0, Math.min(1, ((diem.x - a.x) * dx + (diem.y - a.y) * dy) / chieuDaiBinhPhuong))
         : 0;
-      return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
+      return Math.hypot(diem.x - (a.x + t * dx), diem.y - (a.y + t * dy));
     };
 
     const placed = [];
     const spacing = 64;
-    let buildingSeed = 1;
+    let hatGiongToaNha = 1;
 
-    for (const edge of roadEdges) {
-      const points = edgePoints(edge, graph);
-      if (points.length < 2) continue;
+    for (const canh of danhSachCanhDuong) {
+      const danhSachDiem = layCacDiemTrenCanh(canh, doThi);
+      if (danhSachDiem.length < 2) continue;
 
-      let totalLength = 0;
-      const segmentLengths = [];
-      for (let i = 1; i < points.length; i++) {
-        const length = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-        segmentLengths.push(length);
-        totalLength += length;
+      let tongChieuDai = 0;
+      const danhSachChieuDaiDoan = [];
+      for (let i = 1; i < danhSachDiem.length; i++) {
+        const length = Math.hypot(danhSachDiem[i].x - danhSachDiem[i - 1].x, danhSachDiem[i].y - danhSachDiem[i - 1].y);
+        danhSachChieuDaiDoan.push(length);
+        tongChieuDai += length;
       }
-      if (totalLength < 90) continue;
+      if (tongChieuDai < 90) continue;
 
-      for (let distance = 30; distance < totalLength - 24; distance += spacing) {
-        let remaining = distance;
-        let segmentIndex = 0;
-        while (segmentIndex < segmentLengths.length - 1 && remaining > segmentLengths[segmentIndex]) {
-          remaining -= segmentLengths[segmentIndex];
-          segmentIndex++;
+      for (let khoangCach = 30; khoangCach < tongChieuDai - 24; khoangCach += spacing) {
+        let conLai = khoangCach;
+        let chiSoDoan = 0;
+        while (chiSoDoan < danhSachChieuDaiDoan.length - 1 && conLai > danhSachChieuDaiDoan[chiSoDoan]) {
+          conLai -= danhSachChieuDaiDoan[chiSoDoan];
+          chiSoDoan++;
         }
 
-        const segmentLength = segmentLengths[segmentIndex];
-        if (segmentLength < 1) continue;
-        const a = points[segmentIndex];
-        const b = points[segmentIndex + 1];
-        const t = remaining / segmentLength;
+        const chieuDaiDoan = danhSachChieuDaiDoan[chiSoDoan];
+        if (chieuDaiDoan < 1) continue;
+        const a = danhSachDiem[chiSoDoan];
+        const b = danhSachDiem[chiSoDoan + 1];
+        const t = conLai / chieuDaiDoan;
         const x = a.x + (b.x - a.x) * t;
         const y = a.y + (b.y - a.y) * t;
-        const angle = Math.atan2(b.y - a.y, b.x - a.x);
-        const normalX = -(b.y - a.y) / segmentLength;
-        const normalY = (b.x - a.x) / segmentLength;
+        const gocNghieng = Math.atan2(b.y - a.y, b.x - a.x);
+        const phapTuyenX = -(b.y - a.y) / chieuDaiDoan;
+        const phapTuyenY = (b.x - a.x) / chieuDaiDoan;
 
         for (const side of [-1, 1]) {
-          const seed = edge.id * 1009 + Math.round(distance) * 7 + (side < 0 ? 13 : 29);
-          buildingSeed++;
+          const seed = canh.id * 1009 + Math.round(khoangCach) * 7 + (side < 0 ? 13 : 29);
+          hatGiongToaNha++;
           // Tạo khoảng trống ngẫu nhiên nhưng ổn định để nhà không xếp thành hàng quá dày.
           if (Math.abs(seed) % 7 === 0) continue;
 
           const width = 10 + (Math.abs(seed) % 4);
           const height = 7 + (Math.abs(seed * 3) % 3);
           const offset = 16 + (Math.abs(seed) % 3);
-          const center = {
-            x: x + normalX * offset * side,
-            y: y + normalY * offset * side,
+          const tam = {
+            x: x + phapTuyenX * offset * side,
+            y: y + phapTuyenY * offset * side,
           };
 
           const margin = Math.max(width, height) * 0.6 + 2;
-          if (center.x < mapBounds.minX + margin || center.x > mapBounds.maxX - margin ||
-              center.y < mapBounds.minY + margin || center.y > mapBounds.maxY - margin) {
+          if (tam.x < mapBounds.minX + margin || tam.x > mapBounds.maxX - margin ||
+              tam.y < mapBounds.minY + margin || tam.y > mapBounds.maxY - margin) {
             continue;
           }
 
           // Không đặt nhà sát giao lộ hoặc chồng lên một tuyến đường khác.
-          const nearIntersection = [...graph.nodes.values()].some((node) =>
-            Math.hypot(center.x - node.x, center.y - node.y) < 22
+          const giaoLoGan = [...doThi.cacDinh.values()].some((dinh) =>
+            Math.hypot(tam.x - dinh.x, tam.y - dinh.y) < 22
           );
-          if (nearIntersection) continue;
+          if (giaoLoGan) continue;
 
-          const nearestRoad = roadSegments.reduce((best, segment) =>
-            Math.min(best, distanceToSegment(center, segment.a, segment.b)), Infinity);
-          if (nearestRoad < height * 0.5 + 5) continue;
+          const duongGanNhat = danhSachDoanDuong.reduce((best, segment) =>
+            Math.min(best, khoangCachDenDoanThang(tam, segment.a, segment.b)), Infinity);
+          if (duongGanNhat < height * 0.5 + 5) continue;
 
-          const radius = Math.hypot(width * 0.5, height * 0.5);
-          const overlapsBuilding = placed.some((building) =>
-            Math.hypot(center.x - building.x, center.y - building.y) < radius + building.radius + 3
+          const banKinh = Math.hypot(width * 0.5, height * 0.5);
+          const chongLanToaNha = placed.some((building) =>
+            Math.hypot(tam.x - building.x, tam.y - building.y) < banKinh + building.banKinh + 3
           );
-          if (overlapsBuilding) continue;
+          if (chongLanToaNha) continue;
 
-          this._drawBuilding(ctx, center, width, height, angle, buildingSeed, 1, darkTheme);
-          placed.push({ x: center.x, y: center.y, radius });
+          this.veToaNha(nguCanhVe, tam, width, height, gocNghieng, hatGiongToaNha, 1, giaoDienToi);
+          placed.push({ x: tam.x, y: tam.y, banKinh });
         }
       }
     }
   }
 
-  _drawClosedFaces(ctx, state) {
-    const faces = state.getClosedFaces();
+  veCacMatKhep(nguCanhVe, trangThai) {
+    const faces = trangThai.layCacMatKhep();
     if (!faces || faces.length === 0) return;
 
-    const darkTheme = document.documentElement.dataset.theme === 'dark';
-    const blockFills = darkTheme
+    const giaoDienToi = document.documentElement.dataset.theme === 'dark';
+    const cacLanToMau = giaoDienToi
       ? ['#142136', '#17263b', '#19283d', '#15243a']
       : ['#f7f7f4', '#f3f5f5', '#f8f7f2', '#f1f3f3'];
-    const blockStroke = darkTheme ? 'rgba(88, 111, 140, 0.62)' : 'rgba(203, 210, 214, 0.7)';
-    ctx.save();
-    for (let faceIndex = 0; faceIndex < faces.length; faceIndex++) {
-      const face = faces[faceIndex];
-      const points = face.points;
-      if (!points || points.length < 3 || face.area < 500) continue;
+    const netVien = giaoDienToi ? 'rgba(88, 111, 140, 0.62)' : 'rgba(203, 210, 214, 0.7)';
+    nguCanhVe.save();
+    for (let chiSoMatKhep = 0; chiSoMatKhep < faces.length; chiSoMatKhep++) {
+      const face = faces[chiSoMatKhep];
+      const danhSachDiem = face.danhSachDiem;
+      if (!danhSachDiem || danhSachDiem.length < 3 || face.area < 500) continue;
 
       // The closed face is the city block. Buildings are placed strictly inside it,
       // so they cannot overlap the road edges that will be drawn afterwards.
-      ctx.beginPath();
-      ctx.moveTo(points[0].x, points[0].y);
-      for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
-      ctx.closePath();
-      ctx.fillStyle = blockFills[faceIndex % blockFills.length];
-      ctx.fill();
-      ctx.strokeStyle = blockStroke;
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
+      nguCanhVe.beginPath();
+      nguCanhVe.moveTo(danhSachDiem[0].x, danhSachDiem[0].y);
+      for (let i = 1; i < danhSachDiem.length; i++) nguCanhVe.lineTo(danhSachDiem[i].x, danhSachDiem[i].y);
+      nguCanhVe.closePath();
+      nguCanhVe.fillStyle = cacLanToMau[chiSoMatKhep % cacLanToMau.length];
+      nguCanhVe.fill();
+      nguCanhVe.strokeStyle = netVien;
+      nguCanhVe.lineWidth = 0.8;
+      nguCanhVe.stroke();
 
       // Find the dominant block orientation from its longest side.
       let longest = null;
-      for (let i = 0; i < points.length; i++) {
-        const a = points[i];
-        const b = points[(i + 1) % points.length];
+      for (let i = 0; i < danhSachDiem.length; i++) {
+        const a = danhSachDiem[i];
+        const b = danhSachDiem[(i + 1) % danhSachDiem.length];
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const length = Math.hypot(dx, dy);
@@ -558,30 +554,30 @@ export class CanvasRenderer {
       }
       if (!longest || longest.length < 24) continue;
 
-      let angle = Math.atan2(longest.dy, longest.dx);
-      if (angle > Math.PI * 0.5) angle -= Math.PI;
-      if (angle < -Math.PI * 0.5) angle += Math.PI;
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      const toLocal = (p) => ({ x: p.x * cos + p.y * sin, y: -p.x * sin + p.y * cos });
-      const toWorld = (p) => ({ x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos });
-      const localPoints = points.map(toLocal);
-      const minX = Math.min(...localPoints.map((p) => p.x));
-      const maxX = Math.max(...localPoints.map((p) => p.x));
-      const minY = Math.min(...localPoints.map((p) => p.y));
-      const maxY = Math.max(...localPoints.map((p) => p.y));
+      let gocNghieng = Math.atan2(longest.dy, longest.dx);
+      if (gocNghieng > Math.PI * 0.5) gocNghieng -= Math.PI;
+      if (gocNghieng < -Math.PI * 0.5) gocNghieng += Math.PI;
+      const cos = Math.cos(gocNghieng);
+      const sin = Math.sin(gocNghieng);
+      const doiSangToaDoCucBo = (p) => ({ x: p.x * cos + p.y * sin, y: -p.x * sin + p.y * cos });
+      const toaDoTheGioi = (p) => ({ x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos });
+      const cacDiemCucBo = danhSachDiem.map(doiSangToaDoCucBo);
+      const minX = Math.min(...cacDiemCucBo.map((p) => p.x));
+      const maxX = Math.max(...cacDiemCucBo.map((p) => p.x));
+      const minY = Math.min(...cacDiemCucBo.map((p) => p.y));
+      const maxY = Math.max(...cacDiemCucBo.map((p) => p.y));
       if (maxX - minX < 25 || maxY - minY < 22) continue;
 
       // Deterministic pseudo-random layout: redraws do not make buildings jump around.
-      const seedBase = Math.abs(Math.floor((face.centroid?.x || 0) * 17 + (face.centroid?.y || 0) * 31 + faceIndex * 997));
+      const hatGiongGoc = Math.abs(Math.floor((face.centroid?.x || 0) * 17 + (face.centroid?.y || 0) * 31 + chiSoMatKhep * 997));
       const placed = [];
-      const stepX = 28;
-      const stepY = 23;
-      let buildingIndex = 0;
+      const buocX = 28;
+      const buocY = 23;
+      let chiSoToaNha = 0;
 
-      for (let y = minY + 14; y <= maxY - 10 && buildingIndex < 60; y += stepY) {
-        for (let x = minX + 15; x <= maxX - 10 && buildingIndex < 60; x += stepX) {
-          const hash = (seedBase + Math.round(x * 13) + Math.round(y * 29)) >>> 0;
+      for (let y = minY + 14; y <= maxY - 10 && chiSoToaNha < 60; y += buocY) {
+        for (let x = minX + 15; x <= maxX - 10 && chiSoToaNha < 60; x += buocX) {
+          const hash = (hatGiongGoc + Math.round(x * 13) + Math.round(y * 29)) >>> 0;
           const rand1 = ((hash * 1664525 + 1013904223) >>> 0) / 4294967296;
           const rand2 = (((hash + 7919) * 1103515245 + 12345) >>> 0) / 4294967296;
           if (rand1 < 0.16) continue;
@@ -590,26 +586,26 @@ export class CanvasRenderer {
           const cy = y + (rand2 - 0.5) * 6;
           const width = 13 + rand2 * 8;
           const height = 10 + rand1 * 7;
-          const localCorners = [
+          const cacGocCucBo = [
             { x: cx - width * 0.5, y: cy - height * 0.5 },
             { x: cx + width * 0.5, y: cy - height * 0.5 },
             { x: cx + width * 0.5, y: cy + height * 0.5 },
             { x: cx - width * 0.5, y: cy + height * 0.5 },
           ];
-          const worldCorners = localCorners.map(toWorld);
-          const worldCenter = toWorld({ x: cx, y: cy });
-          const worldSamples = [
-            ...worldCorners,
-            toWorld({ x: cx, y: cy - height * 0.5 }),
-            toWorld({ x: cx + width * 0.5, y: cy }),
-            toWorld({ x: cx, y: cy + height * 0.5 }),
-            toWorld({ x: cx - width * 0.5, y: cy }),
-            worldCenter,
+          const cacGocTheGioi = cacGocCucBo.map(toaDoTheGioi);
+          const tamTheGioi = toaDoTheGioi({ x: cx, y: cy });
+          const cacMauTheGioi = [
+            ...cacGocTheGioi,
+            toaDoTheGioi({ x: cx, y: cy - height * 0.5 }),
+            toaDoTheGioi({ x: cx + width * 0.5, y: cy }),
+            toaDoTheGioi({ x: cx, y: cy + height * 0.5 }),
+            toaDoTheGioi({ x: cx - width * 0.5, y: cy }),
+            tamTheGioi,
           ];
-          const safelyInside = worldSamples.every((point) =>
-            this._pointInPolygon(point, points) && this._distanceToPolygonBoundary(point, points) >= 3.5
+          const namBenTrongAnToan = cacMauTheGioi.every((diem) =>
+            this.diemNamTrongDaGiac(diem, danhSachDiem) && this.khoangCachDenBienDaGiac(diem, danhSachDiem) >= 3.5
           );
-          if (!safelyInside) continue;
+          if (!namBenTrongAnToan) continue;
 
           // Keep a small gap between adjacent footprints.
           const overlaps = placed.some((r) =>
@@ -618,28 +614,28 @@ export class CanvasRenderer {
           );
           if (overlaps) continue;
 
-          this._drawBuilding(ctx, worldCenter, width, height, angle, seedBase + buildingIndex, 1, darkTheme);
+          this.veToaNha(nguCanhVe, tamTheGioi, width, height, gocNghieng, hatGiongGoc + chiSoToaNha, 1, giaoDienToi);
           placed.push({ x: cx, y: cy, width, height });
-          buildingIndex++;
+          chiSoToaNha++;
         }
       }
 
       // Very small blocks receive a single modest footprint when there is room.
-      if (buildingIndex === 0 && face.area > 1100) {
-        const center = face.centroid && this._pointInPolygon(face.centroid, points) ? face.centroid : toWorld({ x: (minX + maxX) * 0.5, y: (minY + maxY) * 0.5 });
-        if (this._pointInPolygon(center, points)) this._drawBuilding(ctx, center, 13, 10, angle, seedBase, 1, darkTheme);
+      if (chiSoToaNha === 0 && face.area > 1100) {
+        const tam = face.centroid && this.diemNamTrongDaGiac(face.centroid, danhSachDiem) ? face.centroid : toaDoTheGioi({ x: (minX + maxX) * 0.5, y: (minY + maxY) * 0.5 });
+        if (this.diemNamTrongDaGiac(tam, danhSachDiem)) this.veToaNha(nguCanhVe, tam, 13, 10, gocNghieng, hatGiongGoc, 1, giaoDienToi);
       }
     }
-    ctx.restore();
+    nguCanhVe.khoiPhucDuLieu();
   }
 
-  _drawEdges(ctx, cam, state) {
-    const inv = 1 / cam.scale;
-    const darkTheme = document.documentElement.dataset.theme === 'dark';
-    const edgesOrdered = [...state.graph.edges.values()].sort((a, b) => a.type - b.type);
+  veCacCanh(nguCanhVe, gocNhin, trangThai) {
+    const tiLeNghich = 1 / gocNhin.scale;
+    const giaoDienToi = document.documentElement.dataset.theme === 'dark';
+    const danhSachCanhSapXep = [...trangThai.doThi.cacCanh.values()].sort((a, b) => a.type - b.type);
 
-    const styleFor = (key) => {
-      if (darkTheme) {
+    const layKieuCho = (key) => {
+      if (giaoDienToi) {
         if (key === 'highway') return { color: '#b8cbe2', casing: '#0b1220', width: 3.0 };
         if (key === 'main') return { color: '#9fb6d1', casing: '#0b1220', width: 2.7 };
         return { color: '#829bb8', casing: '#0b1220', width: 2.25 };
@@ -649,488 +645,488 @@ export class CanvasRenderer {
       return { color: '#9AA9B8', casing: '#FFFFFF', width: 2.25 };
     };
 
-    for (const edge of edgesOrdered) {
-      const points = edgePoints(edge, state.graph);
-      if (points.length < 2) continue;
+    for (const canh of danhSachCanhSapXep) {
+      const danhSachDiem = layCacDiemTrenCanh(canh, trangThai.doThi);
+      if (danhSachDiem.length < 2) continue;
 
-      const selected = edge.id === state.selectedEdgeId;
-      const hovered = edge.id === state.hoveredEdgeId;
-      const spec = getRoadSpec(edge.typeName || edge.type);
-      const road = styleFor(spec.key);
-      const widthScale = Math.min(1.15, Math.max(0.88, inv));
-      const width = road.width * widthScale;
-      const color = selected ? '#2563EB' : hovered ? '#0F766E' : road.color;
+      const dangChon = canh.id === trangThai.maCanhDangChon;
+      const hovered = canh.id === trangThai.maCanhDangTro;
+      const spec = layThongSoLoaiDuong(canh.tenLoaiDuong || canh.type);
+      const road = layKieuCho(spec.key);
+      const tiLeChieuRong = Math.min(1.15, Math.max(0.88, tiLeNghich));
+      const width = road.width * tiLeChieuRong;
+      const color = dangChon ? '#2563EB' : hovered ? '#0F766E' : road.color;
 
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      tracePolyline(ctx, points);
-      ctx.strokeStyle = selected || hovered ? 'rgba(37, 99, 235, 0.12)' : road.casing;
-      ctx.lineWidth = width + (selected || hovered ? 4.2 : 2.0) * widthScale;
-      ctx.stroke();
+      nguCanhVe.save();
+      nguCanhVe.lineCap = 'round';
+      nguCanhVe.lineJoin = 'round';
+      nguCanhVe.beginPath();
+      veDuongGhep(nguCanhVe, danhSachDiem);
+      nguCanhVe.strokeStyle = dangChon || hovered ? 'rgba(37, 99, 235, 0.12)' : road.casing;
+      nguCanhVe.lineWidth = width + (dangChon || hovered ? 4.2 : 2.0) * tiLeChieuRong;
+      nguCanhVe.stroke();
 
-      ctx.beginPath();
-      tracePolyline(ctx, points);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width + (selected || hovered ? 0.45 : 0);
-      ctx.setLineDash([]);
-      ctx.stroke();
-      ctx.restore();
+      nguCanhVe.beginPath();
+      veDuongGhep(nguCanhVe, danhSachDiem);
+      nguCanhVe.strokeStyle = color;
+      nguCanhVe.lineWidth = width + (dangChon || hovered ? 0.45 : 0);
+      nguCanhVe.setLineDash([]);
+      nguCanhVe.stroke();
+      nguCanhVe.khoiPhucDuLieu();
 
-      const labelData = {
-        name: edge.name || '',
+      const duLieuNhan = {
+        tenDuong: canh.tenDuong || '',
         roadType: spec.key,
-        lengthKm: Number(edge.lengthKm || 0),
-        timeMin: Number(edge.timeMin || 0),
-        geometry: points,
+        lengthKm: Number(canh.lengthKm || 0),
+        timeMin: Number(canh.timeMin || 0),
+        geometry: danhSachDiem,
       };
-      this._drawRouteStreetLabel(ctx, cam, labelData, selected);
+      this.veNhanTenDuongTrenLoTrinh(nguCanhVe, gocNhin, duLieuNhan, dangChon);
     }
   }
 
-  _drawRouteStreetLabel(ctx, cam, group, selected = false) {
-    const points = group.geometry;
-    if (!points || points.length < 2) return;
-    const mid = polylineMidpoint(points);
+  veNhanTenDuongTrenLoTrinh(nguCanhVe, gocNhin, nhomDuong, dangChon = false) {
+    const danhSachDiem = nhomDuong.geometry;
+    if (!danhSachDiem || danhSachDiem.length < 2) return;
+    const mid = diemGiuaDuongGhep(danhSachDiem);
     if (!mid) return;
-    const screenLength = points.slice(1).reduce((sum, point, index) =>
-      sum + Math.hypot(point.x - points[index].x, point.y - points[index].y) * cam.scale, 0);
-    if (screenLength < 72 || cam.scale < 0.34) return;
-    const inv = 1 / cam.scale;
-    const darkTheme = document.documentElement.dataset.theme === 'dark';
-    const maxWidth = Math.min(180, screenLength - 12);
-    const detail = `${group.lengthKm.toFixed(2)} km · ${group.timeMin.toFixed(1)} phút`;
-    ctx.save();
-    ctx.translate(mid.x, mid.y);
-    ctx.rotate(mid.angle);
-    ctx.scale(inv, inv);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.font = '650 9.4px "Be Vietnam Pro", Inter, sans-serif';
-    ctx.lineWidth = 2.6;
-    ctx.strokeStyle = darkTheme ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255,255,255,0.97)';
-    ctx.strokeText(group.name || '', 0, -2, maxWidth);
-    ctx.fillStyle = selected ? '#60a5fa' : (darkTheme ? '#c3d1e2' : '#425466');
-    ctx.fillText(group.name || '', 0, -2, maxWidth);
-    ctx.font = '550 8px "JetBrains Mono", Consolas, monospace';
-    ctx.strokeStyle = darkTheme ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255,255,255,0.97)';
-    ctx.strokeText(detail, 0, 9, maxWidth);
-    ctx.fillStyle = darkTheme ? '#9fb0c6' : '#687789';
-    ctx.fillText(detail, 0, 9, maxWidth);
-    ctx.restore();
+    const chieuDaiManHinh = danhSachDiem.slice(1).reduce((sum, diem, index) =>
+      sum + Math.hypot(diem.x - danhSachDiem[index].x, diem.y - danhSachDiem[index].y) * gocNhin.scale, 0);
+    if (chieuDaiManHinh < 72 || gocNhin.scale < 0.34) return;
+    const tiLeNghich = 1 / gocNhin.scale;
+    const giaoDienToi = document.documentElement.dataset.theme === 'dark';
+    const maxWidth = Math.min(180, chieuDaiManHinh - 12);
+    const detail = `${nhomDuong.lengthKm.toFixed(2)} km · ${nhomDuong.timeMin.toFixed(1)} phút`;
+    nguCanhVe.save();
+    nguCanhVe.translate(mid.x, mid.y);
+    nguCanhVe.rotate(mid.gocNghieng);
+    nguCanhVe.scale(tiLeNghich, tiLeNghich);
+    nguCanhVe.textAlign = 'center';
+    nguCanhVe.textBaseline = 'middle';
+    nguCanhVe.lineJoin = 'round';
+    nguCanhVe.font = '650 9.4px "Be Vietnam Pro", Inter, sans-serif';
+    nguCanhVe.lineWidth = 2.6;
+    nguCanhVe.strokeStyle = giaoDienToi ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255,255,255,0.97)';
+    nguCanhVe.strokeText(nhomDuong.tenDuong || '', 0, -2, maxWidth);
+    nguCanhVe.fillStyle = dangChon ? '#60a5fa' : (giaoDienToi ? '#c3d1e2' : '#425466');
+    nguCanhVe.fillText(nhomDuong.tenDuong || '', 0, -2, maxWidth);
+    nguCanhVe.font = '550 8px "JetBrains Mono", Consolas, monospace';
+    nguCanhVe.strokeStyle = giaoDienToi ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255,255,255,0.97)';
+    nguCanhVe.strokeText(detail, 0, 9, maxWidth);
+    nguCanhVe.fillStyle = giaoDienToi ? '#9fb0c6' : '#687789';
+    nguCanhVe.fillText(detail, 0, 9, maxWidth);
+    nguCanhVe.khoiPhucDuLieu();
   }
 
-  _drawShortestPathHighlight(ctx, cam, pathRes, nowMs) {
-    const routePoints = pathRes.geometryPath?.length >= 2 ? pathRes.geometryPath : pathRes.path;
-    if (!routePoints || routePoints.length < 2) return;
-    const darkTheme = document.documentElement.dataset.theme === 'dark';
-    const inv = 1 / cam.scale;
+  veNoiBatDuongDiNganNhat(nguCanhVe, gocNhin, ketQuaDuongDi, nowMs) {
+    const cacDiemLoTrinh = ketQuaDuongDi.geometryPath?.length >= 2 ? ketQuaDuongDi.geometryPath : ketQuaDuongDi.duongDi;
+    if (!cacDiemLoTrinh || cacDiemLoTrinh.length < 2) return;
+    const giaoDienToi = document.documentElement.dataset.theme === 'dark';
+    const tiLeNghich = 1 / gocNhin.scale;
 
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let i = 0; i < routePoints.length; i++) {
-      const point = routePoints[i];
-      if (i === 0) ctx.moveTo(point.x, point.y);
-      else ctx.lineTo(point.x, point.y);
+    nguCanhVe.save();
+    nguCanhVe.lineJoin = 'round';
+    nguCanhVe.lineCap = 'round';
+    nguCanhVe.beginPath();
+    for (let i = 0; i < cacDiemLoTrinh.length; i++) {
+      const diem = cacDiemLoTrinh[i];
+      if (i === 0) nguCanhVe.moveTo(diem.x, diem.y);
+      else nguCanhVe.lineTo(diem.x, diem.y);
     }
-    ctx.strokeStyle = darkTheme ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)';
-    ctx.lineWidth = 9 * inv;
-    ctx.stroke();
+    nguCanhVe.strokeStyle = giaoDienToi ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)';
+    nguCanhVe.lineWidth = 9 * tiLeNghich;
+    nguCanhVe.stroke();
 
-    ctx.beginPath();
-    for (let i = 0; i < routePoints.length; i++) {
-      const point = routePoints[i];
-      if (i === 0) ctx.moveTo(point.x, point.y);
-      else ctx.lineTo(point.x, point.y);
+    nguCanhVe.beginPath();
+    for (let i = 0; i < cacDiemLoTrinh.length; i++) {
+      const diem = cacDiemLoTrinh[i];
+      if (i === 0) nguCanhVe.moveTo(diem.x, diem.y);
+      else nguCanhVe.lineTo(diem.x, diem.y);
     }
-    ctx.strokeStyle = '#315FC6';
-    ctx.lineWidth = 5.0 * inv;
-    ctx.setLineDash([]);
-    ctx.stroke();
-    ctx.restore();
+    nguCanhVe.strokeStyle = '#315FC6';
+    nguCanhVe.lineWidth = 5.0 * tiLeNghich;
+    nguCanhVe.setLineDash([]);
+    nguCanhVe.stroke();
+    nguCanhVe.khoiPhucDuLieu();
   }
 
-  _drawActiveVehicleRoutes(ctx, cam, state, nowMs) {
-    const inv = 1 / cam.scale;
+  veLoTrinhXeDangHoatDong(nguCanhVe, gocNhin, trangThai, nowMs) {
+    const tiLeNghich = 1 / gocNhin.scale;
 
-    for (const vehicle of state.fleet) {
-      if (!vehicle.activeRoute || !vehicle.activeRoute.legs || vehicle.activeRoute.legs.length === 0) continue;
+    for (const xe of trangThai.doiXe) {
+      if (!xe.loTrinhDangChay || !xe.loTrinhDangChay.legs || xe.loTrinhDangChay.legs.length === 0) continue;
 
-      const legs = vehicle.activeRoute.legs;
-      const isOnScene = vehicle.stage === VEHICLE_STAGE.ON_SCENE;
-      const isReturning = vehicle.stage === VEHICLE_STAGE.RETURNING;
-      const routeColor = isOnScene ? '#d97706' : (isReturning ? '#0f8b8d' : '#315FC6');
-      const routeGlow = isOnScene
+      const legs = xe.loTrinhDangChay.legs;
+      const dangTaiHienTruong = xe.giaiDoan === GIAI_DOAN_XE.TAI_HIEN_TRUONG;
+      const dangQuayVe = xe.giaiDoan === GIAI_DOAN_XE.DANG_QUAY_VE;
+      const mauLoTrinh = dangTaiHienTruong ? '#d97706' : (dangQuayVe ? '#0f8b8d' : '#315FC6');
+      const doPhatSangLoTrinh = dangTaiHienTruong
         ? 'rgba(217, 119, 6, 0.18)'
-        : (isReturning ? 'rgba(15, 139, 141, 0.18)' : 'rgba(49, 95, 198, 0.18)');
+        : (dangQuayVe ? 'rgba(15, 139, 141, 0.18)' : 'rgba(49, 95, 198, 0.18)');
 
-      ctx.save();
-      const routeGeometry = [];
+      nguCanhVe.save();
+      const hinhHocLoTrinh = [];
       for (const leg of legs) {
-        const points = leg.geometry || [leg.fromPos, leg.toPos];
-        for (let pointIndex = 0; pointIndex < points.length; pointIndex++) {
-          if (routeGeometry.length > 0 && pointIndex === 0) continue;
-          routeGeometry.push(points[pointIndex]);
+        const danhSachDiem = leg.geometry || [leg.toaDoDau, leg.toaDoCuoi];
+        for (let chiSoDiem = 0; chiSoDiem < danhSachDiem.length; chiSoDiem++) {
+          if (hinhHocLoTrinh.length > 0 && chiSoDiem === 0) continue;
+          hinhHocLoTrinh.push(danhSachDiem[chiSoDiem]);
         }
       }
-      ctx.beginPath();
-      tracePolyline(ctx, routeGeometry);
-      ctx.strokeStyle = document.documentElement.dataset.theme === 'dark'
+      nguCanhVe.beginPath();
+      veDuongGhep(nguCanhVe, hinhHocLoTrinh);
+      nguCanhVe.strokeStyle = document.documentElement.dataset.theme === 'dark'
         ? 'rgba(15, 23, 42, 0.96)'
         : 'rgba(255, 255, 255, 0.98)';
-      ctx.lineWidth = 9 * inv;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.stroke();
+      nguCanhVe.lineWidth = 9 * tiLeNghich;
+      nguCanhVe.lineCap = 'round';
+      nguCanhVe.lineJoin = 'round';
+      nguCanhVe.stroke();
 
-      ctx.beginPath();
-      tracePolyline(ctx, routeGeometry);
-      ctx.strokeStyle = routeGlow;
-      ctx.lineWidth = 7 * inv;
-      ctx.stroke();
+      nguCanhVe.beginPath();
+      veDuongGhep(nguCanhVe, hinhHocLoTrinh);
+      nguCanhVe.strokeStyle = doPhatSangLoTrinh;
+      nguCanhVe.lineWidth = 7 * tiLeNghich;
+      nguCanhVe.stroke();
 
-      ctx.beginPath();
-      tracePolyline(ctx, routeGeometry);
-      ctx.strokeStyle = routeColor;
-      ctx.lineWidth = 3.1 * inv;
+      nguCanhVe.beginPath();
+      veDuongGhep(nguCanhVe, hinhHocLoTrinh);
+      nguCanhVe.strokeStyle = mauLoTrinh;
+      nguCanhVe.lineWidth = 3.1 * tiLeNghich;
       // Tuyến đang chạy: đi đến hiện trường hoặc quay về bệnh viện gốc.
-      ctx.setLineDash([]);
-      ctx.lineDashOffset = 0;
-      ctx.stroke();
+      nguCanhVe.setLineDash([]);
+      nguCanhVe.lineDashOffset = 0;
+      nguCanhVe.stroke();
 
       // Mũi tên chuyển động nhỏ theo chiều xe đang đi.
-      ctx.fillStyle = routeColor;
+      nguCanhVe.fillStyle = mauLoTrinh;
       for (const leg of legs) {
-        const points = leg.geometry || [leg.fromPos, leg.toPos];
-        const mid = polylineMidpoint(points);
+        const danhSachDiem = leg.geometry || [leg.toaDoDau, leg.toaDoCuoi];
+        const mid = diemGiuaDuongGhep(danhSachDiem);
         if (!mid) continue;
-        ctx.save();
-        ctx.translate(mid.x, mid.y);
-        ctx.rotate(mid.angle);
-        const size = 5.3 * inv;
-        ctx.beginPath();
-        ctx.moveTo(size, 0);
-        ctx.lineTo(-size, -size * 0.72);
-        ctx.lineTo(-size * 0.55, 0);
-        ctx.lineTo(-size, size * 0.72);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
+        nguCanhVe.save();
+        nguCanhVe.translate(mid.x, mid.y);
+        nguCanhVe.rotate(mid.gocNghieng);
+        const size = 5.3 * tiLeNghich;
+        nguCanhVe.beginPath();
+        nguCanhVe.moveTo(size, 0);
+        nguCanhVe.lineTo(-size, -size * 0.72);
+        nguCanhVe.lineTo(-size * 0.55, 0);
+        nguCanhVe.lineTo(-size, size * 0.72);
+        nguCanhVe.closePath();
+        nguCanhVe.fill();
+        nguCanhVe.khoiPhucDuLieu();
       }
-      ctx.restore();
+      nguCanhVe.khoiPhucDuLieu();
     }
   }
 
-  _drawInteractivePreview(ctx, cam, state) {
-    if (!state.cursorInside) return;
-    const inv = 1 / cam.scale;
+  veXemTruocTuongTac(nguCanhVe, gocNhin, trangThai) {
+    if (!trangThai.conTroTrongKhungVe) return;
+    const tiLeNghich = 1 / gocNhin.scale;
 
-    let targetPos = { ...state.cursorWorld };
-    if (state.snapGrid) {
-      targetPos = snapPointToGrid(targetPos.x, targetPos.y, GRID_MINOR);
+    let viTriDich = { ...trangThai.viTriConTroTheGioi };
+    if (trangThai.batLuoi) {
+      viTriDich = batDiemTheoLuoi(viTriDich.x, viTriDich.y, KICH_THUOC_LUOI_PHU);
     }
 
     // Kiểm tra bắt ngã ba <= 10px cho chế độ Thêm điểm (N) và Nối đường (E)
-    if (state.tool === 'add_node' || state.tool === 'add_road') {
-      const nearNode = state.graph.findNodeNear(state.cursorWorld, MERGE_RADIUS);
-      let edgeSnap = null;
-      if (nearNode === -1 && state.autoSplit) {
-        edgeSnap = findEdgeSnap(state.graph, state.cursorWorld, TJUNC_RADIUS, MERGE_RADIUS);
-        if (edgeSnap.hit) {
-          targetPos = edgeSnap.point;
+    if (trangThai.congCu === 'add_node' || trangThai.congCu === 'add_road') {
+      const dinhGan = trangThai.doThi.timDinhGan(trangThai.viTriConTroTheGioi, BAN_KINH_GOP);
+      let ketQuaBatCanh = null;
+      if (dinhGan === -1 && trangThai.tuDongTachDuong) {
+        ketQuaBatCanh = timCanhGan(trangThai.doThi, trangThai.viTriConTroTheGioi, BAN_KINH_NGA_BA, BAN_KINH_GOP);
+        if (ketQuaBatCanh.daBatDuoc) {
+          viTriDich = ketQuaBatCanh.diem;
         }
-      } else if (nearNode !== -1) {
-        const nn = state.graph.node(nearNode);
-        targetPos = { x: nn.x, y: nn.y };
+      } else if (dinhGan !== -1) {
+        const nn = trangThai.doThi.dinh(dinhGan);
+        viTriDich = { x: nn.x, y: nn.y };
       }
 
       // Hiển thị điểm bắt ngã ba vuông góc
-      if (edgeSnap && edgeSnap.hit) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(edgeSnap.point.x, edgeSnap.point.y, 7 * inv, 0, Math.PI * 2);
-        ctx.strokeStyle = '#d97706';
-        ctx.lineWidth = 2 * inv;
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(217, 119, 6, 0.16)';
-        ctx.fill();
+      if (ketQuaBatCanh && ketQuaBatCanh.daBatDuoc) {
+        nguCanhVe.save();
+        nguCanhVe.beginPath();
+        nguCanhVe.arc(ketQuaBatCanh.diem.x, ketQuaBatCanh.diem.y, 7 * tiLeNghich, 0, Math.PI * 2);
+        nguCanhVe.strokeStyle = '#d97706';
+        nguCanhVe.lineWidth = 2 * tiLeNghich;
+        nguCanhVe.stroke();
+        nguCanhVe.fillStyle = 'rgba(217, 119, 6, 0.16)';
+        nguCanhVe.fill();
 
-        ctx.translate(edgeSnap.point.x, edgeSnap.point.y - 16 * inv);
-        ctx.scale(inv, inv);
-        this._drawTagPill(ctx, 'Tách giao lộ', '#92400e', '#fffbeb', '#fbbf24');
-        ctx.restore();
-      } else if (state.tool === 'add_node' && nearNode === -1) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(targetPos.x, targetPos.y, 5.5 * inv, 0, Math.PI * 2);
-        ctx.strokeStyle = '#2563eb';
-        ctx.lineWidth = 1.6 * inv;
-        ctx.setLineDash([3 * inv, 3 * inv]);
-        ctx.stroke();
-        ctx.restore();
+        nguCanhVe.translate(ketQuaBatCanh.diem.x, ketQuaBatCanh.diem.y - 16 * tiLeNghich);
+        nguCanhVe.scale(tiLeNghich, tiLeNghich);
+        this.veNhanDangVien(nguCanhVe, 'Tách giao lộ', '#92400e', '#fffbeb', '#fbbf24');
+        nguCanhVe.khoiPhucDuLieu();
+      } else if (trangThai.congCu === 'add_node' && dinhGan === -1) {
+        nguCanhVe.save();
+        nguCanhVe.beginPath();
+        nguCanhVe.arc(viTriDich.x, viTriDich.y, 5.5 * tiLeNghich, 0, Math.PI * 2);
+        nguCanhVe.strokeStyle = '#2563eb';
+        nguCanhVe.lineWidth = 1.6 * tiLeNghich;
+        nguCanhVe.setLineDash([3 * tiLeNghich, 3 * tiLeNghich]);
+        nguCanhVe.stroke();
+        nguCanhVe.khoiPhucDuLieu();
       }
 
       // Xem trước đoạn đường đang nối từ roadStartNodeId -> con trỏ
-      if (state.tool === 'add_road' && state.roadStartNodeId !== -1 && state.graph.hasNode(state.roadStartNodeId)) {
-        const startNode = state.graph.node(state.roadStartNodeId);
-        const preview = previewRoadPlanar(
-          state.graph,
-          state.roadStartNodeId,
-          targetPos,
-          nearNode,
-          state.roadType,
-          { autoSplit: state.autoSplit, mergeRadius: MERGE_RADIUS }
+      if (trangThai.congCu === 'add_road' && trangThai.maDinhBatDauDuong !== -1 && trangThai.doThi.coDinh(trangThai.maDinhBatDauDuong)) {
+        const dinhBatDau = trangThai.doThi.dinh(trangThai.maDinhBatDauDuong);
+        const preview = xemTruocChenDuongPhang(
+          trangThai.doThi,
+          trangThai.maDinhBatDauDuong,
+          viTriDich,
+          dinhGan,
+          trangThai.loaiDuong,
+          { tuDongTachDuong: trangThai.tuDongTachDuong, banKinhGop: BAN_KINH_GOP }
         );
 
         if (preview) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.moveTo(startNode.x, startNode.y);
-          ctx.lineTo(targetPos.x, targetPos.y);
-          ctx.strokeStyle = preview.blockedReason ? '#ef4444' : preview.roadSpec.color;
-          ctx.lineWidth = preview.roadSpec.width * inv;
-          ctx.setLineDash([7 * inv, 5 * inv]);
-          ctx.stroke();
-          ctx.setLineDash([]);
+          nguCanhVe.save();
+          nguCanhVe.beginPath();
+          nguCanhVe.moveTo(dinhBatDau.x, dinhBatDau.y);
+          nguCanhVe.lineTo(viTriDich.x, viTriDich.y);
+          nguCanhVe.strokeStyle = preview.lyDoBiChan ? '#ef4444' : preview.thongSoDuong.color;
+          nguCanhVe.lineWidth = preview.thongSoDuong.width * tiLeNghich;
+          nguCanhVe.setLineDash([7 * tiLeNghich, 5 * tiLeNghich]);
+          nguCanhVe.stroke();
+          nguCanhVe.setLineDash([]);
 
           // Vẽ các điểm cắt phẳng dự kiến ngay trên đường kéo
           for (const cut of preview.cuts) {
-            ctx.beginPath();
-            ctx.arc(cut.x, cut.y, 6.5 * inv, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(251, 191, 36, 0.32)';
-            ctx.fill();
-            ctx.strokeStyle = '#d97706';
-            ctx.lineWidth = 2 * inv;
-            ctx.stroke();
+            nguCanhVe.beginPath();
+            nguCanhVe.arc(cut.x, cut.y, 6.5 * tiLeNghich, 0, Math.PI * 2);
+            nguCanhVe.fillStyle = 'rgba(251, 191, 36, 0.32)';
+            nguCanhVe.fill();
+            nguCanhVe.strokeStyle = '#d97706';
+            nguCanhVe.lineWidth = 2 * tiLeNghich;
+            nguCanhVe.stroke();
           }
 
           // Nhãn thông tin xem trước ngay trên con trỏ
-          ctx.translate(targetPos.x + 14 * inv, targetPos.y - 14 * inv);
-          ctx.scale(inv, inv);
+          nguCanhVe.translate(viTriDich.x + 14 * tiLeNghich, viTriDich.y - 14 * tiLeNghich);
+          nguCanhVe.scale(tiLeNghich, tiLeNghich);
           let label = `${preview.lengthKm.toFixed(2)} km · ${preview.timeMin.toFixed(2)} phút`;
           if (preview.cuts.length > 0) label += ` · ✂️ ${preview.cuts.length} giao điểm`;
-          if (preview.blockedReason) label = `⚠ ${preview.blockedReason}`;
-          this._drawTagPill(
-            ctx,
+          if (preview.lyDoBiChan) label = `⚠ ${preview.lyDoBiChan}`;
+          this.veNhanDangVien(
+            nguCanhVe,
             label,
-            preview.blockedReason ? '#b91c1c' : '#334155',
+            preview.lyDoBiChan ? '#b91c1c' : '#334155',
             'rgba(255, 255, 255, 0.98)',
-            preview.blockedReason ? '#ef4444' : preview.roadSpec.color
+            preview.lyDoBiChan ? '#ef4444' : preview.thongSoDuong.color
           );
-          ctx.restore();
+          nguCanhVe.khoiPhucDuLieu();
         }
       }
     }
   }
 
-  _drawNodes(ctx, cam, state, nowMs) {
-    const inv = 1 / cam.scale;
-    const darkTheme = document.documentElement.dataset.theme === 'dark';
+  veCacDinh(nguCanhVe, gocNhin, trangThai, nowMs) {
+    const tiLeNghich = 1 / gocNhin.scale;
+    const giaoDienToi = document.documentElement.dataset.theme === 'dark';
     const pulse = (Math.sin(nowMs * 0.0055) + 1) * 0.5;
 
-    for (const node of state.graph.nodes.values()) {
-      const isSelected = state.selectedNodeIds.has(node.id);
-      const isHovered = state.hoveredNodeId === node.id;
-      const isRoadStart = state.roadStartNodeId === node.id;
-      const isPathA = state.pathQuery.sourceId === node.id;
-      const isPathB = state.pathQuery.targetId === node.id;
-      const station = state.getStation(node.id);
-      const accident = state.getAccident(node.id);
+    for (const dinh of trangThai.doThi.cacDinh.values()) {
+      const dangDuocChon = trangThai.dsMaDinhDangChon.has(dinh.id);
+      const dangDuocTro = trangThai.maDinhDangTro === dinh.id;
+      const laDiemBatDauDuong = trangThai.maDinhBatDauDuong === dinh.id;
+      const laDiemDauDuongDi = trangThai.truyVanDuongDi.maDinhNguon === dinh.id;
+      const laDiemCuoiDuongDi = trangThai.truyVanDuongDi.maDinhDich === dinh.id;
+      const tram = trangThai.layTram(dinh.id);
+      const taiNan = trangThai.layTaiNan(dinh.id);
 
       // Vòng cảnh báo đỏ dạng pulse tại điểm tai nạn.
-      if (accident) {
-        const resolved = accident.status === INCIDENT_STATUS.RESOLVED;
-        const radius = (14 + pulse * 11) * inv;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = resolved ? 'rgba(16, 185, 129, 0.08)' : `rgba(220, 38, 38, ${(0.16 * (1 - pulse * 0.55)).toFixed(3)})`;
-        ctx.fill();
-        ctx.strokeStyle = resolved ? 'rgba(16, 185, 129, 0.36)' : `rgba(220, 38, 38, ${(0.58 * (1 - pulse * 0.45)).toFixed(3)})`;
-        ctx.lineWidth = 1.5 * inv;
-        ctx.stroke();
-        ctx.restore();
+      if (taiNan) {
+        const resolved = taiNan.trangThai === TRANG_THAI_TAI_NAN.DA_GIAI_QUYET;
+        const banKinh = (14 + pulse * 11) * tiLeNghich;
+        nguCanhVe.save();
+        nguCanhVe.beginPath();
+        nguCanhVe.arc(dinh.x, dinh.y, banKinh, 0, Math.PI * 2);
+        nguCanhVe.fillStyle = resolved ? 'rgba(16, 185, 129, 0.08)' : `rgba(220, 38, 38, ${(0.16 * (1 - pulse * 0.55)).toFixed(3)})`;
+        nguCanhVe.fill();
+        nguCanhVe.strokeStyle = resolved ? 'rgba(16, 185, 129, 0.36)' : `rgba(220, 38, 38, ${(0.58 * (1 - pulse * 0.45)).toFixed(3)})`;
+        nguCanhVe.lineWidth = 1.5 * tiLeNghich;
+        nguCanhVe.stroke();
+        nguCanhVe.khoiPhucDuLieu();
       }
 
-      if (isSelected || isHovered || isRoadStart || isPathA || isPathB) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, 14 * inv, 0, Math.PI * 2);
-        ctx.strokeStyle = isRoadStart ? '#0f766e' : isPathA || isPathB ? '#d97706' : '#2563eb';
-        ctx.lineWidth = 2.2 * inv;
-        ctx.stroke();
-        ctx.restore();
+      if (dangDuocChon || dangDuocTro || laDiemBatDauDuong || laDiemDauDuongDi || laDiemCuoiDuongDi) {
+        nguCanhVe.save();
+        nguCanhVe.beginPath();
+        nguCanhVe.arc(dinh.x, dinh.y, 14 * tiLeNghich, 0, Math.PI * 2);
+        nguCanhVe.strokeStyle = laDiemBatDauDuong ? '#0f766e' : laDiemDauDuongDi || laDiemCuoiDuongDi ? '#d97706' : '#2563eb';
+        nguCanhVe.lineWidth = 2.2 * tiLeNghich;
+        nguCanhVe.stroke();
+        nguCanhVe.khoiPhucDuLieu();
       }
 
       // Trạm: vòng định vị xanh và dấu thập y tế, tương tự ký hiệu trên bản đồ.
-      if (station) {
-        const size = 10.5 * inv;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, 18 * inv, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(37, 99, 235, 0.07)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(37, 99, 235, 0.28)';
-        ctx.lineWidth = 1.15 * inv;
-        ctx.stroke();
+      if (tram) {
+        const size = 10.5 * tiLeNghich;
+        nguCanhVe.save();
+        nguCanhVe.beginPath();
+        nguCanhVe.arc(dinh.x, dinh.y, 18 * tiLeNghich, 0, Math.PI * 2);
+        nguCanhVe.fillStyle = 'rgba(37, 99, 235, 0.07)';
+        nguCanhVe.fill();
+        nguCanhVe.strokeStyle = 'rgba(37, 99, 235, 0.28)';
+        nguCanhVe.lineWidth = 1.15 * tiLeNghich;
+        nguCanhVe.stroke();
 
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, size, 0, Math.PI * 2);
-        ctx.fillStyle = '#2563eb';
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.4 * inv;
-        ctx.stroke();
+        nguCanhVe.beginPath();
+        nguCanhVe.arc(dinh.x, dinh.y, size, 0, Math.PI * 2);
+        nguCanhVe.fillStyle = '#2563eb';
+        nguCanhVe.fill();
+        nguCanhVe.strokeStyle = '#ffffff';
+        nguCanhVe.lineWidth = 2.4 * tiLeNghich;
+        nguCanhVe.stroke();
 
-        ctx.fillStyle = '#ffffff';
-        const arm = 5.4 * inv;
-        const thick = 2.25 * inv;
-        ctx.fillRect(node.x - arm, node.y - thick * 0.5, arm * 2, thick);
-        ctx.fillRect(node.x - thick * 0.5, node.y - arm, thick, arm * 2);
+        nguCanhVe.fillStyle = '#ffffff';
+        const arm = 5.4 * tiLeNghich;
+        const thick = 2.25 * tiLeNghich;
+        nguCanhVe.fillRect(dinh.x - arm, dinh.y - thick * 0.5, arm * 2, thick);
+        nguCanhVe.fillRect(dinh.x - thick * 0.5, dinh.y - arm, thick, arm * 2);
 
-        const dotGap = 5.5 * inv;
-        const startDotX = node.x - ((station.capacity - 1) * dotGap) * 0.5;
-        for (let i = 0; i < station.capacity; i++) {
-          ctx.beginPath();
-          ctx.arc(startDotX + i * dotGap, node.y + size + 4.4 * inv, 2.0 * inv, 0, Math.PI * 2);
-          ctx.fillStyle = i < station.available ? '#0f766e' : '#cbd5e1';
-          ctx.fill();
+        const dotGap = 5.5 * tiLeNghich;
+        const toaDoChamDauX = dinh.x - ((tram.sucChua - 1) * dotGap) * 0.5;
+        for (let i = 0; i < tram.sucChua; i++) {
+          nguCanhVe.beginPath();
+          nguCanhVe.arc(toaDoChamDauX + i * dotGap, dinh.y + size + 4.4 * tiLeNghich, 2.0 * tiLeNghich, 0, Math.PI * 2);
+          nguCanhVe.fillStyle = i < tram.available ? '#0f766e' : '#cbd5e1';
+          nguCanhVe.fill();
         }
-        ctx.restore();
-      } else if (accident) {
+        nguCanhVe.khoiPhucDuLieu();
+      } else if (taiNan) {
         // Tai nạn: tâm đỏ và hai vòng cảnh báo mảnh để dễ nhận biết trên nền sáng.
-        const resolved = accident.status === INCIDENT_STATUS.RESOLVED;
-        const radius = 9.2 * inv;
-        ctx.save();
-        for (const ringRadius of [14.5, 19]) {
-          ctx.beginPath();
-          ctx.arc(node.x, node.y, ringRadius * inv, 0, Math.PI * 2);
-          ctx.strokeStyle = resolved ? 'rgba(15, 118, 110, 0.20)' : 'rgba(220, 38, 38, 0.22)';
-          ctx.lineWidth = 1.15 * inv;
-          ctx.stroke();
+        const resolved = taiNan.trangThai === TRANG_THAI_TAI_NAN.DA_GIAI_QUYET;
+        const banKinh = 9.2 * tiLeNghich;
+        nguCanhVe.save();
+        for (const banKinhVong of [14.5, 19]) {
+          nguCanhVe.beginPath();
+          nguCanhVe.arc(dinh.x, dinh.y, banKinhVong * tiLeNghich, 0, Math.PI * 2);
+          nguCanhVe.strokeStyle = resolved ? 'rgba(15, 118, 110, 0.20)' : 'rgba(220, 38, 38, 0.22)';
+          nguCanhVe.lineWidth = 1.15 * tiLeNghich;
+          nguCanhVe.stroke();
         }
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = resolved ? '#0f766e' : '#dc2626';
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.3 * inv;
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
+        nguCanhVe.beginPath();
+        nguCanhVe.arc(dinh.x, dinh.y, banKinh, 0, Math.PI * 2);
+        nguCanhVe.fillStyle = resolved ? '#0f766e' : '#dc2626';
+        nguCanhVe.fill();
+        nguCanhVe.strokeStyle = '#ffffff';
+        nguCanhVe.lineWidth = 2.3 * tiLeNghich;
+        nguCanhVe.stroke();
+        nguCanhVe.fillStyle = '#ffffff';
         if (resolved) {
-          ctx.font = `800 ${11 * inv}px system-ui, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('✓', node.x, node.y + 0.5 * inv);
+          nguCanhVe.font = `800 ${11 * tiLeNghich}px system-ui, sans-serif`;
+          nguCanhVe.textAlign = 'center';
+          nguCanhVe.textBaseline = 'middle';
+          nguCanhVe.fillText('✓', dinh.x, dinh.y + 0.5 * tiLeNghich);
         } else {
-          const arm = 4.7 * inv;
-          const thick = 2.0 * inv;
-          ctx.fillRect(node.x - arm, node.y - thick * 0.5, arm * 2, thick);
-          ctx.fillRect(node.x - thick * 0.5, node.y - arm, thick, arm);
+          const arm = 4.7 * tiLeNghich;
+          const thick = 2.0 * tiLeNghich;
+          nguCanhVe.fillRect(dinh.x - arm, dinh.y - thick * 0.5, arm * 2, thick);
+          nguCanhVe.fillRect(dinh.x - thick * 0.5, dinh.y - arm, thick, arm);
         }
-        ctx.restore();
-      } else if (node.isIntersection) {
-        const radius = 5.7 * inv;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = darkTheme ? '#26364c' : '#ffffff';
-        ctx.fill();
-        ctx.strokeStyle = darkTheme ? '#9aabc0' : '#64748b';
-        ctx.lineWidth = 1.8 * inv;
-        ctx.stroke();
-        ctx.restore();
+        nguCanhVe.khoiPhucDuLieu();
+      } else if (dinh.laGiaoLo) {
+        const banKinh = 5.7 * tiLeNghich;
+        nguCanhVe.save();
+        nguCanhVe.beginPath();
+        nguCanhVe.arc(dinh.x, dinh.y, banKinh, 0, Math.PI * 2);
+        nguCanhVe.fillStyle = giaoDienToi ? '#26364c' : '#ffffff';
+        nguCanhVe.fill();
+        nguCanhVe.strokeStyle = giaoDienToi ? '#9aabc0' : '#64748b';
+        nguCanhVe.lineWidth = 1.8 * tiLeNghich;
+        nguCanhVe.stroke();
+        nguCanhVe.khoiPhucDuLieu();
       } else {
-        const radius = 5.2 * inv;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = isSelected ? '#2563eb' : (darkTheme ? '#1b2a40' : '#ffffff');
-        ctx.fill();
-        ctx.strokeStyle = isSelected ? '#ffffff' : (darkTheme ? '#a8b9cf' : '#475569');
-        ctx.lineWidth = 1.7 * inv;
-        ctx.stroke();
-        ctx.restore();
+        const banKinh = 5.2 * tiLeNghich;
+        nguCanhVe.save();
+        nguCanhVe.beginPath();
+        nguCanhVe.arc(dinh.x, dinh.y, banKinh, 0, Math.PI * 2);
+        nguCanhVe.fillStyle = dangDuocChon ? '#2563eb' : (giaoDienToi ? '#1b2a40' : '#ffffff');
+        nguCanhVe.fill();
+        nguCanhVe.strokeStyle = dangDuocChon ? '#ffffff' : (giaoDienToi ? '#a8b9cf' : '#475569');
+        nguCanhVe.lineWidth = 1.7 * tiLeNghich;
+        nguCanhVe.stroke();
+        nguCanhVe.khoiPhucDuLieu();
       }
 
-      if (cam.scale < 0.34) continue;
-      ctx.save();
-      ctx.translate(node.x, node.y);
-      ctx.scale(inv, inv);
+      if (gocNhin.scale < 0.34) continue;
+      nguCanhVe.save();
+      nguCanhVe.translate(dinh.x, dinh.y);
+      nguCanhVe.scale(tiLeNghich, tiLeNghich);
 
-      if (station) {
-        this._drawBadgeAt(ctx, 0, -23, `TRẠM ${station.number} · ${node.label}`, '#ffffff', '#2563eb', '#1d4ed8');
-      } else if (accident) {
-        const resolved = accident.status === INCIDENT_STATUS.RESOLVED;
+      if (tram) {
+        this.veNhanTaiViTri(nguCanhVe, 0, -23, `TRẠM ${tram.number} · ${dinh.label}`, '#ffffff', '#2563eb', '#1d4ed8');
+      } else if (taiNan) {
+        const resolved = taiNan.trangThai === TRANG_THAI_TAI_NAN.DA_GIAI_QUYET;
         let label = resolved
-          ? `ĐÃ CỨU ${accident.rescuedCount}/${accident.totalPatients}`
-          : `${accident.remainingPatients} NGƯỜI BỊ THƯƠNG`;
-        if (accident.source === 'random') label = `🎲 ${label}`;
-        if (!resolved && accident.waitingPatients > 0) label += ` · CHỜ ${accident.waitingPatients}`;
-        this._drawBadgeAt(ctx, 0, -22, label, '#ffffff', resolved ? '#0f766e' : '#dc2626', resolved ? '#0f766e' : '#b91c1c');
-      } else if (!node.hideLabel) {
-        const labelColor = node.isIntersection ? '#92400e' : '#344054';
-        this._drawBadgeAt(ctx, 0, -12, node.label, labelColor, 'rgba(255,255,255,0.96)', '#cbd5e1');
+          ? `ĐÃ CỨU ${taiNan.soBenhNhanDaCuu}/${taiNan.tongSoBenhNhan}`
+          : `${taiNan.soBenhNhanConLai} NGƯỜI BỊ THƯƠNG`;
+        if (taiNan.nguon === 'random') label = `🎲 ${label}`;
+        if (!resolved && taiNan.soBenhNhanDangCho > 0) label += ` · CHỜ ${taiNan.soBenhNhanDangCho}`;
+        this.veNhanTaiViTri(nguCanhVe, 0, -22, label, '#ffffff', resolved ? '#0f766e' : '#dc2626', resolved ? '#0f766e' : '#b91c1c');
+      } else if (!dinh.hideLabel) {
+        const mauNhan = dinh.laGiaoLo ? '#92400e' : '#344054';
+        this.veNhanTaiViTri(nguCanhVe, 0, -12, dinh.label, mauNhan, 'rgba(255,255,255,0.96)', '#cbd5e1');
       }
 
-      if (isPathA || isPathB) {
-        this._drawBadgeAt(ctx, 0, station ? -43 : accident ? -42 : -30,
-          isPathA ? 'ĐIỂM ĐẦU' : 'ĐIỂM ĐÍCH', '#ffffff', '#d97706', '#b45309');
+      if (laDiemDauDuongDi || laDiemCuoiDuongDi) {
+        this.veNhanTaiViTri(nguCanhVe, 0, tram ? -43 : taiNan ? -42 : -30,
+          laDiemDauDuongDi ? 'ĐIỂM ĐẦU' : 'ĐIỂM ĐÍCH', '#ffffff', '#d97706', '#b45309');
       }
-      ctx.restore();
+      nguCanhVe.khoiPhucDuLieu();
     }
   }
 
-  _drawEdgeIncidents(ctx, cam, state, nowMs) {
-    const inv = 1 / cam.scale;
+  veTaiNanTrenCanh(nguCanhVe, gocNhin, trangThai, nowMs) {
+    const tiLeNghich = 1 / gocNhin.scale;
     const pulse = (Math.sin(nowMs * 0.0055) + 1) * 0.5;
 
-    for (const incident of state.accidents) {
-      if (incident.locationType !== 'edge' || !incident.position) continue;
-      const { x, y } = incident.position;
-      const resolved = incident.status === INCIDENT_STATUS.RESOLVED;
+    for (const taiNan of trangThai.danhSachTaiNan) {
+      if (taiNan.loaiViTri !== 'edge' || !taiNan.position) continue;
+      const { x, y } = taiNan.position;
+      const resolved = taiNan.trangThai === TRANG_THAI_TAI_NAN.DA_GIAI_QUYET;
       const color = resolved ? '#0f766e' : '#dc2626';
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x, y, (17 + pulse * 7) * inv, 0, Math.PI * 2);
-      ctx.fillStyle = resolved ? 'rgba(15, 118, 110, 0.07)' : `rgba(220, 38, 38, ${(0.15 * (1 - pulse * 0.45)).toFixed(3)})`;
-      ctx.fill();
-      ctx.strokeStyle = resolved ? 'rgba(15, 118, 110, 0.30)' : 'rgba(220, 38, 38, 0.42)';
-      ctx.lineWidth = 1.4 * inv;
-      ctx.stroke();
+      nguCanhVe.save();
+      nguCanhVe.beginPath();
+      nguCanhVe.arc(x, y, (17 + pulse * 7) * tiLeNghich, 0, Math.PI * 2);
+      nguCanhVe.fillStyle = resolved ? 'rgba(15, 118, 110, 0.07)' : `rgba(220, 38, 38, ${(0.15 * (1 - pulse * 0.45)).toFixed(3)})`;
+      nguCanhVe.fill();
+      nguCanhVe.strokeStyle = resolved ? 'rgba(15, 118, 110, 0.30)' : 'rgba(220, 38, 38, 0.42)';
+      nguCanhVe.lineWidth = 1.4 * tiLeNghich;
+      nguCanhVe.stroke();
 
-      ctx.beginPath();
-      ctx.arc(x, y, 8.8 * inv, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.2 * inv;
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
+      nguCanhVe.beginPath();
+      nguCanhVe.arc(x, y, 8.8 * tiLeNghich, 0, Math.PI * 2);
+      nguCanhVe.fillStyle = color;
+      nguCanhVe.fill();
+      nguCanhVe.strokeStyle = '#ffffff';
+      nguCanhVe.lineWidth = 2.2 * tiLeNghich;
+      nguCanhVe.stroke();
+      nguCanhVe.fillStyle = '#ffffff';
       if (resolved) {
-        ctx.font = `800 ${11 * inv}px system-ui, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('✓', x, y + 0.5 * inv);
+        nguCanhVe.font = `800 ${11 * tiLeNghich}px system-ui, sans-serif`;
+        nguCanhVe.textAlign = 'center';
+        nguCanhVe.textBaseline = 'middle';
+        nguCanhVe.fillText('✓', x, y + 0.5 * tiLeNghich);
       } else {
-        ctx.fillRect(x - 4.6 * inv, y - 1.1 * inv, 9.2 * inv, 2.2 * inv);
-        ctx.fillRect(x - 1.1 * inv, y - 4.6 * inv, 2.2 * inv, 9.2 * inv);
+        nguCanhVe.fillRect(x - 4.6 * tiLeNghich, y - 1.1 * tiLeNghich, 9.2 * tiLeNghich, 2.2 * tiLeNghich);
+        nguCanhVe.fillRect(x - 1.1 * tiLeNghich, y - 4.6 * tiLeNghich, 2.2 * tiLeNghich, 9.2 * tiLeNghich);
       }
-      ctx.restore();
+      nguCanhVe.khoiPhucDuLieu();
 
-      if (cam.scale < 0.34) continue;
+      if (gocNhin.scale < 0.34) continue;
       const label = resolved
-        ? `ĐÃ CỨU ${incident.rescuedCount}/${incident.totalPatients}`
-        : `${incident.remainingPatients} NGƯỜI · TRÊN ĐƯỜNG`;
-      this._drawBadgeAt(
-        ctx,
+        ? `ĐÃ CỨU ${taiNan.soBenhNhanDaCuu}/${taiNan.tongSoBenhNhan}`
+        : `${taiNan.soBenhNhanConLai} NGƯỜI · TRÊN ĐƯỜNG`;
+      this.veNhanTaiViTri(
+        nguCanhVe,
         x,
-        y - 23 * inv,
+        y - 23 * tiLeNghich,
         label,
         '#ffffff',
         resolved ? '#0f766e' : '#dc2626',
@@ -1139,210 +1135,210 @@ export class CanvasRenderer {
     }
   }
 
-  _drawHighlightRings(ctx, cam, state, nowMs) {
-    if (state.highlightRings.length === 0) return;
-    const inv = 1 / cam.scale;
+  veCacVongNoiBat(nguCanhVe, gocNhin, trangThai, nowMs) {
+    if (trangThai.cacVongNoiBat.length === 0) return;
+    const tiLeNghich = 1 / gocNhin.scale;
 
-    state.highlightRings = state.highlightRings.filter((r) => nowMs - r.bornAt < r.durationMs);
-    for (const ring of state.highlightRings) {
-      const t = (nowMs - ring.bornAt) / ring.durationMs;
+    trangThai.cacVongNoiBat = trangThai.cacVongNoiBat.filter((r) => nowMs - r.thoiDiemTao < r.thoiLuongMs);
+    for (const ring of trangThai.cacVongNoiBat) {
+      const t = (nowMs - ring.thoiDiemTao) / ring.thoiLuongMs;
       const ease = 1 - Math.pow(1 - t, 3);
-      const radius = (8 + ease * 28) * inv;
+      const banKinh = (8 + ease * 28) * tiLeNghich;
       const alpha = Math.max(0, 1 - t);
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(ring.x, ring.y, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(251, 191, 36, ${(alpha * 0.95).toFixed(3)})`;
-      ctx.lineWidth = 2.6 * inv;
-      ctx.stroke();
+      nguCanhVe.save();
+      nguCanhVe.beginPath();
+      nguCanhVe.arc(ring.x, ring.y, banKinh, 0, Math.PI * 2);
+      nguCanhVe.strokeStyle = `rgba(251, 191, 36, ${(alpha * 0.95).toFixed(3)})`;
+      nguCanhVe.lineWidth = 2.6 * tiLeNghich;
+      nguCanhVe.stroke();
 
-      ctx.beginPath();
-      ctx.arc(ring.x, ring.y, radius * 0.55, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(251, 191, 36, ${(alpha * 0.25).toFixed(3)})`;
-      ctx.fill();
-      ctx.restore();
+      nguCanhVe.beginPath();
+      nguCanhVe.arc(ring.x, ring.y, banKinh * 0.55, 0, Math.PI * 2);
+      nguCanhVe.fillStyle = `rgba(251, 191, 36, ${(alpha * 0.25).toFixed(3)})`;
+      nguCanhVe.fill();
+      nguCanhVe.khoiPhucDuLieu();
     }
   }
 
-  _drawFleet(ctx, cam, state, nowMs) {
-    const inv = 1 / cam.scale;
+  veDoiXe(nguCanhVe, gocNhin, trangThai, nowMs) {
+    const tiLeNghich = 1 / gocNhin.scale;
     const flash = Math.floor(nowMs / 170) % 2 === 0;
-    const visibleVehicles = state.fleet.filter((vehicle) => vehicle.stage !== VEHICLE_STAGE.IDLE);
+    const cacXeDangHienThi = trangThai.doiXe.filter((xe) => xe.giaiDoan !== GIAI_DOAN_XE.SAN_SANG);
     const occupied = [];
 
-    visibleVehicles.forEach((vehicle) => {
-      const onScene = vehicle.stage === VEHICLE_STAGE.ON_SCENE;
-      const returning = vehicle.stage === VEHICLE_STAGE.RETURNING;
-      const routeColor = onScene ? '#d97706' : (returning ? '#0f8b8d' : '#315fc6');
+    cacXeDangHienThi.forEach((xe) => {
+      const taiHienTruong = xe.giaiDoan === GIAI_DOAN_XE.TAI_HIEN_TRUONG;
+      const dangQuayVe = xe.giaiDoan === GIAI_DOAN_XE.DANG_QUAY_VE;
+      const mauLoTrinh = taiHienTruong ? '#d97706' : (dangQuayVe ? '#0f8b8d' : '#315fc6');
 
-      let x = vehicle.x;
-      let y = vehicle.y;
+      let x = xe.x;
+      let y = xe.y;
       let overlap = 0;
       for (const other of occupied) {
-        if (Math.hypot(other.x - x, other.y - y) < 25 * inv) overlap++;
+        if (Math.hypot(other.x - x, other.y - y) < 25 * tiLeNghich) overlap++;
       }
       if (overlap) {
         const side = overlap % 2 ? 1 : -1;
-        const shift = Math.ceil(overlap / 2) * 8 * inv * side;
-        x += Math.cos(vehicle.angle + Math.PI * 0.5) * shift;
-        y += Math.sin(vehicle.angle + Math.PI * 0.5) * shift;
+        const shift = Math.ceil(overlap / 2) * 8 * tiLeNghich * side;
+        x += Math.cos(xe.gocNghieng + Math.PI * 0.5) * shift;
+        y += Math.sin(xe.gocNghieng + Math.PI * 0.5) * shift;
       }
       occupied.push({ x, y });
 
-      ctx.save();
-      ctx.translate(x, y);
+      nguCanhVe.save();
+      nguCanhVe.translate(x, y);
 
       // Glow nhẹ và vòng tiến độ sơ cứu.
-      ctx.beginPath();
-      ctx.arc(0, 0, 15 * inv, 0, Math.PI * 2);
-      ctx.fillStyle = `${routeColor}18`;
-      ctx.fill();
-      if (onScene) {
-        const progress = Math.min(1, vehicle.onSceneElapsedMin / 0.35);
-        ctx.beginPath();
-        ctx.arc(0, 0, 17 * inv, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-        ctx.strokeStyle = vehicle.missionComplete ? '#0f766e' : '#d97706';
-        ctx.lineWidth = 2.5 * inv;
-        ctx.stroke();
+      nguCanhVe.beginPath();
+      nguCanhVe.arc(0, 0, 15 * tiLeNghich, 0, Math.PI * 2);
+      nguCanhVe.fillStyle = `${mauLoTrinh}18`;
+      nguCanhVe.fill();
+      if (taiHienTruong) {
+        const progress = Math.min(1, xe.thoiGianTaiHienTruongPhut / 0.35);
+        nguCanhVe.beginPath();
+        nguCanhVe.arc(0, 0, 17 * tiLeNghich, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+        nguCanhVe.strokeStyle = xe.nhiemVuHoanTat ? '#0f766e' : '#d97706';
+        nguCanhVe.lineWidth = 2.5 * tiLeNghich;
+        nguCanhVe.stroke();
       }
 
       // Xe cứu thương nhìn từ trên xuống: thân trắng, viền đỏ, dấu thập y tế và đèn nhấp nháy.
-      ctx.save();
-      ctx.rotate(vehicle.angle);
-      const w = 24 * inv;
-      const h = 14 * inv;
-      ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
-      ctx.shadowBlur = 5 * inv;
-      this._roundRect(ctx, -w * 0.5, -h * 0.5, w, h, 3.2 * inv);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.strokeStyle = '#2563eb';
-      ctx.lineWidth = 1.8 * inv;
-      ctx.stroke();
+      nguCanhVe.save();
+      nguCanhVe.rotate(xe.gocNghieng);
+      const w = 24 * tiLeNghich;
+      const h = 14 * tiLeNghich;
+      nguCanhVe.shadowColor = 'rgba(15, 23, 42, 0.22)';
+      nguCanhVe.shadowBlur = 5 * tiLeNghich;
+      this.veHinhChuNhatGocTron(nguCanhVe, -w * 0.5, -h * 0.5, w, h, 3.2 * tiLeNghich);
+      nguCanhVe.fillStyle = '#ffffff';
+      nguCanhVe.fill();
+      nguCanhVe.shadowColor = 'transparent';
+      nguCanhVe.strokeStyle = '#2563eb';
+      nguCanhVe.lineWidth = 1.8 * tiLeNghich;
+      nguCanhVe.stroke();
 
       // Cabin/windshield phía đầu xe.
-      this._roundRect(ctx, w * 0.15, -h * 0.34, w * 0.25, h * 0.68, 1.5 * inv);
-      ctx.fillStyle = '#bfdbfe';
-      ctx.fill();
-      ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 0.7 * inv;
-      ctx.stroke();
+      this.veHinhChuNhatGocTron(nguCanhVe, w * 0.15, -h * 0.34, w * 0.25, h * 0.68, 1.5 * tiLeNghich);
+      nguCanhVe.fillStyle = '#bfdbfe';
+      nguCanhVe.fill();
+      nguCanhVe.strokeStyle = '#64748b';
+      nguCanhVe.lineWidth = 0.7 * tiLeNghich;
+      nguCanhVe.stroke();
 
       // Dấu thập đỏ trên thân xe.
-      ctx.fillStyle = '#2563eb';
-      const arm = 3.4 * inv;
-      const thick = 1.55 * inv;
-      ctx.fillRect(-w * 0.22 - arm, -thick * 0.5, arm * 2, thick);
-      ctx.fillRect(-w * 0.22 - thick * 0.5, -arm, thick, arm * 2);
+      nguCanhVe.fillStyle = '#2563eb';
+      const arm = 3.4 * tiLeNghich;
+      const thick = 1.55 * tiLeNghich;
+      nguCanhVe.fillRect(-w * 0.22 - arm, -thick * 0.5, arm * 2, thick);
+      nguCanhVe.fillRect(-w * 0.22 - thick * 0.5, -arm, thick, arm * 2);
 
       // Đèn nóc xanh/đỏ nhấp nháy.
-      ctx.fillStyle = flash ? '#ef4444' : '#2563eb';
-      this._roundRect(ctx, -w * 0.08, -h * 0.52, w * 0.18, 2.5 * inv, 1 * inv);
-      ctx.fill();
-      ctx.fillStyle = flash ? '#2563eb' : '#ef4444';
-      this._roundRect(ctx, w * 0.10, -h * 0.52, w * 0.18, 2.5 * inv, 1 * inv);
-      ctx.fill();
-      ctx.restore();
+      nguCanhVe.fillStyle = flash ? '#ef4444' : '#2563eb';
+      this.veHinhChuNhatGocTron(nguCanhVe, -w * 0.08, -h * 0.52, w * 0.18, 2.5 * tiLeNghich, 1 * tiLeNghich);
+      nguCanhVe.fill();
+      nguCanhVe.fillStyle = flash ? '#2563eb' : '#ef4444';
+      this.veHinhChuNhatGocTron(nguCanhVe, w * 0.10, -h * 0.52, w * 0.18, 2.5 * tiLeNghich, 1 * tiLeNghich);
+      nguCanhVe.fill();
+      nguCanhVe.khoiPhucDuLieu();
 
-      let tag = `${vehicle.id} → ${vehicle.targetAccidentLabel || ''}`;
-      if (onScene) tag = `${vehicle.id} · TIẾP NHẬN BỆNH NHÂN`;
-      if (returning) tag = `${vehicle.id} · VỀ BỆNH VIỆN S${vehicle.homeStationNumber}`;
-      this._drawBadgeAt(ctx, 0, overlap % 2 ? 21 : -20, tag, '#1f2937', 'rgba(255,255,255,0.97)', routeColor);
-      ctx.restore();
+      let tag = `${xe.id} → ${xe.nhanTaiNanDich || ''}`;
+      if (taiHienTruong) tag = `${xe.id} · TIẾP NHẬN BỆNH NHÂN`;
+      if (dangQuayVe) tag = `${xe.id} · VỀ BỆNH VIỆN S${xe.soThuTuTramGoc}`;
+      this.veNhanTaiViTri(nguCanhVe, 0, overlap % 2 ? 21 : -20, tag, '#1f2937', 'rgba(255,255,255,0.97)', mauLoTrinh);
+      nguCanhVe.khoiPhucDuLieu();
     });
   }
 
-  _drawMarquee(ctx, cam, mq) {
-    const inv = 1 / cam.scale;
-    const x = Math.min(mq.x1, mq.x2);
-    const y = Math.min(mq.y1, mq.y2);
-    const w = Math.abs(mq.x2 - mq.x1);
-    const h = Math.abs(mq.y2 - mq.y1);
+  veVungChon(nguCanhVe, gocNhin, vungChon) {
+    const tiLeNghich = 1 / gocNhin.scale;
+    const x = Math.min(vungChon.x1, vungChon.x2);
+    const y = Math.min(vungChon.y1, vungChon.y2);
+    const w = Math.abs(vungChon.x2 - vungChon.x1);
+    const h = Math.abs(vungChon.y2 - vungChon.y1);
 
-    ctx.save();
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
-    ctx.strokeStyle = '#2563eb';
-    ctx.lineWidth = 1.4 * inv;
-    ctx.setLineDash([5 * inv, 4 * inv]);
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeRect(x, y, w, h);
-    ctx.restore();
+    nguCanhVe.save();
+    nguCanhVe.fillStyle = 'rgba(56, 189, 248, 0.12)';
+    nguCanhVe.strokeStyle = '#2563eb';
+    nguCanhVe.lineWidth = 1.4 * tiLeNghich;
+    nguCanhVe.setLineDash([5 * tiLeNghich, 4 * tiLeNghich]);
+    nguCanhVe.fillRect(x, y, w, h);
+    nguCanhVe.strokeRect(x, y, w, h);
+    nguCanhVe.khoiPhucDuLieu();
   }
 
-  _drawHoveredEdgeTooltip(ctx, cam, state) {
-    const e = state.graph.edge(state.hoveredEdgeId);
+  veThongTinCanhDangTro(nguCanhVe, gocNhin, trangThai) {
+    const e = trangThai.doThi.canh(trangThai.maCanhDangTro);
     if (!e) return;
-    const u = state.graph.node(e.u);
-    const v = state.graph.node(e.v);
+    const u = trangThai.doThi.dinh(e.u);
+    const v = trangThai.doThi.dinh(e.v);
     if (!u || !v) return;
 
-    const spec = getRoadSpec(e.typeName);
-    const midScreen = cam.worldToScreen((u.x + v.x) * 0.5, (u.y + v.y) * 0.5);
-    const text = `${u.label} – ${v.label} · ${spec.labelVi} (${e.speedKmh} km/h) · ${e.lengthKm.toFixed(2)} km · ${e.timeMin.toFixed(2)} phút`;
+    const spec = layThongSoLoaiDuong(e.tenLoaiDuong);
+    const tamManHinh = gocNhin.doiToaDoTheGioiSangManHinh((u.x + v.x) * 0.5, (u.y + v.y) * 0.5);
+    const noiDung = `${u.label} – ${v.label} · ${spec.nhanTiengViet} (${e.speedKmh} km/h) · ${e.lengthKm.toFixed(2)} km · ${e.timeMin.toFixed(2)} phút`;
 
-    ctx.save();
-    ctx.translate(midScreen.x, midScreen.y - 22);
-    this._drawTagPill(ctx, text, '#1f2937', 'rgba(255,255,255,0.98)', spec.color);
-    ctx.restore();
+    nguCanhVe.save();
+    nguCanhVe.translate(tamManHinh.x, tamManHinh.y - 22);
+    this.veNhanDangVien(nguCanhVe, noiDung, '#1f2937', 'rgba(255,255,255,0.98)', spec.color);
+    nguCanhVe.khoiPhucDuLieu();
   }
 
-  _drawTagPill(ctx, text, textColor, bgColor, borderColor = 'rgba(148, 163, 184, 0.4)') {
-    const colors = themeAwareLabelColors(textColor, bgColor, borderColor);
-    textColor = colors.textColor;
-    bgColor = colors.backgroundColor;
-    borderColor = colors.borderColor;
-    ctx.font = '600 11px "Be Vietnam Pro", Inter, sans-serif';
-    const tw = ctx.measureText(text).width;
+  veNhanDangVien(nguCanhVe, noiDung, mauChu, mauNen, mauVien = 'rgba(148, 163, 184, 0.4)') {
+    const colors = layMauNhanTheoGiaoDien(mauChu, mauNen, mauVien);
+    mauChu = colors.mauChu;
+    mauNen = colors.mauNen;
+    mauVien = colors.mauVien;
+    nguCanhVe.font = '600 11px "Be Vietnam Pro", Inter, sans-serif';
+    const tw = nguCanhVe.measureText(noiDung).width;
     const pw = tw + 14;
     const ph = 22;
-    ctx.fillStyle = bgColor;
-    ctx.strokeStyle = borderColor;
-    ctx.lineWidth = 1.2;
-    this._roundRect(ctx, 0, -ph * 0.5, pw, ph, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = textColor;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 7, 0.5);
+    nguCanhVe.fillStyle = mauNen;
+    nguCanhVe.strokeStyle = mauVien;
+    nguCanhVe.lineWidth = 1.2;
+    this.veHinhChuNhatGocTron(nguCanhVe, 0, -ph * 0.5, pw, ph, 6);
+    nguCanhVe.fill();
+    nguCanhVe.stroke();
+    nguCanhVe.fillStyle = mauChu;
+    nguCanhVe.textAlign = 'left';
+    nguCanhVe.textBaseline = 'middle';
+    nguCanhVe.fillText(noiDung, 7, 0.5);
   }
 
-  _drawBadgeAt(ctx, cx, cy, text, textColor, bgColor, borderColor) {
-    const colors = themeAwareLabelColors(textColor, bgColor, borderColor);
-    textColor = colors.textColor;
-    bgColor = colors.backgroundColor;
-    borderColor = colors.borderColor;
-    ctx.font = '600 10.5px "Be Vietnam Pro", Inter, sans-serif';
-    const tw = ctx.measureText(text).width;
+  veNhanTaiViTri(nguCanhVe, cx, cy, noiDung, mauChu, mauNen, mauVien) {
+    const colors = layMauNhanTheoGiaoDien(mauChu, mauNen, mauVien);
+    mauChu = colors.mauChu;
+    mauNen = colors.mauNen;
+    mauVien = colors.mauVien;
+    nguCanhVe.font = '600 10.5px "Be Vietnam Pro", Inter, sans-serif';
+    const tw = nguCanhVe.measureText(noiDung).width;
     const pw = tw + 12;
     const ph = 18;
-    ctx.save();
-    ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
-    ctx.shadowBlur = 4;
-    ctx.shadowOffsetY = 1;
-    ctx.fillStyle = bgColor;
-    ctx.strokeStyle = borderColor;
-    ctx.lineWidth = 1.1;
-    this._roundRect(ctx, cx - pw * 0.5, cy - ph * 0.5, pw, ph, 5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = textColor;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, cx, cy + 0.5);
-    ctx.restore();
+    nguCanhVe.save();
+    nguCanhVe.shadowColor = 'rgba(15, 23, 42, 0.14)';
+    nguCanhVe.shadowBlur = 4;
+    nguCanhVe.shadowOffsetY = 1;
+    nguCanhVe.fillStyle = mauNen;
+    nguCanhVe.strokeStyle = mauVien;
+    nguCanhVe.lineWidth = 1.1;
+    this.veHinhChuNhatGocTron(nguCanhVe, cx - pw * 0.5, cy - ph * 0.5, pw, ph, 5);
+    nguCanhVe.fill();
+    nguCanhVe.stroke();
+    nguCanhVe.fillStyle = mauChu;
+    nguCanhVe.textAlign = 'center';
+    nguCanhVe.textBaseline = 'middle';
+    nguCanhVe.fillText(noiDung, cx, cy + 0.5);
+    nguCanhVe.khoiPhucDuLieu();
   }
 
-  _roundRect(ctx, x, y, w, h, r) {
+  veHinhChuNhatGocTron(nguCanhVe, x, y, w, h, r) {
     const rad = Math.min(r, w * 0.5, h * 0.5);
-    ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.arcTo(x + w, y, x + w, y + h, rad);
-    ctx.arcTo(x + w, y + h, x, y + h, rad);
-    ctx.arcTo(x, y + h, x, y, rad);
-    ctx.arcTo(x, y, x + w, y, rad);
-    ctx.closePath();
+    nguCanhVe.beginPath();
+    nguCanhVe.moveTo(x + rad, y);
+    nguCanhVe.arcTo(x + w, y, x + w, y + h, rad);
+    nguCanhVe.arcTo(x + w, y + h, x, y + h, rad);
+    nguCanhVe.arcTo(x, y + h, x, y, rad);
+    nguCanhVe.arcTo(x, y, x + w, y, rad);
+    nguCanhVe.closePath();
   }
 }

@@ -1,5 +1,5 @@
 // json_reader.hpp — Bộ đọc JSON tối giản dùng cho hợp đồng API WASM.
-// Chỉ hỗ trợ đúng tập con JSON cần thiết (object/array/std::string/number/bool/null),
+// Chỉ hỗ trợ đúng tập con JSON cần thiết (object/array/std::string/soThuTu/bool/null),
 // nhưng validate cú pháp đầy đủ để không âm thầm nhận dữ liệu sai.
 #pragma once
 
@@ -8,46 +8,85 @@
 #include <vector>
 class JsonValue {
 public:
-    enum class Type { Null, Bool, Number, String, Array, Object };
+    enum class LoaiGiaTri { Rong, Boolean, So, Chuoi, Mang, DoiTuong };
 
     JsonValue() = default;
 
-    Type type() const { return type_; }
-    bool isNull() const { return type_ == Type::Null; }
-    bool isBool() const { return type_ == Type::Bool; }
-    bool isNumber() const { return type_ == Type::Number; }
-    bool isString() const { return type_ == Type::String; }
-    bool isArray() const { return type_ == Type::Array; }
-    bool isObject() const { return type_ == Type::Object; }
+    LoaiGiaTri loai() const {
+        return loai_;
+    }
+    bool laRong() const {
+        const bool result = loai_ == LoaiGiaTri::Rong;
+        return result;
+    }
+    bool laBoolean() const {
+        const bool result = loai_ == LoaiGiaTri::Boolean;
+        return result;
+    }
+    bool laSo() const {
+        const bool result = loai_ == LoaiGiaTri::So;
+        return result;
+    }
+    bool laChuoi() const {
+        const bool result = loai_ == LoaiGiaTri::Chuoi;
+        return result;
+    }
+    bool laMang() const {
+        const bool result = loai_ == LoaiGiaTri::Mang;
+        return result;
+    }
+    bool laDoiTuong() const {
+        const bool result = loai_ == LoaiGiaTri::DoiTuong;
+        return result;
+    }
 
-    bool asBool(bool fallback = false) const { return type_ == Type::Bool ? bool_ : fallback; }
-    double asNumber(double fallback = 0.0) const { return type_ == Type::Number ? number_ : fallback; }
-    const std::string& asString() const { return string_; }
-    const std::vector<JsonValue>& asArray() const { return array_; }
-    const std::map<std::string, JsonValue>& asObject() const { return object_; }
+    bool layBoolean(bool giaTriMacDinh = false) const {
+        if (loai_ == LoaiGiaTri::Boolean) {
+            return giaTriBoolean_;
+        }
+        return giaTriMacDinh;
+    }
+    double laySo(double giaTriMacDinh = 0.0) const {
+        if (loai_ == LoaiGiaTri::So) {
+            return giaTriSo_;
+        }
+        return giaTriMacDinh;
+    }
+    const std::string& layChuoi() const {
+        return giaTriChuoi_;
+    }
+    const std::vector<JsonValue>& layMang() const {
+        return giaTriMang_;
+    }
+    const std::map<std::string, JsonValue>& layDoiTuong() const {
+        return giaTriDoiTuong_;
+    }
 
-    int size() const;
-    bool empty() const { return size() == 0; }
+    int kichThuoc() const;
+    bool rong() const {
+        const bool result = kichThuoc() == 0;
+        return result;
+    }
 
-    bool has(const std::string& key) const;
-    const JsonValue* find(const std::string& key) const;
-    const JsonValue* at(int index) const;
+    bool coKhoa(const std::string& khoa) const;
+    const JsonValue* timGiaTri(const std::string& khoa) const;
+    const JsonValue* layPhanTu(int chiSo) const;
 
-    // Chỉ dùng bên trong parser.
-    static JsonValue makeBool(bool value);
-    static JsonValue makeNumber(double value);
-    static JsonValue makeString(std::string value);
-    static JsonValue makeArray(std::vector<JsonValue> value);
-    static JsonValue makeObject(std::map<std::string, JsonValue> value);
+    // Chỉ dùng bên trong bộ phân tích JSON.
+    static JsonValue taoBoolean(bool giaTri);
+    static JsonValue taoSo(double giaTri);
+    static JsonValue taoChuoi(std::string giaTri);
+    static JsonValue taoMang(std::vector<JsonValue> giaTri);
+    static JsonValue taoDoiTuong(std::map<std::string, JsonValue> giaTri);
 
 private:
-    Type type_ = Type::Null;
-    bool bool_ = false;
-    double number_ = 0.0;
-    std::string string_;
-    std::vector<JsonValue> array_;
-    std::map<std::string, JsonValue> object_;
+    LoaiGiaTri loai_ = LoaiGiaTri::Rong;
+    bool giaTriBoolean_ = false;
+    double giaTriSo_ = 0.0;
+    std::string giaTriChuoi_;
+    std::vector<JsonValue> giaTriMang_;
+    std::map<std::string, JsonValue> giaTriDoiTuong_;
 };
 
 // Trả false nếu JSON sai cú pháp hoặc vượt giới hạn nesting.
-bool parseJson(const std::string& text, JsonValue& result);
+bool phanTichJson(const std::string& chuoi, JsonValue& result);

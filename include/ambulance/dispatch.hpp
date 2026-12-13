@@ -1,4 +1,4 @@
-// dispatch.hpp — Greedy Dispatch một lượt (single-shot) cho xe cứu thương.
+// dieuPhoi.hpp — Greedy Dispatch một lượt (single-shot) cho xe cứu thương.
 //
 // Bản rút gọn: mỗi xe khả dụng được phân công tối đa một bệnh nhân trong một lượt.
 // C++ lập tuyến từ trạm tới hiện trường; phần Web hoạt ảnh đưa xe về đúng trạm gốc
@@ -14,71 +14,95 @@
 #include "ambulance/graph.hpp"
 #include "ambulance/shortest_path.hpp"
 #include "ambulance/stations.hpp"
-enum class IncidentStatus {
-    Active = 0,
-    Resolved = 1
+enum class TrangThaiTaiNan {
+    DangHoatDong = 0,
+    DaGiaiQuyet = 1
 };
 
-struct Accident {
-    int nodeId = -1;
-    int totalPatients = 1;
-    int rescuedCount = 0;
-    int assignedCount = 0;
+struct TaiNan {
+    int maDinh = -1;
+    int tongSoBenhNhan = 1;
+    int soBenhNhanDaCuu = 0;
+    int soBenhNhanDaPhanCong = 0;
 
-    Accident() = default;
-    Accident(int node, int total, int rescued = 0, int assigned = 0)
-        : nodeId(node), totalPatients(total), rescuedCount(rescued), assignedCount(assigned) {}
+    TaiNan() = default;
+    TaiNan(
+        int maDinhMoi,
+        int tongSoBenhNhanMoi,
+        int soBenhNhanDaCuuMoi = 0,
+        int soBenhNhanDuocPhanCongMoi = 0
+    ) {
+        maDinh = maDinhMoi;
+        tongSoBenhNhan = tongSoBenhNhanMoi;
+        soBenhNhanDaCuu = soBenhNhanDaCuuMoi;
+        soBenhNhanDaPhanCong = soBenhNhanDuocPhanCongMoi;
+    }
 
-    int remainingPatients() const { return std::max(0, totalPatients - rescuedCount); }
-    int waitingPatients() const { return std::max(0, totalPatients - rescuedCount - assignedCount); }
-    IncidentStatus status() const {
-        return remainingPatients() == 0 ? IncidentStatus::Resolved : IncidentStatus::Active;
+    int soBenhNhanConLai() const {
+        const int result = std::max(0, tongSoBenhNhan - soBenhNhanDaCuu);
+        return result;
+    }
+
+    int soBenhNhanDangCho() const {
+        const int result = std::max(0, tongSoBenhNhan - soBenhNhanDaCuu - soBenhNhanDaPhanCong);
+        return result;
+    }
+    TrangThaiTaiNan trangThai() const {
+        TrangThaiTaiNan result;
+
+        if (soBenhNhanConLai() == 0) {
+            result = TrangThaiTaiNan::DaGiaiQuyet;
+        } else {
+            result = TrangThaiTaiNan::DangHoatDong;
+        }
+
+        return result;
     }
 };
 
-struct VehicleRoute {
-    std::string vehicleId;
-    int stationNode = -1;
-    int stationNumber = 0;
-    int vehicleIndex = 0;  // 1-based trong biên chế trạm
-    int accidentNode = -1;
-    int accidentIndex = -1;  // index trong std::vector accidents đầu vào
-    PathResult path;         // station -> accident, timeMin theo phút
+struct LoTrinhXe {
+    std::string maXe;
+    int maDinhTram = -1;
+    int soThuTuTram = 0;
+    int chiSoXe = 0;  // 1-based trong biên chế trạm
+    int maDinhTaiNan = -1;
+    int chiSoTaiNan = -1;  // index trong std::vector danhSachKetQuaTaiNan đầu vào
+    KetQuaDuongDi duongDi;         // station -> accident, thoiGianPhut theo phút
 };
 
-struct AccidentOutcome {
-    int nodeId = -1;
-    int totalPatients = 0;
-    int rescuedBefore = 0;
-    int assigned = 0;
-    int unserved = 0;
-    IncidentStatus status = IncidentStatus::Active;
+struct KetQuaTaiNan {
+    int maDinh = -1;
+    int tongSoBenhNhan = 0;
+    int soBenhNhanDaCuuTruocDo = 0;
+    int soBenhNhanDuocPhanCong = 0;
+    int soBenhNhanChuaPhucVu = 0;
+    TrangThaiTaiNan trangThai = TrangThaiTaiNan::DangHoatDong;
 };
 
-struct DispatchPlan {
-    std::vector<VehicleRoute> routes;
-    std::vector<AccidentOutcome> accidents;
-    bool shortage = false;
-    int totalVictims = 0;
-    int totalDispatched = 0;
-    double totalTimeMin = 0.0;
-    double maxTimeMin = 0.0;
-    std::vector<std::string> warnings;
+struct KeHoachDieuPhoi {
+    std::vector<LoTrinhXe> danhSachLoTrinh;
+    std::vector<KetQuaTaiNan> danhSachKetQuaTaiNan;
+    bool thieuXe = false;
+    int tongSoBenhNhan = 0;
+    int tongSoXeDuocDieuPhoi = 0;
+    double tongThoiGianPhut = 0.0;
+    double thoiGianLonNhatPhut = 0.0;
+    std::vector<std::string> canhBao;
 };
 
 // Kiểm tra các tai nạn trước khi lập kế hoạch.
-bool validateAccidents(const Graph& doThi, const std::vector<Accident>& danhSachTaiNan);
+bool kiemTraDanhSachTaiNan(const DoThi& doThi, const std::vector<TaiNan>& danhSachTaiNan);
 
-// Lập kế hoạch phân công, KHÔNG thay đổi stations/accidents.
-bool planDispatch(const Graph& doThi, const StationRegistry& danhSachTram,
-                  const std::vector<Accident>& danhSachTaiNan, DispatchPlan& ketQua);
+// Lập kế hoạch phân công, KHÔNG thay đổi danhSachTram/danhSachKetQuaTaiNan.
+bool keHoachDieuPhoi(const DoThi& doThi, const quanLyTram& danhSachTram,
+                  const std::vector<TaiNan>& danhSachTaiNan, KeHoachDieuPhoi& ketQua);
 
 // Cập nhật số xe và số bệnh nhân theo kế hoạch đã lập.
-bool commitDispatch(StationRegistry& danhSachTram, std::vector<Accident>& danhSachTaiNan,
-                    const DispatchPlan& keHoach);
+bool xacNhanDieuPhoi(quanLyTram& danhSachTram, std::vector<TaiNan>& danhSachTaiNan,
+                    const KeHoachDieuPhoi& keHoach);
 
 // Lập kế hoạch + commit.
-bool dispatch(const Graph& doThi, StationRegistry& quanLyTram,
-              std::vector<Accident>& danhSachTaiNan, DispatchPlan& ketQua);
+bool dieuPhoi(const DoThi& doThi, quanLyTram& quanLyTram,
+              std::vector<TaiNan>& danhSachTaiNan, KeHoachDieuPhoi& ketQua);
 
-std::string incidentStatusName(IncidentStatus trangThai);
+std::string layTenTrangThaiTaiNan(TrangThaiTaiNan trangThai);

@@ -12,190 +12,190 @@ using namespace std;
 
 
 TEST_CASE(auto_label_A_to_Z_then_AA) {
-    CHECK(excelStyleLabel(0) == "A");
-    CHECK(excelStyleLabel(25) == "Z");
-    CHECK(excelStyleLabel(26) == "AA");
+    CHECK(taoNhanKieuExcel(0) == "A");
+    CHECK(taoNhanKieuExcel(25) == "Z");
+    CHECK(taoNhanKieuExcel(26) == "AA");
 
-    Graph graph;
-    const int a = addTestNode(graph, 0, 0);
-    const int b = addTestNode(graph, 60, 0);
-    const int c = addTestNode(graph, 120, 0);
-    CHECK(testNode(graph, a).label == "A");
-    CHECK(testNode(graph, b).label == "B");
-    CHECK(testNode(graph, c).label == "C");
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0, 0);
+    const int b = taoDinhKiemThu(doThi, 60, 0);
+    const int c = taoDinhKiemThu(doThi, 120, 0);
+    CHECK(layDinhKiemThu(doThi, a).nhan == "A");
+    CHECK(layDinhKiemThu(doThi, b).nhan == "B");
+    CHECK(layDinhKiemThu(doThi, c).nhan == "C");
 
     int last = -1;
     for (int i = 0; i < 6; ++i) {
-        last = addTestNode(graph, 180.0 + i * 20.0, 0);
+        last = taoDinhKiemThu(doThi, 180.0 + i * 20.0, 0);
     }
-    CHECK(testNode(graph, last).label == "J");
+    CHECK(layDinhKiemThu(doThi, last).nhan == "J");
 }
 
 TEST_CASE(default_road_speeds_and_scale_match_spec) {
-    CHECK_NEAR(PX_PER_KM, 60.0, 0);
-    CHECK_NEAR(defaultSpeedKmh(RoadType::Highway), 80.0, 0);
-    CHECK_NEAR(defaultSpeedKmh(RoadType::Main), 50.0, 0);
-    CHECK_NEAR(defaultSpeedKmh(RoadType::Local), 30.0, 0);
+    CHECK_NEAR(SO_PIXEL_MOI_KM, 60.0, 0);
+    CHECK_NEAR(tocDoMacDinhKmH(LoaiDuong::CaoToc), 80.0, 0);
+    CHECK_NEAR(tocDoMacDinhKmH(LoaiDuong::DuongChinh), 50.0, 0);
+    CHECK_NEAR(tocDoMacDinhKmH(LoaiDuong::DuongNoiBo), 30.0, 0);
 
-    RoadType roadType;
-    CHECK(roadTypeFromString("highway", roadType) && roadType == RoadType::Highway);
-    CHECK(roadTypeFromString("main", roadType) && roadType == RoadType::Main);
-    CHECK(roadTypeFromString("local", roadType) && roadType == RoadType::Local);
-    CHECK(!roadTypeFromString("residential", roadType));
-    CHECK(!roadTypeFromString("arterial", roadType));
-    CHECK(!roadTypeFromString("MAIN", roadType));
+    LoaiDuong loaiDuong;
+    CHECK(docLoaiDuongTuChuoi("highway", loaiDuong) && loaiDuong == LoaiDuong::CaoToc);
+    CHECK(docLoaiDuongTuChuoi("main", loaiDuong) && loaiDuong == LoaiDuong::DuongChinh);
+    CHECK(docLoaiDuongTuChuoi("local", loaiDuong) && loaiDuong == LoaiDuong::DuongNoiBo);
+    CHECK(!docLoaiDuongTuChuoi("residential", loaiDuong));
+    CHECK(!docLoaiDuongTuChuoi("arterial", loaiDuong));
+    CHECK(!docLoaiDuongTuChuoi("MAIN", loaiDuong));
 }
 
 TEST_CASE(add_edge_uses_default_speed_or_keeps_positive_speed) {
-    Graph graph;
-    const int a = addTestNode(graph, 0.0, 0.0);
-    const int b = addTestNode(graph, 60.0, 0.0);
-    const int c = addTestNode(graph, 120.0, 0.0);
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int b = taoDinhKiemThu(doThi, 60.0, 0.0);
+    const int c = taoDinhKiemThu(doThi, 120.0, 0.0);
 
-    int defaultEdgeId = -1;
-    int customEdgeId = -1;
-    CHECK(graph.addEdge(a, b, RoadType::Main, 1.0, 0.0,
-                        defaultEdgeId));
-    CHECK_NEAR(testEdge(graph, defaultEdgeId).speedKmh, 50.0, 0);
-    CHECK_NEAR(testEdge(graph, defaultEdgeId).timeMin, 1.2, 1e-12);
+    int maCanhMacDinh = -1;
+    int maCanhTuyChinh = -1;
+    CHECK(doThi.themCanh(a, b, LoaiDuong::DuongChinh, 1.0, 0.0,
+                        maCanhMacDinh));
+    CHECK_NEAR(layCanhKiemThu(doThi, maCanhMacDinh).speedKmh, 50.0, 0);
+    CHECK_NEAR(layCanhKiemThu(doThi, maCanhMacDinh).thoiGianPhut, 1.2, 1e-12);
 
-    CHECK(graph.addEdge(b, c, RoadType::Main, 1.0, 90.0,
-                        customEdgeId));
-    CHECK_NEAR(testEdge(graph, customEdgeId).speedKmh, 90.0, 0);
-    CHECK_NEAR(testEdge(graph, customEdgeId).timeMin, 2.0 / 3.0, 1e-12);
+    CHECK(doThi.themCanh(b, c, LoaiDuong::DuongChinh, 1.0, 90.0,
+                        maCanhTuyChinh));
+    CHECK_NEAR(layCanhKiemThu(doThi, maCanhTuyChinh).speedKmh, 90.0, 0);
+    CHECK_NEAR(layCanhKiemThu(doThi, maCanhTuyChinh).thoiGianPhut, 2.0 / 3.0, 1e-12);
 }
 
 TEST_CASE(add_edge_rejects_non_finite_speed) {
-    Graph graph;
-    const int a = addTestNode(graph, 0.0, 0.0);
-    const int b = addTestNode(graph, 60.0, 0.0);
-    const double invalidSpeeds[] = {
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int b = taoDinhKiemThu(doThi, 60.0, 0.0);
+    const double cacTocDoKhongHopLe[] = {
         numeric_limits<double>::quiet_NaN(),
         numeric_limits<double>::infinity(),
         -numeric_limits<double>::infinity()
     };
 
-    for (double invalidSpeed : invalidSpeeds) {
-        int edgeId = -1;
-        CHECK(!graph.addEdge(a, b, RoadType::Main, 1.0, invalidSpeed,
-                             edgeId));
-        CHECK(graph.edgeCount() == 0);
+    for (double tocDoKhongHopLe : cacTocDoKhongHopLe) {
+        int maCanh = -1;
+        CHECK(!doThi.themCanh(a, b, LoaiDuong::DuongChinh, 1.0, tocDoKhongHopLe,
+                             maCanh));
+        CHECK(doThi.soLuongCanh() == 0);
     }
 }
 
 TEST_CASE(time_formula_three_road_types) {
-    Graph graph;
-    const int a = addTestNode(graph, 0, 0);
-    const int b = addTestNode(graph, 60, 0);
-    const int c = addTestNode(graph, 120, 0);
-    const int d = addTestNode(graph, 180, 0);
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0, 0);
+    const int b = taoDinhKiemThu(doThi, 60, 0);
+    const int c = taoDinhKiemThu(doThi, 120, 0);
+    const int d = taoDinhKiemThu(doThi, 180, 0);
 
-    const int e1 = addTestEdge(graph, a, b, RoadType::Highway);
-    const int e2 = addTestEdge(graph, b, c, RoadType::Main);
-    const int e3 = addTestEdge(graph, c, d, RoadType::Local);
+    const int e1 = taoCanhKiemThu(doThi, a, b, LoaiDuong::CaoToc);
+    const int e2 = taoCanhKiemThu(doThi, b, c, LoaiDuong::DuongChinh);
+    const int e3 = taoCanhKiemThu(doThi, c, d, LoaiDuong::DuongNoiBo);
 
-    CHECK_NEAR(testEdge(graph, e1).lengthKm, 1.0, 1e-12);
-    CHECK_NEAR(testEdge(graph, e1).timeMin, 0.75, 1e-12);
-    CHECK_NEAR(testEdge(graph, e2).timeMin, 1.20, 1e-12);
-    CHECK_NEAR(testEdge(graph, e3).timeMin, 2.00, 1e-12);
+    CHECK_NEAR(layCanhKiemThu(doThi, e1).lengthKm, 1.0, 1e-12);
+    CHECK_NEAR(layCanhKiemThu(doThi, e1).thoiGianPhut, 0.75, 1e-12);
+    CHECK_NEAR(layCanhKiemThu(doThi, e2).thoiGianPhut, 1.20, 1e-12);
+    CHECK_NEAR(layCanhKiemThu(doThi, e3).thoiGianPhut, 2.00, 1e-12);
 }
 
 TEST_CASE(invalid_graph_inputs_return_false) {
-    Graph graph;
-    int nodeId = -1;
-    int edgeId = -1;
+    DoThi doThi;
+    int maDinh = -1;
+    int maCanh = -1;
 
-    CHECK(graph.addNode(0.0, 0.0, nodeId));
-    CHECK(!graph.addNode(0.0, 0.0, nodeId));
-    CHECK(!graph.addEdge(nodeId, nodeId, RoadType::Main, 1.0, 0.0,
-                         edgeId));
-    CHECK(!graph.removeNode(999));
-    CHECK(!graph.removeEdge(999));
+    CHECK(doThi.themDinh(0.0, 0.0, maDinh));
+    CHECK(!doThi.themDinh(0.0, 0.0, maDinh));
+    CHECK(!doThi.themCanh(maDinh, maDinh, LoaiDuong::DuongChinh, 1.0, 0.0,
+                         maCanh));
+    CHECK(!doThi.xoaDinh(999));
+    CHECK(!doThi.xoaCanh(999));
 }
 
 TEST_CASE(move_node_returns_false_and_keeps_old_position_when_invalid) {
-    Graph graph;
-    const int firstNode = addTestNode(graph, 0.0, 0.0);
-    const int secondNode = addTestNode(graph, 60.0, 0.0);
-    addTestEdge(graph, firstNode, secondNode, RoadType::Main, 1.0);
-    const bool moved = graph.moveNode(firstNode, 60.0, 0.0, true);
+    DoThi doThi;
+    const int dinhDauTien = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int dinhThuHai = taoDinhKiemThu(doThi, 60.0, 0.0);
+    taoCanhKiemThu(doThi, dinhDauTien, dinhThuHai, LoaiDuong::DuongChinh, 1.0);
+    const bool moved = doThi.diChuyenDinh(dinhDauTien, 60.0, 0.0, true);
 
     CHECK(!moved);
-    CHECK_NEAR(testNode(graph, firstNode).x, 0.0, 1e-12);
-    CHECK_NEAR(testNode(graph, firstNode).y, 0.0, 1e-12);
-    CHECK(graph.checkInvariants());
+    CHECK_NEAR(layDinhKiemThu(doThi, dinhDauTien).x, 0.0, 1e-12);
+    CHECK_NEAR(layDinhKiemThu(doThi, dinhDauTien).y, 0.0, 1e-12);
+    CHECK(doThi.kiemTraBatBien());
 }
 
 TEST_CASE(remove_node_removes_all_incident_edges) {
-    Graph graph;
-    const int center = addTestNode(graph, 0, 0);
-    vector<int> leaves;
+    DoThi doThi;
+    const int center = taoDinhKiemThu(doThi, 0, 0);
+    vector<int> cacLa;
     for (int i = 0; i < 5; ++i) {
-        leaves.push_back(addTestNode(graph, 60.0 * (i + 1), 30.0));
+        cacLa.push_back(taoDinhKiemThu(doThi, 60.0 * (i + 1), 30.0));
     }
 
-    for (int leaf : leaves) {
-        addTestEdge(graph, center, leaf, RoadType::Main, 1.0 + leaf);
+    for (int la : cacLa) {
+        taoCanhKiemThu(doThi, center, la, LoaiDuong::DuongChinh, 1.0 + la);
     }
-    addTestEdge(graph, leaves[0], leaves[1], RoadType::Local, 2.0);
-    removeTestNode(graph, center);
+    taoCanhKiemThu(doThi, cacLa[0], cacLa[1], LoaiDuong::DuongNoiBo, 2.0);
+    xoaDinhKiemThu(doThi, center);
 
-    CHECK(!graph.hasNode(center));
-    CHECK(graph.edgeCount() == 1);
-    CHECK(graph.checkInvariants());
+    CHECK(!doThi.coDinh(center));
+    CHECK(doThi.soLuongCanh() == 1);
+    CHECK(doThi.kiemTraBatBien());
 }
 
 TEST_CASE(stress_random_add_remove_keeps_invariants) {
     mt19937 rng(20261130);
-    Graph graph;
-    int successfulOperations = 0;
+    DoThi doThi;
+    int soThaoTacThanhCong = 0;
 
     for (int step = 0; step < 3000; ++step) {
         const int operation = rng() % 10;
-        const vector<int> nodeIds = graph.nodeIds();
-        const int nodeCount = nodeIds.size();
+        const vector<int> danhSachMaDinh = doThi.danhSachMaDinh();
+        const int soLuongDinh = danhSachMaDinh.size();
         bool succeeded = false;
 
-        if (operation < 4 || nodeCount < 2) {
-            int newNodeId = -1;
-            succeeded = graph.addNode(rng() % 1000,
+        if (operation < 4 || soLuongDinh < 2) {
+            int maDinhMoi = -1;
+            succeeded = doThi.themDinh(rng() % 1000,
                                       rng() % 1000,
-                                      newNodeId);
+                                      maDinhMoi);
         } else if (operation < 8) {
-            const int fromIndex = rng() % nodeCount;
-            const int toIndex = rng() % nodeCount;
-            const int from = nodeIds[fromIndex];
-            const int to = nodeIds[toIndex];
-            int newEdgeId = -1;
-            const int roadCode = rng() % 3;
-            RoadType roadType = RoadType::Local;
-            if (roadCode == 1) roadType = RoadType::Main;
-            if (roadCode == 2) roadType = RoadType::Highway;
-            succeeded = graph.addEdge(from, to, roadType,
+            const int chiSoNguon = rng() % soLuongDinh;
+            const int chiSoDich = rng() % soLuongDinh;
+            const int dinhDau = danhSachMaDinh[chiSoNguon];
+            const int dinhCuoi = danhSachMaDinh[chiSoDich];
+            int maCanhMoi = -1;
+            const int maLoaiDuong = rng() % 3;
+            LoaiDuong loaiDuong = LoaiDuong::DuongNoiBo;
+            if (maLoaiDuong == 1) loaiDuong = LoaiDuong::DuongChinh;
+            if (maLoaiDuong == 2) loaiDuong = LoaiDuong::CaoToc;
+            succeeded = doThi.themCanh(dinhDau, dinhCuoi, loaiDuong,
                                       0.1 + (rng() % 100) / 10.0, 0.0,
-                                      newEdgeId);
+                                      maCanhMoi);
         } else if (operation == 8) {
-            succeeded = graph.removeNode(nodeIds[rng() % nodeCount]);
+            succeeded = doThi.xoaDinh(danhSachMaDinh[rng() % soLuongDinh]);
         } else {
-            const vector<int> edgeIds = graph.edgeIds();
-            const int edgeCount = edgeIds.size();
-            if (edgeCount > 0) {
-                const int edgeIndex = rng() % edgeCount;
-                succeeded = graph.removeEdge(edgeIds[edgeIndex]);
+            const vector<int> layDanhSachMaCanh = doThi.layDanhSachMaCanh();
+            const int soLuongCanh = layDanhSachMaCanh.size();
+            if (soLuongCanh > 0) {
+                const int chiSoCanh = rng() % soLuongCanh;
+                succeeded = doThi.xoaCanh(layDanhSachMaCanh[chiSoCanh]);
             }
         }
 
         if (succeeded) {
-            ++successfulOperations;
+            ++soThaoTacThanhCong;
         }
 
-        if (!graph.checkInvariants()) {
+        if (!doThi.kiemTraBatBien()) {
             CHECK(false);
             return;
         }
     }
 
-    CHECK(successfulOperations > 1000);
+    CHECK(soThaoTacThanhCong > 1000);
 }
 
 TEST_MAIN("Phase 1 - Core Graph")

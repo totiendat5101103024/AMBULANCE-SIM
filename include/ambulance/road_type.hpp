@@ -2,19 +2,19 @@
 #pragma once
 
 #include <string>
-const double PX_PER_KM = 60.0;
-const double KM_PER_PX = 1.0 / PX_PER_KM;
-const double MINUTES_PER_HOUR = 60.0;
+const double SO_PIXEL_MOI_KM = 60.0;
+const double SO_KM_MOI_PIXEL = 1.0 / SO_PIXEL_MOI_KM;
+const double SO_PHUT_MOI_GIO = 60.0;
 
-enum class RoadType {
-    Local = 0,
-    Main = 1,
-    Highway = 2
+enum class LoaiDuong {
+    DuongNoiBo = 0,
+    DuongChinh = 1,
+    CaoToc = 2
 };
 
-double defaultSpeedKmh(RoadType type);
-bool roadTypeFromString(const std::string& name, RoadType& out);
+double tocDoMacDinhKmH(LoaiDuong loai);
+bool docLoaiDuongTuChuoi(const std::string& layTen, LoaiDuong& out);
 
-double pixelsToKm(double distPx);
-double travelTimeHours(double lengthKm, double speedKmh);
-double travelTimeMinutes(double lengthKm, double speedKmh);
+double doiPixelSangKm(double khoangCachPixel);
+double tinhThoiGianDiGio(double lengthKm, double speedKmh);
+double tinhThoiGianDiPhut(double lengthKm, double speedKmh);

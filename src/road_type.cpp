@@ -3,45 +3,45 @@
 using namespace std;
 
 
-double defaultSpeedKmh(RoadType type) {
-    switch (type) {
-        case RoadType::Local:
+double tocDoMacDinhKmH(LoaiDuong loai) {
+    switch (loai) {
+        case LoaiDuong::DuongNoiBo:
             return 30.0;
-        case RoadType::Main:
+        case LoaiDuong::DuongChinh:
             return 50.0;
-        case RoadType::Highway:
+        case LoaiDuong::CaoToc:
             return 80.0;
     }
     return 0.0;
 }
 
-bool roadTypeFromString(const string& name, RoadType& out) {
-    if (name == "local") {
-        out = RoadType::Local;
+bool docLoaiDuongTuChuoi(const string& layTen, LoaiDuong& loaiDuongKetQua) {
+    if (layTen == "local") {
+        loaiDuongKetQua = LoaiDuong::DuongNoiBo;
         return true;
     }
 
-    if (name == "main") {
-        out = RoadType::Main;
+    if (layTen == "main") {
+        loaiDuongKetQua = LoaiDuong::DuongChinh;
         return true;
     }
 
-    if (name == "highway") {
-        out = RoadType::Highway;
+    if (layTen == "highway") {
+        loaiDuongKetQua = LoaiDuong::CaoToc;
         return true;
     }
 
     return false;
 }
 
-double pixelsToKm(double distPx) {
-    return distPx * KM_PER_PX;
+double doiPixelSangKm(double khoangCachPixel) {
+    return khoangCachPixel * SO_KM_MOI_PIXEL;
 }
 
-double travelTimeHours(double lengthKm, double speedKmh) {
+double tinhThoiGianDiGio(double lengthKm, double speedKmh) {
     return lengthKm / speedKmh;
 }
 
-double travelTimeMinutes(double lengthKm, double speedKmh) {
-    return (lengthKm / speedKmh) * MINUTES_PER_HOUR;
+double tinhThoiGianDiPhut(double lengthKm, double speedKmh) {
+    return (lengthKm / speedKmh) * SO_PHUT_MOI_GIO;
 }
