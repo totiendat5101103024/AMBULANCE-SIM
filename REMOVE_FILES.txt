@@ -1,2 +1,0 @@
-Cac file can xoa sau khi giai nen ZIP (unzip khong tu xoa file cu):
-- web/js/canvas/bg_image.js
