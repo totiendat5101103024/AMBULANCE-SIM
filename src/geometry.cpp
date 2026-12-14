@@ -28,50 +28,37 @@ Diem nhanDiem(Diem diem, double giaTri) {
 double tichVoHuong(Diem a, Diem b) {
     double tichX = a.x * b.x;
     double tichY = a.y * b.y;
-    double result = tichX + tichY;
-    return result;
+    return tichX + tichY;
 }
 
 double tichCoHuong(Diem a, Diem b) {
     double tichCheoThuNhat = a.x * b.y;
     double tichCheoThuHai = a.y * b.x;
-    double result = tichCheoThuNhat - tichCheoThuHai;
-    return result;
+    return tichCheoThuNhat - tichCheoThuHai;
 }
 
 double tichCoHuong(Diem goc, Diem a, Diem b) {
     Diem vectorOA = truDiem(a, goc);
     Diem vectorOB = truDiem(b, goc);
-    double result = tichCoHuong(vectorOA, vectorOB);
-    return result;
+    return tichCoHuong(vectorOA, vectorOB);
 }
 
 double khoangCach(Diem a, Diem b) {
     double dx = a.x - b.x;
     double dy = a.y - b.y;
-    double binhPhuongDx = dx * dx;
-    double binhPhuongDy = dy * dy;
-    double tongBinhPhuong = binhPhuongDx + binhPhuongDy;
-    double result = sqrt(tongBinhPhuong);
-    return result;
+    return sqrt(dx*dx + dy*dy);
 }
 
 bool cungMotDiem(Diem a, Diem b, double eps) {
     double dist = khoangCach(a, b);
-    bool result = dist < eps;
-    return result;
+    return dist < eps;
 }
 
 double khoangCachCoDauToiDuongThang(Diem a, Diem b, Diem p) {
     double chieuDaiAB = khoangCach(a, b);
-    if (chieuDaiAB < EPS) {
-        double result = khoangCach(a, p);
-        return result;
-    }
+    if (chieuDaiAB < EPS) return khoangCach(a, p);
 
-    double tichCoHuongAP = tichCoHuong(a, b, p);
-    double result = tichCoHuongAP / chieuDaiAB;
-    return result;
+    return tichCoHuong(a, b, p) / chieuDaiAB;
 }
 
 double thamSoHinhChieu(Diem a, Diem b, Diem p) {
@@ -79,28 +66,22 @@ double thamSoHinhChieu(Diem a, Diem b, Diem p) {
     Diem vectorAP = truDiem(p, a);
     double doDaiABBinhPhuong = tichVoHuong(vectorAB, vectorAB);
 
-    if (doDaiABBinhPhuong < EPS * EPS) {
-        return 0.0;
-    }
+    if (doDaiABBinhPhuong < EPS * EPS) return 0.0;
 
-    double tichChieu = tichVoHuong(vectorAP, vectorAB);
-    double result = tichChieu / doDaiABBinhPhuong;
-    return result;
+    return tichVoHuong(vectorAP, vectorAB) / doDaiABBinhPhuong;
 }
 
-KetQuaDiemGanNhat diemGanNhatTrenDoan(Diem a, Diem b, Diem p) {
+KetQuaDiemGanNhat diemGanNhatTrenDoan(Diem a, Diem b, Diem p)
+{
     KetQuaDiemGanNhat result;
 
-    double thamSoChuaKep = thamSoHinhChieu(a, b, p);
-    if (thamSoChuaKep < 0.0) {
-        result.lambda = 0.0;
-    } else if (thamSoChuaKep > 1.0) {
-        result.lambda = 1.0;
-    } else {
-        result.lambda = thamSoChuaKep;
-    }
+    double thamSoChuaKep = thamSoHinhChieu(a,b,p);
+    
+    if (thamSoChuaKep < 0.0) result.lambda = 0.0;
+    else if (thamSoChuaKep > 1.0) result.lambda = 1.0;
+    else result.lambda = thamSoChuaKep;
 
-    Diem vectorAB = truDiem(b, a);
+    Diem vectorAB = truDiem(b,a);
     Diem doanTuA = nhanDiem(vectorAB, result.lambda);
     result.diem = congDiem(a, doanTuA);
     result.dist = khoangCach(p, result.diem);
@@ -108,40 +89,22 @@ KetQuaDiemGanNhat diemGanNhatTrenDoan(Diem a, Diem b, Diem p) {
     return result;
 }
 
-bool diemNamTrongLongDoan(
-    Diem a,
-    Diem b,
-    Diem p,
-    double* lambdaRa,
-    double saiSoChoPhep
-) {
-    double chieuDaiAB = khoangCach(a, b);
-    if (chieuDaiAB < EPS) {
-        return false;
-    }
+bool diemNamTrongLongDoan(Diem a, Diem b, Diem p, double* lambdaRa, double saiSoChoPhep)
+{
+    double chieuDaiAB = khoangCach(a,b);
+    if (chieuDaiAB < EPS) return false;
 
-    double khoangCachCoDau = khoangCachCoDauToiDuongThang(a, b, p);
+    double khoangCachCoDau = khoangCachCoDauToiDuongThang(a,b,p);
     double khoangCachTuyetDoi = fabs(khoangCachCoDau);
-    if (khoangCachTuyetDoi > saiSoChoPhep) {
-        return false;
-    }
+    if (khoangCachTuyetDoi > saiSoChoPhep) return false;
 
-    double lambda = thamSoHinhChieu(a, b, p);
+    double lambda = thamSoHinhChieu(a,b,p);
     double khoangCachTuDauA = lambda * chieuDaiAB;
-    double phanConLaiCuaLambda = 1.0 - lambda;
-    double khoangCachTuDauB = phanConLaiCuaLambda * chieuDaiAB;
+    double khoangCachTuDauB = (1.0 - lambda) * chieuDaiAB;
 
-    if (khoangCachTuDauA <= saiSoChoPhep) {
-        return false;
-    }
-    if (khoangCachTuDauB <= saiSoChoPhep) {
-        return false;
-    }
-
-    if (lambdaRa != nullptr) {
-        *lambdaRa = lambda;
-    }
-
+    if (khoangCachTuDauA <= saiSoChoPhep) return false;
+    if (khoangCachTuDauB <= saiSoChoPhep) return false;
+    if (lambdaRa != nullptr) *lambdaRa = lambda;
     return true;
 }
 
