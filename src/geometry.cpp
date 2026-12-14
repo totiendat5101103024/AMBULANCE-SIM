@@ -26,72 +26,72 @@ Diem nhanDiem(Diem diem, double giaTri) {
 }
 
 double tichVoHuong(Diem a, Diem b) {
-    const double tichX = a.x * b.x;
-    const double tichY = a.y * b.y;
-    const double result = tichX + tichY;
+    double tichX = a.x * b.x;
+    double tichY = a.y * b.y;
+    double result = tichX + tichY;
     return result;
 }
 
 double tichCoHuong(Diem a, Diem b) {
-    const double tichCheoThuNhat = a.x * b.y;
-    const double tichCheoThuHai = a.y * b.x;
-    const double result = tichCheoThuNhat - tichCheoThuHai;
+    double tichCheoThuNhat = a.x * b.y;
+    double tichCheoThuHai = a.y * b.x;
+    double result = tichCheoThuNhat - tichCheoThuHai;
     return result;
 }
 
 double tichCoHuong(Diem goc, Diem a, Diem b) {
-    const Diem vectorOA = truDiem(a, goc);
-    const Diem vectorOB = truDiem(b, goc);
-    const double result = tichCoHuong(vectorOA, vectorOB);
+    Diem vectorOA = truDiem(a, goc);
+    Diem vectorOB = truDiem(b, goc);
+    double result = tichCoHuong(vectorOA, vectorOB);
     return result;
 }
 
 double khoangCach(Diem a, Diem b) {
-    const double dx = a.x - b.x;
-    const double dy = a.y - b.y;
-    const double binhPhuongDx = dx * dx;
-    const double binhPhuongDy = dy * dy;
-    const double tongBinhPhuong = binhPhuongDx + binhPhuongDy;
-    const double result = sqrt(tongBinhPhuong);
+    double dx = a.x - b.x;
+    double dy = a.y - b.y;
+    double binhPhuongDx = dx * dx;
+    double binhPhuongDy = dy * dy;
+    double tongBinhPhuong = binhPhuongDx + binhPhuongDy;
+    double result = sqrt(tongBinhPhuong);
     return result;
 }
 
 bool cungMotDiem(Diem a, Diem b, double eps) {
-    const double dist = khoangCach(a, b);
-    const bool result = dist < eps;
+    double dist = khoangCach(a, b);
+    bool result = dist < eps;
     return result;
 }
 
 double khoangCachCoDauToiDuongThang(Diem a, Diem b, Diem p) {
-    const double chieuDaiAB = khoangCach(a, b);
+    double chieuDaiAB = khoangCach(a, b);
     if (chieuDaiAB < EPS) {
-        const double result = khoangCach(a, p);
+        double result = khoangCach(a, p);
         return result;
     }
 
-    const double tichCoHuongAP = tichCoHuong(a, b, p);
-    const double result = tichCoHuongAP / chieuDaiAB;
+    double tichCoHuongAP = tichCoHuong(a, b, p);
+    double result = tichCoHuongAP / chieuDaiAB;
     return result;
 }
 
 double thamSoHinhChieu(Diem a, Diem b, Diem p) {
-    const Diem vectorAB = truDiem(b, a);
-    const Diem vectorAP = truDiem(p, a);
-    const double doDaiABBinhPhuong = tichVoHuong(vectorAB, vectorAB);
+    Diem vectorAB = truDiem(b, a);
+    Diem vectorAP = truDiem(p, a);
+    double doDaiABBinhPhuong = tichVoHuong(vectorAB, vectorAB);
 
     if (doDaiABBinhPhuong < EPS * EPS) {
         return 0.0;
     }
 
-    const double tichChieu = tichVoHuong(vectorAP, vectorAB);
-    const double result = tichChieu / doDaiABBinhPhuong;
+    double tichChieu = tichVoHuong(vectorAP, vectorAB);
+    double result = tichChieu / doDaiABBinhPhuong;
     return result;
 }
 
 KetQuaDiemGanNhat diemGanNhatTrenDoan(Diem a, Diem b, Diem p) {
     KetQuaDiemGanNhat result;
 
-    const double thamSoChuaKep = thamSoHinhChieu(a, b, p);
+    double thamSoChuaKep = thamSoHinhChieu(a, b, p);
     if (thamSoChuaKep < 0.0) {
         result.lambda = 0.0;
     } else if (thamSoChuaKep > 1.0) {
@@ -100,8 +100,8 @@ KetQuaDiemGanNhat diemGanNhatTrenDoan(Diem a, Diem b, Diem p) {
         result.lambda = thamSoChuaKep;
     }
 
-    const Diem vectorAB = truDiem(b, a);
-    const Diem doanTuA = nhanDiem(vectorAB, result.lambda);
+    Diem vectorAB = truDiem(b, a);
+    Diem doanTuA = nhanDiem(vectorAB, result.lambda);
     result.diem = congDiem(a, doanTuA);
     result.dist = khoangCach(p, result.diem);
 
@@ -115,21 +115,21 @@ bool diemNamTrongLongDoan(
     double* lambdaRa,
     double saiSoChoPhep
 ) {
-    const double chieuDaiAB = khoangCach(a, b);
+    double chieuDaiAB = khoangCach(a, b);
     if (chieuDaiAB < EPS) {
         return false;
     }
 
-    const double khoangCachCoDau = khoangCachCoDauToiDuongThang(a, b, p);
-    const double khoangCachTuyetDoi = fabs(khoangCachCoDau);
+    double khoangCachCoDau = khoangCachCoDauToiDuongThang(a, b, p);
+    double khoangCachTuyetDoi = fabs(khoangCachCoDau);
     if (khoangCachTuyetDoi > saiSoChoPhep) {
         return false;
     }
 
-    const double lambda = thamSoHinhChieu(a, b, p);
-    const double khoangCachTuDauA = lambda * chieuDaiAB;
-    const double phanConLaiCuaLambda = 1.0 - lambda;
-    const double khoangCachTuDauB = phanConLaiCuaLambda * chieuDaiAB;
+    double lambda = thamSoHinhChieu(a, b, p);
+    double khoangCachTuDauA = lambda * chieuDaiAB;
+    double phanConLaiCuaLambda = 1.0 - lambda;
+    double khoangCachTuDauB = phanConLaiCuaLambda * chieuDaiAB;
 
     if (khoangCachTuDauA <= saiSoChoPhep) {
         return false;
@@ -146,43 +146,43 @@ bool diemNamTrongLongDoan(
 }
 
 bool diemNamTrenDoan(Diem a, Diem b, Diem p, double saiSoChoPhep) {
-    const bool ganDauA = cungMotDiem(a, p, saiSoChoPhep);
-    const bool ganDauB = cungMotDiem(b, p, saiSoChoPhep);
+    bool ganDauA = cungMotDiem(a, p, saiSoChoPhep);
+    bool ganDauB = cungMotDiem(b, p, saiSoChoPhep);
 
     if (ganDauA || ganDauB) {
         return true;
     }
 
-    const bool namTrongLongDoan = diemNamTrongLongDoan(
+    bool namTrongLongDoan = diemNamTrongLongDoan(
         a, b, p, nullptr, saiSoChoPhep
     );
     return namTrongLongDoan;
 }
 
 bool traiDauRoRang(double u, double v) {
-    const bool truongHopDuongAm = u > EPS && v < -EPS;
-    const bool truongHopAmDuong = u < -EPS && v > EPS;
-    const bool result = truongHopDuongAm || truongHopAmDuong;
+    bool truongHopDuongAm = u > EPS && v < -EPS;
+    bool truongHopAmDuong = u < -EPS && v > EPS;
+    bool result = truongHopDuongAm || truongHopAmDuong;
     return result;
 }
 
 KetQuaGiaoHaiDoanThang giaoHaiDuongThang(Diem a, Diem b, Diem c, Diem d) {
     KetQuaGiaoHaiDoanThang result;
 
-    const double chieuDaiAB = khoangCach(a, b);
-    const double chieuDaiCD = khoangCach(c, d);
+    double chieuDaiAB = khoangCach(a, b);
+    double chieuDaiCD = khoangCach(c, d);
     if (chieuDaiAB < EPS || chieuDaiCD < EPS) {
         return result;
     }
 
-    const double d1 = khoangCachCoDauToiDuongThang(a, b, c);
-    const double d2 = khoangCachCoDauToiDuongThang(a, b, d);
-    const double d3 = khoangCachCoDauToiDuongThang(c, d, a);
-    const double d4 = khoangCachCoDauToiDuongThang(c, d, b);
+    double d1 = khoangCachCoDauToiDuongThang(a, b, c);
+    double d2 = khoangCachCoDauToiDuongThang(a, b, d);
+    double d3 = khoangCachCoDauToiDuongThang(c, d, a);
+    double d4 = khoangCachCoDauToiDuongThang(c, d, b);
 
-    const double triTuyetDoiD1 = fabs(d1);
-    const double triTuyetDoiD2 = fabs(d2);
-    const bool haiDiemCungNamTrenDuongThang =
+    double triTuyetDoiD1 = fabs(d1);
+    double triTuyetDoiD2 = fabs(d2);
+    bool haiDiemCungNamTrenDuongThang =
         triTuyetDoiD1 <= EPS && triTuyetDoiD2 <= EPS;
 
     if (haiDiemCungNamTrenDuongThang) {
@@ -209,16 +209,16 @@ KetQuaGiaoHaiDoanThang giaoHaiDuongThang(Diem a, Diem b, Diem c, Diem d) {
             hi = 1.0;
         }
 
-        const double doChongLanTheoLambda = hi - lo;
-        const double chieuDaiChongLan = doChongLanTheoLambda * chieuDaiAB;
+        double doChongLanTheoLambda = hi - lo;
+        double chieuDaiChongLan = doChongLanTheoLambda * chieuDaiAB;
 
         if (chieuDaiChongLan > EPS) {
             result.quanHe = QuanHeDoanThang::ChongLan;
         } else if (chieuDaiChongLan >= -EPS) {
             result.quanHe = QuanHeDoanThang::ChamDauMut;
 
-            const Diem vectorAB = truDiem(b, a);
-            const Diem doanTuA = nhanDiem(vectorAB, lo);
+            Diem vectorAB = truDiem(b, a);
+            Diem doanTuA = nhanDiem(vectorAB, lo);
             result.diem = congDiem(a, doanTuA);
             result.lambda = lo;
         }
@@ -226,25 +226,25 @@ KetQuaGiaoHaiDoanThang giaoHaiDuongThang(Diem a, Diem b, Diem c, Diem d) {
         return result;
     }
 
-    const bool giaoBenTrongAB = traiDauRoRang(d1, d2);
-    const bool giaoBenTrongCD = traiDauRoRang(d3, d4);
+    bool giaoBenTrongAB = traiDauRoRang(d1, d2);
+    bool giaoBenTrongCD = traiDauRoRang(d3, d4);
     if (giaoBenTrongAB && giaoBenTrongCD) {
         result.quanHe = QuanHeDoanThang::CatTrong;
 
-        const double tuSoLambda = d3;
-        const double mauSoLambda = d3 - d4;
-        const double tuSoMu = d1;
-        const double mauSoMu = d1 - d2;
+        double tuSoLambda = d3;
+        double mauSoLambda = d3 - d4;
+        double tuSoMu = d1;
+        double mauSoMu = d1 - d2;
         result.lambda = tuSoLambda / mauSoLambda;
         result.mu = tuSoMu / mauSoMu;
 
-        const Diem vectorAB = truDiem(b, a);
-        const Diem doanTuA = nhanDiem(vectorAB, result.lambda);
+        Diem vectorAB = truDiem(b, a);
+        Diem doanTuA = nhanDiem(vectorAB, result.lambda);
         result.diem = congDiem(a, doanTuA);
         return result;
     }
 
-    const bool diemCNamTrenAB = diemNamTrenDoan(a, b, c);
+    bool diemCNamTrenAB = diemNamTrenDoan(a, b, c);
     if (diemCNamTrenAB) {
         result.quanHe = QuanHeDoanThang::ChamDauMut;
         result.diem = c;
@@ -252,7 +252,7 @@ KetQuaGiaoHaiDoanThang giaoHaiDuongThang(Diem a, Diem b, Diem c, Diem d) {
         return result;
     }
 
-    const bool diemDNamTrenAB = diemNamTrenDoan(a, b, d);
+    bool diemDNamTrenAB = diemNamTrenDoan(a, b, d);
     if (diemDNamTrenAB) {
         result.quanHe = QuanHeDoanThang::ChamDauMut;
         result.diem = d;
@@ -260,7 +260,7 @@ KetQuaGiaoHaiDoanThang giaoHaiDuongThang(Diem a, Diem b, Diem c, Diem d) {
         return result;
     }
 
-    const bool diemANamTrenCD = diemNamTrenDoan(c, d, a);
+    bool diemANamTrenCD = diemNamTrenDoan(c, d, a);
     if (diemANamTrenCD) {
         result.quanHe = QuanHeDoanThang::ChamDauMut;
         result.diem = a;
@@ -268,7 +268,7 @@ KetQuaGiaoHaiDoanThang giaoHaiDuongThang(Diem a, Diem b, Diem c, Diem d) {
         return result;
     }
 
-    const bool diemBNamTrenCD = diemNamTrenDoan(c, d, b);
+    bool diemBNamTrenCD = diemNamTrenDoan(c, d, b);
     if (diemBNamTrenCD) {
         result.quanHe = QuanHeDoanThang::ChamDauMut;
         result.diem = b;
