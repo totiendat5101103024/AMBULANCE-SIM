@@ -256,13 +256,13 @@ export async function chayDieuPhoiThamLam(doThiDieuPhoi, danhSachTram, danhSachT
 
   const danhSachLoTrinh = phanHoi.routes.map((loTrinh) => {
     const taiNanTuongUng = danhSachTaiNan.find(
-      (item) => item.maDinhLoTrinh === loTrinh.maDinhTaiNan
+      (item) => item.maDinhLoTrinh === loTrinh.accidentNodeId
     );
 
     return {
       maXe: loTrinh.vehicleId,
       maTram: loTrinh.stationNodeId,
-      maDinhTaiNan: loTrinh.maDinhTaiNan,
+      maDinhTaiNan: loTrinh.accidentNodeId,
       taiNan: taiNanTuongUng?.taiNan || null,
       duongDi: taoDuongDiDeVe(doThiDieuPhoi, loTrinh),
     };
