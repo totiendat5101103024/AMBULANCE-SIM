@@ -4,7 +4,6 @@
 #include <map>
 #include <set>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "ambulance/geometry.hpp"
@@ -32,7 +31,6 @@ struct Canh
     LoaiDuong loai = LoaiDuong::DuongNoiBo;
     double speedKmh = 30.0;
     double lengthKm = 0.0;
-    double thoiGianGio = 0.0;
     double thoiGianPhut = 0.0;
 
     int layDinhConLai(int maDinh) const
@@ -42,12 +40,6 @@ struct Canh
     }
 };
 
-struct KetQuaThemDuong {
-    std::vector<int> cacCanhDaTao;
-    std::vector<int> cacDinhDaTao;
-    std::vector<int> cacDinhDaGop;
-    std::vector<int> cacCanhDaXoa;
-};
 
 class DoThi {
 private:
@@ -59,7 +51,6 @@ private:
     int maDinhTiepTheo_ = 0;
     int maCanhTiepTheo_ = 0;
     int demNhanTuDong_ = 0;
-    int demGiaoLo_ = 0;
 public:
     // Cac ham thay doi do thi tra ve true neu thanh cong, false neu that bai.
     bool themDinh(double toaDoX, double toaDoY, int& maDinhMoi);
@@ -78,9 +69,6 @@ public:
                          double chieuDaiKm, double thoiGianPhut, int& maCanhMoi);
     bool xoaCanh(int maCanh);
 
-    bool themDuong(int dinhDau, int dinhCuoi, LoaiDuong loaiDuong,
-                 double chieuDaiKm, double tocDoKmH, double banKinhGop,
-                 KetQuaThemDuong& ketQua);
 
     // Cac ham doc du lieu cung tra ve bool de tranh truy cap phan tu khong ton tai.
     bool layDinh(int maDinh, Dinh& ketQua) const;
@@ -97,10 +85,6 @@ public:
     int soLuongDinh() const { return danhSachDinh_.size(); }
     int soLuongCanh() const { return danhSachCanh_.size(); }
 
-    int timDinhGan(Diem diem, double banKinh) const;
-    bool tachCanhTaiDinh(int maCanh, int maDinh, std::pair<int, int>& cacCanhMoi,
-                     bool tinhLaiTuToaDo);
-    std::string nhanGiaoLoTiepTheo();
 
     bool kiemTraBatBien() const;
     void xoaDuLieu();

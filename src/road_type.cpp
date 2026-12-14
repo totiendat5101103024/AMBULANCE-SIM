@@ -38,9 +38,6 @@ double doiPixelSangKm(double khoangCachPixel) {
     return khoangCachPixel * SO_KM_MOI_PIXEL;
 }
 
-double tinhThoiGianDiGio(double lengthKm, double speedKmh) {
-    return lengthKm / speedKmh;
-}
 
 double tinhThoiGianDiPhut(double lengthKm, double speedKmh) {
     return (lengthKm / speedKmh) * SO_PHUT_MOI_GIO;

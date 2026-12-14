@@ -25,17 +25,6 @@ inline int taoCanhKiemThu(DoThi& doThi, int dinhDau, int dinhCuoi, LoaiDuong loa
     return maCanh;
 }
 
-inline KetQuaThemDuong taoDuongKiemThu(DoThi& doThi, int dinhDau, int dinhCuoi,
-                                      LoaiDuong loai, double lengthKm = 0.0,
-                                      double speedKmh = 0.0,
-                                      double banKinhGop = BAN_KINH_GOP) {
-    KetQuaThemDuong result;
-    if (!doThi.themDuong(dinhDau, dinhCuoi, loai, lengthKm, speedKmh, banKinhGop, result)) {
-        std::cerr << "Test setup failed: addRoad" << std::endl;
-        std::abort();
-    }
-    return result;
-}
 
 inline Dinh layDinhKiemThu(const DoThi& doThi, int maDinh) {
     Dinh result;

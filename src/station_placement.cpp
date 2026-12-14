@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "ambulance/road_type.hpp"
 #include "ambulance/shortest_path.hpp"
 
 using namespace std;
@@ -98,7 +97,7 @@ bool tinhViTriDatTramChinhXac(const DoThi& doThi, int soTramCanDat,
     }
 
     ketQua.chinhXac = true;
-    ketQua.thoiGianLonNhatPhut = thoiGianXaNhatTotNhat * SO_PHUT_MOI_GIO;
+    ketQua.thoiGianLonNhatPhut = thoiGianXaNhatTotNhat;
 
     for (int chiSoTram : phuongAnTotNhat) {
         ketQua.danhSachMaTram.push_back(maTranThoiGian.danhSachMaDinh[chiSoTram]);
@@ -121,7 +120,7 @@ bool tinhViTriDatTramChinhXac(const DoThi& doThi, int soTramCanDat,
         PhanCongTram phanCong;
         phanCong.maDinh = maTranThoiGian.danhSachMaDinh[chiSoDinh];
         phanCong.maTram = maTramGanNhat;
-        phanCong.thoiGianPhut = thoiGianGanNhat * SO_PHUT_MOI_GIO;
+        phanCong.thoiGianPhut = thoiGianGanNhat;
         ketQua.danhSachPhanCong.push_back(phanCong);
     }
 

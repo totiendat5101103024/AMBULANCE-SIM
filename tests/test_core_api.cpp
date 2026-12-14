@@ -90,8 +90,8 @@ TEST_CASE(distance_matrix_is_minutes_and_symmetric) {
     CHECK(laThanhCong(maTran));
     CHECK(coKhoa(maTran, "\"unit\":\"min\""));
     CHECK(coKhoa(maTran, "\"nodeIds\":[0,1,2,3]"));
-    CHECK(coKhoa(maTran, "[0,2,4,3]"));
-    CHECK(coKhoa(maTran, "[2,0,2,3]"));
+    CHECK(coKhoa(maTran, "[0.0,2.0,4.0,3.0]"));
+    CHECK(coKhoa(maTran, "[2.0,0.0,2.0,3.0]"));
 }
 
 TEST_CASE(distance_matrix_writes_null_for_unreachable_pairs) {
@@ -111,9 +111,9 @@ TEST_CASE(distance_matrix_writes_null_for_unreachable_pairs) {
     const string maTran = api.maTranKhoangCach();
     CHECK(laThanhCong(maTran));
     // 0 <-> 1 hữu hạn, 0 <-> 2 và 1 <-> 2 phải là null, không phải Infinity/NaN.
-    CHECK(coKhoa(maTran, "[0,1,null]"));
-    CHECK(coKhoa(maTran, "[1,0,null]"));
-    CHECK(coKhoa(maTran, "[null,null,0]"));
+    CHECK(coKhoa(maTran, "[0.0,1.0,null]"));
+    CHECK(coKhoa(maTran, "[1.0,0.0,null]"));
+    CHECK(coKhoa(maTran, "[null,null,0.0]"));
     CHECK(!coKhoa(maTran, "Infinity"));
     CHECK(!coKhoa(maTran, "NaN"));
 
@@ -288,6 +288,52 @@ TEST_CASE(reset_clears_loaded_state) {
 
 TEST_CASE(backend_marker_is_wasm_cpp) {
     CHECK(coKhoa(CoreApi::layNenTang(), "\"backend\":\"wasm-cpp\""));
+}
+
+
+TEST_CASE(load_graph_preserves_non_contiguous_payload_ids) {
+    CoreApi api;
+    const string duLieu = R"JSON({
+      "nodes": [
+        {"id": 100, "x": 0, "y": 0, "label": "A"},
+        {"id": 5, "x": 10, "y": 0, "label": "B"},
+        {"id": 42, "x": 20, "y": 0, "label": "C"}
+      ],
+      "edges": [
+        {"id": 700, "u": 100, "v": 5, "lengthKm": 1.0, "timeMin": 1.5, "roadType": "main"},
+        {"id": 900, "u": 5, "v": 42, "lengthKm": 1.0, "timeMin": 2.5, "roadType": "main"}
+      ]
+    })JSON";
+
+    const string loaded = api.napDoThi(duLieu);
+    CHECK(laThanhCong(loaded));
+    CHECK(coKhoa(loaded, "\"nodeIds\":[100,5,42]"));
+    CHECK(coKhoa(loaded, "\"edgeIds\":[700,900]"));
+
+    const string duongDi = api.timDuongDiNganNhat(100, 42);
+    CHECK(laThanhCong(duongDi));
+    CHECK(coKhoa(duongDi, "\"timeMin\":4"));
+    CHECK(coKhoa(duongDi, "\"nodes\":[100,5,42]"));
+    CHECK(coKhoa(duongDi, "\"edges\":[700,900]"));
+}
+
+TEST_CASE(greedy_dispatch_keeps_existing_assigned_patient_count) {
+    CoreApi api = taoApi();
+    const string duLieuDauVao = R"JSON({
+      "stations": [
+        {"nodeId": 0, "capacity": 2, "available": 1},
+        {"nodeId": 2, "capacity": 1, "available": 0}
+      ],
+      "accidents": [
+        {"nodeId": 1, "totalPatients": 3, "rescuedCount": 1, "assignedCount": 1}
+      ]
+    })JSON";
+
+    const string result = api.chayDieuPhoiThamLam(duLieuDauVao);
+    CHECK(laThanhCong(result));
+    CHECK(coKhoa(result, "\"assigned\":1"));
+    CHECK(coKhoa(result, "\"assignedTotal\":2"));
+    CHECK(coKhoa(result, "\"unserved\":0"));
 }
 
 TEST_MAIN("Core API - JSON contract")

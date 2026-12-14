@@ -41,10 +41,6 @@ string DoThi::nhanTuDongTiepTheo() {
     }
 }
 
-string DoThi::nhanGiaoLoTiepTheo() {
-    ++demGiaoLo_;
-    return "I" + to_string(demGiaoLo_);
-}
 
 bool DoThi::themDinh(double toaDoX, double toaDoY, int& maDinhMoi) {
     return themDinh(toaDoX, toaDoY, nhanTuDongTiepTheo(), false, maDinhMoi);
@@ -113,7 +109,6 @@ bool DoThi::diChuyenDinh(int maDinh, double toaDoX, double toaDoY, bool tinhLaiC
             const double khoangCachPixel = khoangCach(dinhDau.layToaDo(), dinhCuoi.layToaDo());
 
             canh.lengthKm = max(1e-4, doiPixelSangKm(khoangCachPixel));
-            canh.thoiGianGio = tinhThoiGianDiGio(canh.lengthKm, canh.speedKmh);
             canh.thoiGianPhut = tinhThoiGianDiPhut(canh.lengthKm, canh.speedKmh);
         }
     }
@@ -181,7 +176,6 @@ bool DoThi::themCanh(int dinhDau, int dinhCuoi, LoaiDuong loaiDuong, double chie
     canhMoi.loai = loaiDuong;
     canhMoi.speedKmh = tocDoKmH;
     canhMoi.lengthKm = chieuDaiKm;
-    canhMoi.thoiGianGio = tinhThoiGianDiGio(chieuDaiKm, tocDoKmH);
     canhMoi.thoiGianPhut = tinhThoiGianDiPhut(chieuDaiKm, tocDoKmH);
 
     danhSachCanh_[canhMoi.id] = canhMoi;
@@ -213,8 +207,7 @@ bool DoThi::themCanhCoThoiGian(int dinhDau, int dinhCuoi, LoaiDuong loaiDuong, d
         return false;
     }
 
-    const double thoiGianGio = thoiGianPhut / SO_PHUT_MOI_GIO;
-    const double tocDoKmH = chieuDaiKm / thoiGianGio;
+    const double tocDoKmH = chieuDaiKm * SO_PHUT_MOI_GIO / thoiGianPhut;
     if (!isfinite(tocDoKmH) || tocDoKmH <= 0.0) {
         return false;
     }
@@ -226,7 +219,6 @@ bool DoThi::themCanhCoThoiGian(int dinhDau, int dinhCuoi, LoaiDuong loaiDuong, d
     canhMoi.loai = loaiDuong;
     canhMoi.speedKmh = tocDoKmH;
     canhMoi.lengthKm = chieuDaiKm;
-    canhMoi.thoiGianGio = thoiGianGio;
     canhMoi.thoiGianPhut = thoiGianPhut;
 
     danhSachCanh_[canhMoi.id] = canhMoi;
@@ -339,20 +331,6 @@ vector<int> DoThi::layDanhSachMaCanh() const {
     return danhSachMa;
 }
 
-int DoThi::timDinhGan(Diem diem, double banKinh) const {
-    int maDinhGanNhat = -1;
-    double khoangCachGanNhat = banKinh;
-
-    for (const auto& phanTu : danhSachDinh_) {
-        const double khoangCachHienTai = khoangCach(phanTu.second.layToaDo(), diem);
-        if (khoangCachHienTai <= khoangCachGanNhat) {
-            khoangCachGanNhat = khoangCachHienTai;
-            maDinhGanNhat = phanTu.first;
-        }
-    }
-
-    return maDinhGanNhat;
-}
 
 bool DoThi::kiemTraBatBien() const {
     if (danhSachKe_.size() != danhSachDinh_.size()) {
@@ -384,10 +362,12 @@ bool DoThi::kiemTraBatBien() const {
         if (!cacCapDinhDaKiemTra.insert(capDinh).second) {
             return false;
         }
-        if (!(canhHienTai.lengthKm > 0.0) || !(canhHienTai.thoiGianGio > 0.0)) {
+        if (!(canhHienTai.lengthKm > 0.0) || !(canhHienTai.thoiGianPhut > 0.0)) {
             return false;
         }
-        if (fabs(canhHienTai.thoiGianGio - canhHienTai.lengthKm / canhHienTai.speedKmh) > 1e-12) {
+        const double thoiGianPhutTheoTocDo =
+            canhHienTai.lengthKm / canhHienTai.speedKmh * SO_PHUT_MOI_GIO;
+        if (fabs(canhHienTai.thoiGianPhut - thoiGianPhutTheoTocDo) > 1e-12) {
             return false;
         }
     }
@@ -417,5 +397,4 @@ void DoThi::xoaDuLieu() {
     maDinhTiepTheo_ = 0;
     maCanhTiepTheo_ = 0;
     demNhanTuDong_ = 0;
-    demGiaoLo_ = 0;
 }

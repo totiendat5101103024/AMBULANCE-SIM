@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <vector>
 
-#include "ambulance/road_type.hpp"
 
 using namespace std;
 
@@ -69,7 +68,7 @@ bool dijkstra(const DoThi& doThi, int dinhNguon, CayDuongDiNganNhat& ketQua) {
             int dinhKeTiep = canh.layDinhConLai(dinhHienTai);
 
             // Thu di tu nguon den dinh hien tai, sau do di them mot canh.
-            double thoiGianMoi = ketQua.dist[dinhHienTai] + canh.thoiGianGio;
+            double thoiGianMoi = ketQua.dist[dinhHienTai] + canh.thoiGianPhut;
 
             // Neu tim duoc duong ngan hon thi cap nhat ket qua.
             if (thoiGianMoi < ketQua.dist[dinhKeTiep]) {
@@ -98,8 +97,7 @@ bool truyVetDuongDi(const DoThi& doThi, const CayDuongDiNganNhat& cayDuongDi,
     }
 
     ketQua.coDuongDi = true;
-    ketQua.thoiGianGio = cayDuongDi.dist.at(dinhDich);
-    ketQua.thoiGianPhut = ketQua.thoiGianGio * SO_PHUT_MOI_GIO;
+    ketQua.thoiGianPhut = cayDuongDi.dist.at(dinhDich);
 
     // Bat dau tu dich va lan nguoc theo dinh cha ve nguon.
     int dinhHienTai = dinhDich;

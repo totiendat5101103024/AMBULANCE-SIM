@@ -1,5 +1,5 @@
 // Test Gate 4: Greedy Dispatch một lượt (single-shot).
-// Bản rút gọn chỉ còn phanBoThamLam + cập nhật số xe được phân công.
+// Kiểm tra Greedy Dispatch một lượt và cập nhật số xe được phân công.
 #include <string>
 #include <vector>
 
@@ -23,26 +23,28 @@ TEST_CASE(greedy_single_shot_assigns_nearest_pairs_within_fleet_limit) {
     taoTramKiemThu(danhSachTram, doThi, tramThuNhat, 2);
     taoTramKiemThu(danhSachTram, doThi, tramThuHai, 2);
 
-    vector<TaiNan> danhSachKetQuaTaiNan{TaiNan(maDinhTaiNan, 4)};
+    vector<TaiNan> danhSachTaiNan{TaiNan(maDinhTaiNan, 4)};
     KeHoachDieuPhoi keHoach;
-    const bool planned = keHoachDieuPhoi(doThi, danhSachTram, danhSachKetQuaTaiNan, keHoach);
+    const bool planned = keHoachDieuPhoi(doThi, danhSachTram, danhSachTaiNan, keHoach);
 
     CHECK(planned);
     CHECK(keHoach.tongSoXeDuocDieuPhoi == 4);
     CHECK(!keHoach.thieuXe);
-    CHECK(keHoach.danhSachKetQuaTaiNan.size() == 1);
-    CHECK(keHoach.danhSachKetQuaTaiNan[0].soBenhNhanDuocPhanCong == 4);
-    CHECK(keHoach.danhSachKetQuaTaiNan[0].soBenhNhanChuaPhucVu == 0);
+    // KeHoachDieuPhoi chỉ giữ danh sách lộ trình, không sao chép danh sách tai nạn.
+    CHECK(keHoach.danhSachLoTrinh.size() == 4);
+    for (const LoTrinhXe& loTrinh : keHoach.danhSachLoTrinh) {
+        CHECK(loTrinh.maDinhTaiNan == maDinhTaiNan);
+        CHECK(loTrinh.chiSoTaiNan == 0);
+    }
 
     // Greedy toàn cục: cặp gần nhất được lấp đầy trước.
-    CHECK(keHoach.danhSachLoTrinh.size() == 4);
     CHECK(keHoach.danhSachLoTrinh[0].maDinhTram == tramThuNhat);
     CHECK_NEAR(keHoach.danhSachLoTrinh[0].duongDi.thoiGianPhut, 1.2, 1e-9);
     CHECK(!keHoach.danhSachLoTrinh[0].maXe.empty());
 
     // Trạm/accident không bị mutate bởi keHoachDieuPhoi.
     CHECK(danhSachTram.tongXeSanSang() == 4);
-    CHECK(danhSachKetQuaTaiNan[0].soBenhNhanDaPhanCong == 0);
+    CHECK(danhSachTaiNan[0].soBenhNhanDaPhanCong == 0);
 }
 
 TEST_CASE(commit_dispatch_updates_fleet_and_repeat_returns_false) {
@@ -53,18 +55,18 @@ TEST_CASE(commit_dispatch_updates_fleet_and_repeat_returns_false) {
 
     quanLyTram danhSachTram;
     taoTramKiemThu(danhSachTram, doThi, maDinhTram, 2);
-    vector<TaiNan> danhSachKetQuaTaiNan{TaiNan(maDinhTaiNan, 1)};
+    vector<TaiNan> danhSachTaiNan{TaiNan(maDinhTaiNan, 1)};
 
     KeHoachDieuPhoi keHoach;
-    CHECK(dieuPhoi(doThi, danhSachTram, danhSachKetQuaTaiNan, keHoach));
+    CHECK(dieuPhoi(doThi, danhSachTram, danhSachTaiNan, keHoach));
     CHECK(keHoach.tongSoXeDuocDieuPhoi == 1);
     CHECK(danhSachTram.tongXeSanSang() == 1);
-    CHECK(danhSachKetQuaTaiNan[0].soBenhNhanDaPhanCong == 1);
+    CHECK(danhSachTaiNan[0].soBenhNhanDaPhanCong == 1);
 
     KeHoachDieuPhoi repeated;
-    CHECK(!keHoachDieuPhoi(doThi, danhSachTram, danhSachKetQuaTaiNan, repeated));
+    CHECK(!keHoachDieuPhoi(doThi, danhSachTram, danhSachTaiNan, repeated));
     CHECK(danhSachTram.tongXeSanSang() == 1);
-    CHECK(danhSachKetQuaTaiNan[0].soBenhNhanDaPhanCong == 1);
+    CHECK(danhSachTaiNan[0].soBenhNhanDaPhanCong == 1);
 }
 
 
@@ -76,17 +78,17 @@ TEST_CASE(new_accident_can_be_planned_after_batch_commit) {
 
     quanLyTram danhSachTram;
     taoTramKiemThu(danhSachTram, doThi, tramThuNhat, 2);
-    vector<TaiNan> danhSachKetQuaTaiNan{TaiNan(maDinhTaiNan, 1)};
+    vector<TaiNan> danhSachTaiNan{TaiNan(maDinhTaiNan, 1)};
 
     KeHoachDieuPhoi first;
-    CHECK(dieuPhoi(doThi, danhSachTram, danhSachKetQuaTaiNan, first));
+    CHECK(dieuPhoi(doThi, danhSachTram, danhSachTaiNan, first));
 
     const int maDinhTaiNanMoi = taoDinhKiemThu(doThi, 120.0, 0.0);
     taoCanhKiemThu(doThi, maDinhTaiNan, maDinhTaiNanMoi, LoaiDuong::DuongChinh, 1.0);
-    danhSachKetQuaTaiNan.push_back(TaiNan(maDinhTaiNanMoi, 1));
+    danhSachTaiNan.push_back(TaiNan(maDinhTaiNanMoi, 1));
 
     KeHoachDieuPhoi second;
-    CHECK(keHoachDieuPhoi(doThi, danhSachTram, danhSachKetQuaTaiNan, second));
+    CHECK(keHoachDieuPhoi(doThi, danhSachTram, danhSachTaiNan, second));
     CHECK(second.tongSoXeDuocDieuPhoi == 1);
     CHECK(second.danhSachLoTrinh[0].maDinhTaiNan == maDinhTaiNanMoi);
 }
@@ -124,9 +126,9 @@ TEST_CASE(resolved_accident_is_ignored_by_plan) {
     taoTramKiemThu(danhSachTram, doThi, maDinhTram, 2);
 
     // soBenhNhanDaCuu == tongSoBenhNhan: không còn nạn nhân chờ.
-    vector<TaiNan> danhSachKetQuaTaiNan{TaiNan(maDinhTaiNan, 2, 2, 0)};
+    vector<TaiNan> danhSachTaiNan{TaiNan(maDinhTaiNan, 2, 2, 0)};
     KeHoachDieuPhoi keHoach;
-    CHECK(!keHoachDieuPhoi(doThi, danhSachTram, danhSachKetQuaTaiNan, keHoach));
+    CHECK(!keHoachDieuPhoi(doThi, danhSachTram, danhSachTaiNan, keHoach));
 }
 
 TEST_MAIN("Phase 4 - Greedy Single-shot Dispatch")

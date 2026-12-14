@@ -16,5 +16,4 @@ double tocDoMacDinhKmH(LoaiDuong loai);
 bool docLoaiDuongTuChuoi(const std::string& layTen, LoaiDuong& out);
 
 double doiPixelSangKm(double khoangCachPixel);
-double tinhThoiGianDiGio(double lengthKm, double speedKmh);
 double tinhThoiGianDiPhut(double lengthKm, double speedKmh);

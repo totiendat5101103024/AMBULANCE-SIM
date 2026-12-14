@@ -14,7 +14,6 @@ const end = { x: 100, y: 0 };
 const loTrinh = {
   reachable: true,
   timeMin: 2,
-  thoiGianGio: 2 / 60,
   lengthKm: 1,
   nodes: [10, 20, 30],
   edges: [100, 200],
@@ -54,6 +53,7 @@ const xe = {
   thoiGianDaDiPhut: 0,
   thoiGianTaiHienTruongPhut: 0,
   daGhiNhanTiepNhanBenhNhan: false,
+  daGhiNhanCuuBenhNhan: false,
   nhiemVuHoanTat: false,
   dangChoBenhNhan: false,
   soBenhNhanDuKienCuu: 1,
@@ -75,7 +75,10 @@ const trangThai = { doiXe, danhSachTaiNan, danhSachTram, moPhong };
 let events = capNhatKhungMoPhongMotLuot(2.1, trangThai);
 assert.equal(xe.giaiDoan, GIAI_DOAN_XE.TAI_HIEN_TRUONG);
 assert.ok(events.some((event) => event.type === 'vehicle_arrived'));
-assert.equal(taiNan.soBenhNhanDaCuu, 0, 'chưa được tính là đã cứu khi xe mới tới hiện trường');
+assert.equal(taiNan.soBenhNhanDaCuu, 1, 'phải ghi nhận đã cứu ngay khi xe tới hiện trường');
+assert.equal(taiNan.soBenhNhanDaPhanCong, 0);
+assert.equal(taiNan.trangThai, 'daGiaiQuyet');
+assert.equal(moPhong.tongSoBenhNhanDaCuu, 1, 'tổng số đã cứu không bị cộng hai lần');
 
 // 2) Xe tiếp nhận bệnh nhân và bắt đầu quay lại đúng bệnh viện S2.
 events = capNhatKhungMoPhongMotLuot(THOI_GIAN_TAI_HIEN_TRUONG_PHUT + 0.01, trangThai);
@@ -83,8 +86,9 @@ assert.equal(xe.giaiDoan, GIAI_DOAN_XE.DANG_QUAY_VE);
 assert.equal(xe.dangChoBenhNhan, true);
 assert.equal(xe.loTrinhDangChay.duongDi[0].x, end.x, 'tuyến về phải bắt đầu tại hiện trường');
 assert.equal(xe.loTrinhDangChay.duongDi.at(-1).x, start.x, 'tuyến về phải kết thúc tại bệnh viện gốc');
-assert.equal(taiNan.soBenhNhanDaCuu, 0, 'chỉ tính đã đưa về bệnh viện sau khi xe về tới nơi');
-assert.equal(taiNan.soBenhNhanDaPhanCong, 1, 'nạn nhân vẫn được giữ chỗ trong lúc vận chuyển');
+assert.equal(taiNan.soBenhNhanDaCuu, 1, 'không được ghi nhận cứu lần thứ hai khi tiếp nhận bệnh nhân');
+assert.equal(taiNan.soBenhNhanDaPhanCong, 0, 'đã chuyển từ đang phân công sang đã cứu tại hiện trường');
+assert.equal(moPhong.tongSoBenhNhanDaCuu, 1, 'tổng số đã cứu không bị cộng hai lần');
 assert.ok(events.some((event) => event.type === 'patient_loaded'));
 
 // 3) Xe về tới bệnh viện gốc, hoàn tất giao bệnh nhân và sẵn sàng cho lượt sau.
@@ -94,10 +98,10 @@ assert.equal(xe.maTramHienTai, xe.maTramGoc);
 assert.equal(xe.dangChoBenhNhan, false);
 assert.equal(xe.loTrinhDangChay, null);
 assert.equal(xe.soChuyenDaHoanTat, 1);
-assert.equal(taiNan.soBenhNhanDaCuu, 1);
+assert.equal(taiNan.soBenhNhanDaCuu, 1, 'không cộng thêm lần nữa khi xe về trạm');
 assert.equal(taiNan.soBenhNhanDaPhanCong, 0);
 assert.equal(taiNan.trangThai, 'daGiaiQuyet');
-assert.equal(moPhong.tongSoBenhNhanDaCuu, 1);
+assert.equal(moPhong.tongSoBenhNhanDaCuu, 1, 'tổng số đã cứu không bị cộng hai lần');
 assert.equal(danhSachTram[0].available, 1, 'xe đã quay về thì phải được tính là xe sẵn sàng ở trạm gốc');
 assert.ok(events.some((event) => event.type === 'rescue_complete'));
 assert.ok(events.some((event) => event.type === 'mission_complete'));

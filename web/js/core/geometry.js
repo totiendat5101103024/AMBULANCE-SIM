@@ -221,9 +221,6 @@ export function doiPixelSangKm(khoangCachPx) {
   return khoangCachPx * SO_KM_MOI_PIXEL;
 }
 
-export function tinhThoiGianDiGio(lengthKm, speedKmh) {
-  return lengthKm / speedKmh;
-}
 
 export function tinhThoiGianDiPhut(lengthKm, speedKmh) {
   return (lengthKm / speedKmh) * SO_PHUT_MOI_GIO;

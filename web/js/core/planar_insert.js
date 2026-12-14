@@ -14,7 +14,6 @@ import {
   diemNamTrongLongDoan,
   giaoHaiDuongThang,
   doiPixelSangKm,
-  tinhThoiGianDiGio,
   tinhThoiGianDiPhut,
 } from './geometry.js';
 
@@ -64,7 +63,7 @@ export function taoNhan(index) {
 export class DoThiPhang {
   constructor() {
     this.cacDinh = new Map(); // id -> { id, label, x, y, isIntersection }
-    this.cacCanh = new Map(); // id -> { id, u, v, type, tenLoaiDuong, speedKmh, lengthKm, thoiGianGio, timeMin }
+    this.cacCanh = new Map(); // id -> { id, u, v, type, tenLoaiDuong, speedKmh, lengthKm, timeMin }
     this.danhSachKe = new Map();   // nodeId -> Set<edgeId>
     this.maDinhTiepTheo = 0;
     this.maCanhTiepTheo = 0;
@@ -192,7 +191,6 @@ export class DoThiPhang {
           const nv = this.cacDinh.get(e.v);
           const khoangCachPx = khoangCach(nu, nv);
           e.lengthKm = Math.max(0.01, doiPixelSangKm(khoangCachPx));
-          e.thoiGianGio = tinhThoiGianDiGio(e.lengthKm, e.speedKmh);
           e.timeMin = tinhThoiGianDiPhut(e.lengthKm, e.speedKmh);
         }
       }
@@ -238,7 +236,6 @@ export class DoThiPhang {
       tenDuong: String(tenDuong || '').trim(),
       speedKmh: spd,
       lengthKm: km,
-      thoiGianGio: tinhThoiGianDiGio(km, spd),
       timeMin: tinhThoiGianDiPhut(km, spd),
     };
     this.cacCanh.set(id, doiTuongCanh);
@@ -292,7 +289,6 @@ export class DoThiPhang {
       v: maDinh,
       lengthKm: chieuDaiTraiKm,
       timeMin: thoiGianTrai,
-      thoiGianGio: thoiGianTrai / 60,
       geometry: split.left,
     });
     Object.assign(canhPhai, {
@@ -302,7 +298,6 @@ export class DoThiPhang {
       v: canh.v,
       lengthKm: chieuDaiPhaiKm,
       timeMin: thoiGianPhai,
-      thoiGianGio: thoiGianPhai / 60,
       geometry: split.right,
     });
 
@@ -331,7 +326,6 @@ export class DoThiPhang {
     e.tenLoaiDuong = spec.key;
     e.nhanTiengViet = spec.nhanTiengViet;
     e.speedKmh = spec.speedKmh;
-    e.thoiGianGio = tinhThoiGianDiGio(e.lengthKm, e.speedKmh);
     e.timeMin = tinhThoiGianDiPhut(e.lengthKm, e.speedKmh);
     return true;
   }
@@ -343,7 +337,6 @@ export class DoThiPhang {
     if (!Number.isFinite(km) || km <= 0) return false;
     e.lengthKm = Math.max(0.01, Math.round(km * 1000) / 1000);
     e.chieuDaiTuyChinh = true;
-    e.thoiGianGio = tinhThoiGianDiGio(e.lengthKm, e.speedKmh);
     e.timeMin = tinhThoiGianDiPhut(e.lengthKm, e.speedKmh);
     return true;
   }

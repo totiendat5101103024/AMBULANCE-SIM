@@ -6,6 +6,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)  # cho IntelliSense / clangd
 
+# JSON dùng thư viện header-only nlohmann/json.
+find_package(nlohmann_json 3.9.0 REQUIRED)
+
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
 endif()
@@ -15,16 +18,14 @@ add_library(ambulance_core STATIC
   src/road_type.cpp
   src/geometry.cpp
   src/graph.cpp
-  src/planar_insert.cpp
   src/shortest_path.cpp
   src/station_placement.cpp
   src/stations.cpp
   src/dispatch.cpp
-  src/json_writer.cpp
-  src/json_reader.cpp
   src/core_api.cpp
 )
 target_include_directories(ambulance_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(ambulance_core PUBLIC nlohmann_json::nlohmann_json)
 
 # Luật dự án: 0 warning (cảnh báo = lỗi)
 if(MSVC)
@@ -59,7 +60,6 @@ target_link_libraries(ambulance_cli PRIVATE ambulance_core)
 enable_testing()
 set(AMB_TESTS
   test_phase1_graph
-  test_phase2_intersection
   test_phase3_paths_stations
   test_phase4_dispatch
   test_core_api

@@ -15,9 +15,10 @@ string layTenTrangThaiTaiNan(TrangThaiTaiNan trangThai) {
 
 
 struct CapDieuPhoi {
-    double thoiGianDenPhut;
-    int chiSoTram;
-    int chiSoTaiNan;
+    double thoiGianDenPhut = 0.0;
+    int chiSoTram = -1;
+    int chiSoTaiNan = -1;
+    int soXeDuocPhanCong = 0;
 };
 
 bool soSanhCapDieuPhoi(const CapDieuPhoi& capTrai, const CapDieuPhoi& capPhai) {
@@ -36,44 +37,6 @@ string taoMaXe(int soThuTuToanCuc) {
         chuoiSo = "0" + chuoiSo;
     }
     return "AMB-" + chuoiSo;
-}
-
-
-// Greedy toàn cục: sắp mọi cặp (trạm, tai nạn) theo thời gian tăng dần, sau đó
-// lấy tối đa số xe còn lại của trạm cho nhu cầu còn lại của tai nạn.
-// Giữ đúng ngữ nghĩa phanBoThamLam() của bản gốc.
-// Độ phức tạp: O(S*A log(S*A)).
-vector<vector<int>> phanBoThamLam(const vector<vector<double>>& maTranThoiGian,
-                                   vector<int> soXeConLai, vector<int> soXeCan) {
-    const int soLuongTram = maTranThoiGian.size();
-    const int soLuongTaiNan = soXeCan.size();
-    vector<vector<int>> phanCongXe(soLuongTram, vector<int>(soLuongTaiNan, 0));
-    vector<CapDieuPhoi> danhSachCapTramTaiNan;
-
-    for (int chiSoTram = 0; chiSoTram < soLuongTram; ++chiSoTram) {
-        for (int taiNan = 0; taiNan < soLuongTaiNan; ++taiNan) {
-            if (soXeCan[taiNan] > 0 && maTranThoiGian[chiSoTram][taiNan] < THOI_GIAN_VO_CUNG) {
-                danhSachCapTramTaiNan.push_back({maTranThoiGian[chiSoTram][taiNan], chiSoTram, taiNan});
-            }
-        }
-    }
-
-    sort(danhSachCapTramTaiNan.begin(), danhSachCapTramTaiNan.end(), soSanhCapDieuPhoi);
-
-    for (const auto& capPhanCong : danhSachCapTramTaiNan) {
-        const int chiSoTram = capPhanCong.chiSoTram;
-        const int taiNan = capPhanCong.chiSoTaiNan;
-        const int soXeDuocPhanCong = min(soXeCan[taiNan], soXeConLai[chiSoTram]);
-        if (soXeDuocPhanCong <= 0) {
-            continue;
-        }
-
-        phanCongXe[chiSoTram][taiNan] += soXeDuocPhanCong;
-        soXeCan[taiNan] -= soXeDuocPhanCong;
-        soXeConLai[chiSoTram] -= soXeDuocPhanCong;
-    }
-
-    return phanCongXe;
 }
 
 
@@ -167,8 +130,9 @@ bool keHoachDieuPhoi(const DoThi& doThi, const quanLyTram& quanLyTram,
         soXeConLai[chiSoTram] = danhSachTram[chiSoTram].xeSanSang;
         bool coTheDenItNhatMotTaiNan = false;
         for (int taiNan = 0; taiNan < soLuongTaiNanDangHoatDong; ++taiNan) {
-            const double thoiGianGio = cacCayDuongDi[taiNan].dist.at(danhSachTram[chiSoTram].maDinh);
-            maTranThoiGian[chiSoTram][taiNan] = thoiGianGio * SO_PHUT_MOI_GIO;
+            const double thoiGianDenPhut =
+                cacCayDuongDi[taiNan].dist.at(danhSachTram[chiSoTram].maDinh);
+            maTranThoiGian[chiSoTram][taiNan] = thoiGianDenPhut;
             if (maTranThoiGian[chiSoTram][taiNan] < THOI_GIAN_VO_CUNG) {
                 coTheDenItNhatMotTaiNan = true;
             }
@@ -187,15 +151,32 @@ bool keHoachDieuPhoi(const DoThi& doThi, const quanLyTram& quanLyTram,
         ketQua.tongSoBenhNhan += soXeCan[taiNan];
     }
 
-    vector<vector<int>> phanCongXe = phanBoThamLam(maTranThoiGian, soXeConLai, soXeCan);
+    // Tao va sap xep cac cap tram - tai nan mot lan theo thoi gian den.
+    vector<CapDieuPhoi> danhSachCap;
+    for (int chiSoTram = 0; chiSoTram < soLuongTram; ++chiSoTram) {
+        for (int chiSoTaiNan = 0; chiSoTaiNan < soLuongTaiNanDangHoatDong; ++chiSoTaiNan) {
+            if (soXeCan[chiSoTaiNan] > 0 &&
+                maTranThoiGian[chiSoTram][chiSoTaiNan] < THOI_GIAN_VO_CUNG) {
+                CapDieuPhoi cap;
+                cap.thoiGianDenPhut = maTranThoiGian[chiSoTram][chiSoTaiNan];
+                cap.chiSoTram = chiSoTram;
+                cap.chiSoTaiNan = chiSoTaiNan;
+                danhSachCap.push_back(cap);
+            }
+        }
+    }
 
-    for (const TaiNan& taiNan : danhSachTaiNan) {
-        KetQuaTaiNan ketQuaTaiNan;
-        ketQuaTaiNan.maDinh = taiNan.maDinh;
-        ketQuaTaiNan.tongSoBenhNhan = taiNan.tongSoBenhNhan;
-        ketQuaTaiNan.soBenhNhanDaCuuTruocDo = taiNan.soBenhNhanDaCuu;
-        ketQuaTaiNan.trangThai = taiNan.trangThai();
-        ketQua.danhSachKetQuaTaiNan.push_back(ketQuaTaiNan);
+    sort(danhSachCap.begin(), danhSachCap.end(), soSanhCapDieuPhoi);
+
+    // Phan bo xe ngay tren danh sach da sap xep, khong can ma tran phan cong.
+    for (CapDieuPhoi& cap : danhSachCap) {
+        const int chiSoTram = cap.chiSoTram;
+        const int chiSoTaiNan = cap.chiSoTaiNan;
+        const int soXeDuocPhanCong = min(soXeConLai[chiSoTram], soXeCan[chiSoTaiNan]);
+
+        cap.soXeDuocPhanCong = soXeDuocPhanCong;
+        soXeConLai[chiSoTram] -= soXeDuocPhanCong;
+        soXeCan[chiSoTaiNan] -= soXeDuocPhanCong;
     }
 
     vector<int> soXeBatDauCuaMoiTram(soLuongTram, 1);
@@ -206,17 +187,11 @@ bool keHoachDieuPhoi(const DoThi& doThi, const quanLyTram& quanLyTram,
     }
 
     vector<int> soXeDaPhanCongTaiTram(soLuongTram, 0);
-    vector<CapDieuPhoi> thuTuPhanCong;
-    for (int chiSoTram = 0; chiSoTram < soLuongTram; ++chiSoTram) {
-        for (int taiNan = 0; taiNan < soLuongTaiNanDangHoatDong; ++taiNan) {
-            if (phanCongXe[chiSoTram][taiNan] > 0) {
-                thuTuPhanCong.push_back({maTranThoiGian[chiSoTram][taiNan], chiSoTram, taiNan});
-            }
-        }
-    }
-    sort(thuTuPhanCong.begin(), thuTuPhanCong.end(), soSanhCapDieuPhoi);
 
-    for (const auto& capPhanCong : thuTuPhanCong) {
+    for (const CapDieuPhoi& capPhanCong : danhSachCap) {
+        if (capPhanCong.soXeDuocPhanCong <= 0) {
+            continue;
+        }
         const double thoiGianDenNoi = capPhanCong.thoiGianDenPhut;
         const int chiSoTram = capPhanCong.chiSoTram;
         const int chiSoTaiNan = capPhanCong.chiSoTaiNan;
@@ -230,7 +205,7 @@ bool keHoachDieuPhoi(const DoThi& doThi, const quanLyTram& quanLyTram,
         }
         const KetQuaDuongDi duongDiDenTaiNan = daoNguocDuongDi(duongDiTuTaiNan);
 
-        for (int chiSoXe = 0; chiSoXe < phanCongXe[chiSoTram][chiSoTaiNan]; ++chiSoXe) {
+        for (int chiSoXe = 0; chiSoXe < capPhanCong.soXeDuocPhanCong; ++chiSoXe) {
             const int chiSoXeTaiTram =
                 (danhSachTram[chiSoTram].sucChua - danhSachTram[chiSoTram].xeSanSang) +
                 (++soXeDaPhanCongTaiTram[chiSoTram]);
@@ -246,7 +221,6 @@ bool keHoachDieuPhoi(const DoThi& doThi, const quanLyTram& quanLyTram,
             loTrinh.duongDi = duongDiDenTaiNan;
 
             ketQua.danhSachLoTrinh.push_back(loTrinh);
-            ketQua.danhSachKetQuaTaiNan[chiSoTaiNanGoc].soBenhNhanDuocPhanCong += 1;
             ketQua.tongSoXeDuocDieuPhoi += 1;
             ketQua.tongThoiGianPhut += thoiGianDenNoi;
             ketQua.thoiGianLonNhatPhut = max(ketQua.thoiGianLonNhatPhut, thoiGianDenNoi);
@@ -254,15 +228,13 @@ bool keHoachDieuPhoi(const DoThi& doThi, const quanLyTram& quanLyTram,
     }
 
     for (int taiNan = 0; taiNan < soLuongTaiNanDangHoatDong; ++taiNan) {
-        const int chiSoTaiNanGoc = danhSachChiSoTaiNanHoatDong[taiNan];
-        KetQuaTaiNan& ketQuaTaiNan = ketQua.danhSachKetQuaTaiNan[chiSoTaiNanGoc];
-        ketQuaTaiNan.soBenhNhanChuaPhucVu = soXeCan[taiNan] - ketQuaTaiNan.soBenhNhanDuocPhanCong;
-
-        if (ketQuaTaiNan.soBenhNhanChuaPhucVu > 0) {
+        const int soBenhNhanChuaPhucVu = soXeCan[taiNan];
+        if (soBenhNhanChuaPhucVu > 0) {
             ketQua.thieuXe = true;
+            const int chiSoTaiNanGoc = danhSachChiSoTaiNanHoatDong[taiNan];
             Dinh nutTaiNan;
-            doThi.layDinh(ketQuaTaiNan.maDinh, nutTaiNan);
-            ketQua.canhBao.push_back("Còn " + to_string(ketQuaTaiNan.soBenhNhanChuaPhucVu) +
+            doThi.layDinh(danhSachTaiNan[chiSoTaiNanGoc].maDinh, nutTaiNan);
+            ketQua.canhBao.push_back("Còn " + to_string(soBenhNhanChuaPhucVu) +
                                       " nạn nhân chưa có xe tại điểm " + nutTaiNan.nhan);
         }
     }

@@ -1,23 +1,97 @@
-# AMBULANCE-SIM LITE · WASM — Đồ án cuối kỳ Lý thuyết Đồ thị
+# AMBULANCE-SIM LITE · WASM
 
-Bản chính thức **v2.9 · HCMUE Connected Schematic**. Ứng dụng mô phỏng mạng đường quanh HCMUE, quy hoạch vị trí trạm bằng K-Center Exact và điều phối xe bằng Greedy Dispatch. C++17 thực hiện các thuật toán đồ thị; Web gọi lõi qua WebAssembly; JavaScript quản lý bản đồ, giao diện và hoạt ảnh.
+Đồ án cuối kỳ môn **Lý thuyết đồ thị và ứng dụng** — C++17, WebAssembly và JavaScript.
 
-Các tuyến đường là hai chiều và xe có thể rẽ tại những nút giao được mô hình hóa trong đồ thị. Mỗi xe nhận một bệnh nhân rồi quay về đúng trạm gốc; chỉ khi về tới nơi mới được tính là đã cứu và xe trở lại trạng thái sẵn sàng. Tổng bệnh nhân ACTIVE trong một lượt không vượt tổng số xe hiện có; cả Web và C++ đều áp dụng giới hạn này.
+Ứng dụng mô phỏng mạng đường quanh HCMUE, dùng **Dijkstra** để tìm đường, **K-Center Exact** để bố trí trạm và **Greedy Dispatch** để phân công xe cứu thương. C++ thực hiện các thuật toán; JavaScript quản lý bản đồ, giao diện và hoạt ảnh.
 
-## Quy ước tên trong source
+## Quy tắc mô phỏng cứu hộ
 
-Tên class, struct, enum, hàm, biến, tham số và thuộc tính nội bộ do đồ án định nghĩa được viết bằng **tiếng Việt không dấu**. Hàm và biến dùng `camelCase`, kiểu dữ liệu dùng `PascalCase`. Ví dụ: `DoThi`, `Dinh`, `Canh`, `quanLyTram`, `keHoachDieuPhoi`, `giaoHaiDuongThang`, `maTram`, `dsMaDinhDangChon`.
+Mỗi xe được phân công một bệnh nhân trong một lượt. Khi xe **đến hiện trường**, bệnh nhân được ghi nhận là đã cứu ngay và trạng thái tai nạn được cập nhật. Xe tiếp tục tiếp nhận bệnh nhân rồi quay về đúng trạm gốc; xe chỉ trở lại trạng thái sẵn sàng khi về đến trạm. Việc ghi nhận cứu hộ không bị cộng lần thứ hai khi xe hoàn tất hành trình về.
 
-Các ngoại lệ được giữ nguyên theo yêu cầu tương thích: `CoreApi`, `JsonValue`, `JsonWriter`, `CanvasRenderer`, `ToolbarUI`, hàm `dijkstra`, trường `lengthKm`, `speedKmh`, ký hiệu `EPS`, các tên ngắn dễ hiểu như `dx`, `dy`, `result`, `dist`, `lambda`, `mu`. Khóa JSON (ví dụ `nodeId`, `stationNodeId`, `isIntersection`) và tên API được xuất qua Emscripten (ví dụ `loadGraph`, `graphInfo`, `shortestPath`) cũng giữ tiếng Anh. Tên DOM `id`, `class`, `data-*`, API trình duyệt, thư viện chuẩn và thư viện bên ngoài không đổi.
+Mạng đường được mô hình là vô hướng. Xe có thể rẽ tại các nút giao được mô hình hóa. Tổng bệnh nhân trong một lượt demo không vượt tổng số xe có trong đội xe.
 
-C++ được viết theo phong cách dễ đọc: biến trung gian có tên rõ ràng, mỗi phép gán quan trọng tách riêng, tránh gộp nhiều thao tác vào một dòng. Ví dụ, hàm tạo điểm gán riêng `result.x` và `result.y`. Các file `.cpp` dùng `using namespace std;`; các file `.hpp` không dùng directive này và ghi rõ `std::`.
+## Kiến trúc hiện tại
 
-## Tài liệu
+### Lõi C++17
 
-Tài liệu Markdown và PDF trong `docs/` được đồng bộ với source, bao gồm tên kiểu dữ liệu, hàm và quy ước viết mã.
+- `graph.hpp/.cpp`: quản lý đỉnh, cạnh và danh sách kề.
+- `geometry.hpp/.cpp`: chỉ giữ điểm, khoảng cách và kiểm tra hai điểm trùng nhau — các thao tác mà `DoThi` thực sự sử dụng.
+- `shortest_path.hpp/.cpp`: Dijkstra dạng cơ bản, dùng vòng lặp tìm đỉnh chưa xét có thời gian nhỏ nhất; không dùng `priority_queue` và không dùng ma trận trọng số để chạy thuật toán.
+- `station_placement.hpp/.cpp`: K-Center Exact, vét cạn tổ hợp.
+- `stations.hpp/.cpp`: quản lý trạm và số xe.
+- `dispatch.hpp/.cpp`: Greedy Dispatch một lượt. Danh sách cặp trạm–tai nạn được sắp xếp một lần; số xe phân công lưu ngay trên từng cặp, không dùng ma trận `phanCongXe`.
+- `core_api.hpp/.cpp`: facade nhận/trả JSON, chuyển ID dữ liệu sang ID nội bộ và gọi các thuật toán.
 
-- PDF: [docs/HUONG_DAN_AMBULANCE_v2.9.pdf](docs/HUONG_DAN_AMBULANCE_v2.9.pdf)
-- Markdown: [docs/HUONG_DAN_AMBULANCE_v2.9.md](docs/HUONG_DAN_AMBULANCE_v2.9.md)
+**Không còn bản C++ của Planar Insert.** Web vẫn dùng `web/js/core/planar_insert.js` để thêm đường, tìm giao điểm và tách cạnh trên bản đồ. C++ không biên dịch module này.
+
+### JSON
+
+C++ dùng thư viện header-only [nlohmann/json](https://github.com/nlohmann/json) thay cho parser/writer tự viết. Các khóa JSON công khai vẫn giữ nguyên tiếng Anh, ví dụ `nodeId`, `stationNodeId`, `accidentNodeId`, `lengthKm`, `speedKmh`, `timeMin`.
+
+### Thời gian
+
+Trong lõi C++, trọng số cạnh, Dijkstra, ma trận khoảng cách, K-Center và Greedy đều dùng **phút** (`thoiGianPhut`). Công thức tạo thời gian từ chiều dài và tốc độ:
+
+\[
+ t_{phut} = \frac{lengthKm}{speedKmh} \times 60
+\]
+
+Không còn lưu song song `thoiGianGio` và `thoiGianPhut` trong C++ hoặc JavaScript. `lengthKm` và `speedKmh` vẫn được giữ vì là thuộc tính của đường.
+
+## Quy ước tên và phong cách code
+
+Tên class, struct, enum, hàm, biến, tham số và thuộc tính nội bộ của đồ án dùng tiếng Việt không dấu. Hàm/biến dùng `camelCase`; kiểu dữ liệu dùng `PascalCase`.
+
+Các tên được giữ nguyên theo quy ước dự án: `CoreApi`, `CanvasRenderer`, `ToolbarUI`, hàm `dijkstra`, trường `lengthKm`, `speedKmh`, ký hiệu `EPS`, cùng những tên ngắn rõ nghĩa như `dx`, `dy`, `result`, `dist`, `lambda`, `mu`. Các khóa JSON, DOM `id`/`class`/`data-*`, API trình duyệt, thư viện chuẩn và tên API xuất qua Emscripten cũng giữ nguyên.
+
+C++ được viết theo từng bước để người mới dễ đọc: dùng biến trung gian khi giúp giải thích rõ hơn, tách các phép gán quan trọng, gán riêng từng trường như `result.x` và `result.y`. Không dùng `static_cast` trong mã nghiệp vụ; chỉ số và ID của đồ án dùng `int` theo quy ước phạm vi dự án.
+
+## Cài dependency
+
+Ubuntu:
+
+```bash
+sudo apt update
+sudo apt install build-essential cmake nlohmann-json3-dev
+```
+
+CMake yêu cầu package `nlohmann_json` phiên bản 3.9.0 trở lên vì dự án dùng `ordered_json`. Nếu build WebAssembly bằng Emscripten, máy build cũng phải nhìn thấy header và CMake package của `nlohmann/json`.
+
+## Build và kiểm thử C++
+
+CMake:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel 2
+ctest --test-dir build --output-on-failure
+```
+
+Hoặc Make:
+
+```bash
+make clean
+make test
+```
+
+Các bộ test C++ hiện tại:
+
+- `test_phase1_graph`: cấu trúc đỉnh, cạnh và danh sách kề.
+- `test_phase3_paths_stations`: Dijkstra và K-Center Exact.
+- `test_phase4_dispatch`: Greedy Dispatch.
+- `test_core_api`: hợp đồng JSON/WASM và ánh xạ ID.
+
+Các kiểm thử giao điểm/tách cạnh đã chuyển sang JavaScript vì đó là module thực tế được Web sử dụng.
+
+## Kiểm thử JavaScript
+
+```bash
+for file in tests/*.mjs; do
+    node "$file" || exit 1
+done
+```
+
+`test_planar_insert.mjs` kiểm tra giao cắt X, giao chữ T và trường hợp hai đoạn chồng lấn. `test_vehicle_return.mjs` xác nhận bệnh nhân được ghi nhận đã cứu khi xe tới hiện trường, không đợi đến khi về trạm, đồng thời bảo đảm không cộng hai lần.
 
 ## Chạy Web
 
@@ -27,51 +101,11 @@ python3 -m http.server 8080 --directory web
 
 Mở <http://127.0.0.1:8080>. Không mở trực tiếp bằng `file://`.
 
-## Build và kiểm thử C++
-
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build --parallel 2
-ctest --test-dir build --output-on-failure
-```
-
-Hoặc:
-
-```bash
-make test
-```
-
-Chạy test JavaScript:
-
-```bash
-for file in tests/*.mjs; do node "$file" || exit 1; done
-```
-
-## Sơ đồ HCMUE
-
-Dữ liệu: `web/data/hcmue_schematic_connected_network.json` — 26 nút (10 mốc HCMUE + 16 giao lộ), 31 tuyến, 278 điểm polyline. `CanvasRenderer` tạo footprint nhà dọc hai bên đường; không tải bản đồ nền OSM hay dữ liệu nhà riêng. Bản đồ HCMUE là lớp tham chiếu chỉ đọc.
-
-Mỗi cạnh lưu một polyline `geometry`, `lengthKm`, `speedKmh` và `timeMin`. Tai nạn giữa đường tạo đỉnh ảo trong đồ thị phụ; chiều dài và thời gian hai phần được chia theo cùng tỷ lệ.
-
-## Hành vi demo
-
-- Trang mở đầu không có tai nạn mẫu.
-- Tổng số bệnh nhân đang chọn không vượt tổng số xe hiện có. Ví dụ 4 xe thì tối đa 4 bệnh nhân trong một lượt.
-- Xe quay về đúng trạm gốc; chỉ khi về đến nơi mới tính cứu xong.
-- Không hiển thị popup/toast/banner nổi.
-- Không còn chức năng tải ảnh nền tùy chỉnh; Canvas dùng nền mặc định và lưới hiện tại.
-
-## Tốc độ và đơn vị
-
-Tốc độ mặc định: `local` = 30 km/h, `main` = 50 km/h, `highway` = 80 km/h. Dữ liệu HCMUE có `timeMin` riêng nên thời gian đã lưu được bảo toàn. 60 px = 1 km; thuật toán Dijkstra dùng `thoiGianGio` ở lõi, CoreApi trả thời gian phút.
-
-## OpenStreetMap attribution
-
-Hình học sơ đồ HCMUE được giản lược từ dữ liệu OpenStreetMap. Giữ attribution `© OpenStreetMap contributors` và giấy phép ODbL 1.0: <https://www.openstreetmap.org/copyright>.
+Dữ liệu mạng HCMUE: `web/data/hcmue_schematic_connected_network.json` — 26 nút, 31 tuyến và 278 điểm polyline. Hình học sơ đồ được giản lược từ OpenStreetMap; giữ attribution `© OpenStreetMap contributors` và giấy phép ODbL 1.0: <https://www.openstreetmap.org/copyright>.
 
 ## Build lại WebAssembly
 
-Môi trường đóng gói không có Emscripten; hai artifact `web/wasm/ambulance.js` và `web/wasm/ambulance.wasm` được giữ từ baseline trước. Khi có Emscripten:
+Khi có Emscripten:
 
 ```bash
 source /path/to/emsdk/emsdk_env.sh
@@ -79,21 +113,19 @@ emcmake cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release
 cmake --build build-wasm --parallel 2
 ```
 
-Các chuỗi API Emscripten được giữ nguyên để tương thích với adapter Web. Khi build lại WASM, cần kiểm tra hai artifact và chạy lại toàn bộ test.
+CMake build WASM từ `bindings/wasm_bindings.cpp` và lõi C++. Các tên API xuất qua Emscripten như `loadGraph`, `graphInfo`, `shortestPath`, `distanceMatrix`, `placeStationsExact`, `runGreedyDispatch`, `reset` được giữ nguyên để tương thích adapter. Sau khi build lại, kiểm tra `web/wasm/ambulance.js`, `web/wasm/ambulance.wasm`, sau đó chạy các bài test JavaScript và thử trực tiếp mô phỏng.
 
-## Quy ước code C++ Beginner
+## Hành vi giao diện
 
-- `.cpp` dùng `using namespace std;`; `.hpp` không dùng directive này và ghi rõ `std::vector`, `std::string`, `std::map` khi cần.
-- Không dùng `namespace amb`.
-- Class, struct, enum, hàm, biến, tham số và thuộc tính nội bộ của đồ án dùng tiếng Việt không dấu. Tên class/struct/enum dùng PascalCase; hàm/biến dùng camelCase.
-- Giữ các ngoại lệ đã nêu ở phần quy ước tên: `CoreApi`, `JsonValue`, `JsonWriter`, `CanvasRenderer`, `ToolbarUI`, `dijkstra`, `lengthKm`, `speedKmh`, `EPS`, tên viết tắt ngắn và các hợp đồng JSON/WASM.
-- Dùng `int` cho ID, chỉ số và biến đếm; dùng `double` cho thời gian/khoảng cách có phần thập phân.
-- Dijkstra chọn đỉnh chưa xét có thời gian nhỏ nhất bằng vòng `for`, không dùng `priority_queue`; độ phức tạp là `O(V^2 + E)`.
-- Dùng hằng `THOI_GIAN_VO_CUNG` trong `shortest_path.hpp` để biểu diễn chưa tìm thấy đường đi; CoreApi chuyển trường hợp này thành `null` trong JSON.
-- Các hàm hình học và phép toán điểm được viết tường minh, ví dụ `congDiem()` gán riêng `result.x`, `result.y`, không nạp chồng toán tử.
-- Giữ kiểm tra dữ liệu ở ranh giới JSON/CoreApi và các điều kiện cần thiết để bảo vệ đồ thị; không lặp lại cùng kiểm tra bên trong thuật toán.
+- Trang mở đầu không tự tạo tai nạn mẫu.
+- Không có chức năng tải ảnh nền tùy chỉnh; Canvas dùng nền và lưới mặc định.
+- Nhà là phần trang trí Canvas, không phải đỉnh/cạnh của đồ thị.
+- Tai nạn có thể nằm tại đỉnh hoặc trên đoạn đường; tai nạn giữa đường được biểu diễn bằng đỉnh ảo trong đồ thị điều phối JavaScript.
+- Xe đi theo tuyến C++ trả về, đến hiện trường thì cập nhật số bệnh nhân đã cứu; sau khi tiếp nhận, xe quay lại đúng trạm gốc và chỉ được tính sẵn sàng khi về đến nơi.
 
 
-## Quy ước viết mã C++
+## Tài liệu cập nhật
 
-Các hàm C++ ưu tiên cách viết tường minh, dễ đọc khi học và trình bày: khai báo biến kết quả trước, gán từng trường riêng (ví dụ `result.x` rồi `result.y`), tách các bước tính toán thành biến trung gian có tên rõ nghĩa, và tránh gộp nhiều thao tác vào một dòng. Các ký hiệu ngắn, rõ nghĩa như `dx`, `dy`, `result`, `dist`, `lambda` và `mu` được giữ nguyên.
+- [Kiến trúc sau đợt đơn giản hóa](docs/THAY_DOI_KIEN_TRUC_SAU_DON_GIAN_HOA.md)
+- [Bản PDF kiến trúc sau đợt đơn giản hóa](docs/THAY_DOI_KIEN_TRUC_SAU_DON_GIAN_HOA.pdf)
+- [Hướng dẫn chi tiết v2.9](docs/HUONG_DAN_AMBULANCE_v2.9.md)

@@ -38,7 +38,7 @@ public:
     }
     std::vector<Tram> layDanhSachTram() const;
     int soLuongTram() const {
-        const int result = static_cast<int>(danhSachTram_.size());
+        const int result = danhSachTram_.size();
         return result;
     }
 

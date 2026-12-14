@@ -128,7 +128,7 @@ function layHinhHocCanh(doThi, canh, maDinhDau) {
 // Chuyển kết quả C++ (nodes/edges/timeMin) thành cấu trúc renderer đang dùng.
 export function taoDuongDiDeVe(doThi, duLieuDauVao) {
   if (!duLieuDauVao.reachable) {
-    return { reachable: false, timeMin: null, thoiGianGio: null, lengthKm: 0, nodes: [], edges: [], path: [], legs: [], geometryPath: [] };
+    return { reachable: false, timeMin: null, lengthKm: 0, nodes: [], edges: [], path: [], legs: [], geometryPath: [] };
   }
 
   const danhSachMaDinh = Array.isArray(duLieuDauVao.nodes) ? duLieuDauVao.nodes : [];
@@ -173,7 +173,6 @@ export function taoDuongDiDeVe(doThi, duLieuDauVao) {
   return {
     reachable: true,
     timeMin,
-    thoiGianGio: timeMin / 60,
     lengthKm: Number(duLieuDauVao.lengthKm ?? lengthKm),
     nodes: danhSachMaDinh,
     edges: danhSachMaCanh,

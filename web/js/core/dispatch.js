@@ -4,7 +4,8 @@
 // đường đều do C++/WASM trả về. JavaScript chỉ:
 //   - giữ danh sách xe để vẽ,
 //   - nội suy vị trí xe trên tuyến C++ đã trả,
-//   - cập nhật số nạn nhân được cứu khi xe đưa bệnh nhân về đúng bệnh viện gốc.
+//   - ghi nhận nạn nhân được cứu ngay khi xe tới hiện trường;
+//   - đưa xe về đúng bệnh viện gốc và chỉ mở lại xe khi xe đã về tới nơi.
 //
 // Mỗi xe đi từ bệnh viện gốc -> hiện trường -> trở về chính bệnh viện đó.
 
@@ -109,6 +110,7 @@ export function taoDoiXeTuDanhSachTram(danhSachTram, doThi) {
         thoiGianDaDiPhut: 0,
         thoiGianTaiHienTruongPhut: 0,
         daGhiNhanTiepNhanBenhNhan: false,
+        daGhiNhanCuuBenhNhan: false,
         nhiemVuHoanTat: false,
         x: pos.x,
         y: pos.y,
@@ -136,6 +138,7 @@ export function apDungKeHoachDieuPhoi({ doiXe, danhSachLoTrinh }) {
     xe.thoiGianDaDiPhut = 0;
     xe.thoiGianTaiHienTruongPhut = 0;
     xe.daGhiNhanTiepNhanBenhNhan = false;
+    xe.daGhiNhanCuuBenhNhan = false;
     xe.nhiemVuHoanTat = false;
     xe.sanSangQuayVe = false;
     xe.maDinhTaiNanDich = loTrinh.maDinhTaiNan;
@@ -269,27 +272,38 @@ export function capNhatKhungMoPhongMotLuot(buocThoiGianMoPhongPhut, { doiXe, dan
       if (xe.thoiGianDaDiPhut >= tongPhut) {
         xe.x = banDoMau?.x ?? xe.x;
         xe.y = banDoMau?.y ?? xe.y;
+        const soBenhNhan = xe.soBenhNhanDuKienCuu || 1;
 
         if (xe.giaiDoan === GIAI_DOAN_XE.DANG_DEN_HIEN_TRUONG) {
           xe.giaiDoan = GIAI_DOAN_XE.TAI_HIEN_TRUONG;
           xe.thoiGianTaiHienTruongPhut = 0;
-          events.push({
-            type: 'vehicle_arrived',
-            thongBao: `🚑 ${xe.id} đã tới ${xe.nhanTaiNanDich || 'hiện trường'}.`,
-          });
-        } else {
-          const soBenhNhan = xe.soBenhNhanDuKienCuu || 1;
-          const taiNan = xe.taiNanDich;
-          if (taiNan) {
-            taiNan.soBenhNhanDaCuu = Math.min(
-              taiNan.tongSoBenhNhan,
-              taiNan.soBenhNhanDaCuu + soBenhNhan
-            );
-            taiNan.soBenhNhanDaPhanCong = Math.max(0, taiNan.soBenhNhanDaPhanCong - soBenhNhan);
-            dongBoThongSoTaiNan(taiNan);
+
+          // Ghi nhan da cuu ngay khi xe toi hien truong, chi ghi mot lan.
+          if (!xe.daGhiNhanCuuBenhNhan) {
+            const taiNan = xe.taiNanDich;
+
+            if (taiNan) {
+              taiNan.soBenhNhanDaCuu = Math.min(
+                taiNan.tongSoBenhNhan,
+                taiNan.soBenhNhanDaCuu + soBenhNhan
+              );
+              taiNan.soBenhNhanDaPhanCong = Math.max(
+                0,
+                taiNan.soBenhNhanDaPhanCong - soBenhNhan
+              );
+              dongBoThongSoTaiNan(taiNan);
+            }
+
+            moPhong.tongSoBenhNhanDaCuu += soBenhNhan;
+            xe.daGhiNhanCuuBenhNhan = true;
           }
 
-          moPhong.tongSoBenhNhanDaCuu += soBenhNhan;
+          events.push({
+            type: 'vehicle_arrived',
+            thongBao: `🚑 ${xe.id} đã tới ${xe.nhanTaiNanDich || 'hiện trường'}; đã ghi nhận cứu bệnh nhân.`,
+          });
+        } else {
+          // Xe chi duoc tinh la san sang khi da quay ve benh vien goc.
           xe.soChuyenDaHoanTat += 1;
           xe.maTramHienTai = xe.maTramGoc;
           xe.soThuTuTramHienTai = xe.soThuTuTramGoc;

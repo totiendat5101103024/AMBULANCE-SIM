@@ -121,7 +121,7 @@ TEST_CASE(k_center_exact_matches_bruteforce_objective) {
             totNhat = min(totNhat, worst);
         }
     }
-    CHECK_NEAR(result.thoiGianLonNhatPhut, totNhat * SO_PHUT_MOI_GIO, 1e-9);
+    CHECK_NEAR(result.thoiGianLonNhatPhut, totNhat, 1e-9);
 }
 
 TEST_CASE(place_stations_exact_returns_false_for_invalid_k) {

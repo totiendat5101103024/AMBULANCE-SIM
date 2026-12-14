@@ -14,8 +14,7 @@
 #include <vector>
 
 #include "ambulance/core_api.hpp"
-#include "ambulance/json_reader.hpp"
-#include "ambulance/json_writer.hpp"
+#include <nlohmann/json.hpp>
 
 using namespace std;
 
@@ -65,42 +64,36 @@ bool docToanBoTep(const string& duongDi, string& noiDung) {
     return true;
 }
 
-// Dùng chính kết quả K-Center của C++ để tạo payload dieuPhoi.
+// Dung ket qua K-Center cua C++ de tao payload dieu phoi.
 string taoDuLieuDieuPhoi(const string& jsonDatTram, int maDinhTaiNan,
-                                 int tongSoBenhNhan) {
-    JsonValue ketQuaDatTram;
-    if (!phanTichJson(jsonDatTram, ketQuaDatTram)) {
+                         int tongSoBenhNhan) {
+    using Json = nlohmann::ordered_json;
+
+    Json ketQuaDatTram = Json::parse(jsonDatTram, nullptr, false);
+    if (ketQuaDatTram.is_discarded() || !ketQuaDatTram.is_object()) {
         return "{\"stations\":[],\"accidents\":[]}";
     }
 
-    JsonWriter boGhi;
-    boGhi.batDauDoiTuong();
-    boGhi.ghiKhoa("stations").batDauMang();
-    const JsonValue* danhSachMaTram = ketQuaDatTram.timGiaTri("stationNodeIds");
-    if (danhSachMaTram != nullptr && danhSachMaTram->laMang()) {
-        for (int i = 0; i < danhSachMaTram->kichThuoc(); ++i) {
-            const JsonValue* id = danhSachMaTram->layPhanTu(i);
-            if (id == nullptr) {
-                continue;
-            }
-            boGhi.batDauDoiTuong();
-            boGhi.ghiTruong("nodeId", id->laySo());
-            boGhi.ghiTruong("capacity", 2);
-            boGhi.ghiTruong("available", 2);
-            boGhi.ketThucDoiTuong();
+    Json duLieu;
+    duLieu["stations"] = Json::array();
+    if (ketQuaDatTram.contains("stationNodeIds") &&
+        ketQuaDatTram["stationNodeIds"].is_array()) {
+        for (const Json& id : ketQuaDatTram["stationNodeIds"]) {
+            Json tram;
+            tram["nodeId"] = id;
+            tram["capacity"] = 2;
+            tram["available"] = 2;
+            duLieu["stations"].push_back(tram);
         }
     }
-    boGhi.ketThucMang();
-    boGhi.ghiKhoa("accidents").batDauMang();
-    boGhi.batDauDoiTuong();
-    boGhi.ghiTruong("nodeId", maDinhTaiNan);
-    boGhi.ghiTruong("totalPatients", tongSoBenhNhan);
-    boGhi.ketThucDoiTuong();
-    boGhi.ketThucMang();
-    boGhi.ketThucDoiTuong();
-    return boGhi.layNoiDung();
-}
 
+    duLieu["accidents"] = Json::array();
+    Json taiNan;
+    taiNan["nodeId"] = maDinhTaiNan;
+    taiNan["totalPatients"] = tongSoBenhNhan;
+    duLieu["accidents"].push_back(taiNan);
+    return duLieu.dump();
+}
 
 int main(int argc, char** argv) {
     string thuMucJson;
@@ -156,23 +149,26 @@ int main(int argc, char** argv) {
 
     if (ketQuaDatTram.find("\"ok\":true") != string::npos) {
         // Chọn node không phải trạm để đặt tai nạn mẫu.
-        JsonValue daPhanTich;
+        using Json = nlohmann::ordered_json;
+        Json daPhanTich = Json::parse(ketQuaDatTram, nullptr, false);
         int maDinhTaiNan = 2;
-        if (phanTichJson(ketQuaDatTram, daPhanTich)) {
+        if (!daPhanTich.is_discarded() && daPhanTich.is_object()) {
             vector<int> danhSachTram;
-            const JsonValue* danhSachMaTramDaPhanTich = daPhanTich.timGiaTri("stationNodeIds");
-            if (danhSachMaTramDaPhanTich != nullptr && danhSachMaTramDaPhanTich->laMang()) {
-                for (int i = 0; i < danhSachMaTramDaPhanTich->kichThuoc(); ++i) {
-                    if (danhSachMaTramDaPhanTich->layPhanTu(i) != nullptr) {
-                        danhSachTram.push_back(danhSachMaTramDaPhanTich->layPhanTu(i)->laySo());
+            if (daPhanTich.contains("stationNodeIds") &&
+                daPhanTich["stationNodeIds"].is_array()) {
+                for (const Json& id : daPhanTich["stationNodeIds"]) {
+                    if (id.is_number_integer()) {
+                        danhSachTram.push_back(id.get<int>());
                     }
                 }
             }
+
             for (int phuongAn = 0; phuongAn < 100; ++phuongAn) {
                 bool laTram = false;
                 for (int tram : danhSachTram) {
                     if (tram == phuongAn) {
                         laTram = true;
+                        break;
                     }
                 }
                 if (!laTram) {

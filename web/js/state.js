@@ -479,7 +479,6 @@ export class TrangThaiUngDung {
       canh.lengthKm = Number(canhNguonDuLieu.lengthKm || canh.lengthKm);
       canh.speedKmh = Number(canhNguonDuLieu.speedKmh || canh.speedKmh);
       canh.timeMin = Number(canhNguonDuLieu.timeMin || canh.timeMin);
-      canh.thoiGianGio = canh.timeMin / 60;
       canh.geometry = Array.isArray(canhNguonDuLieu.geometry)
         ? canhNguonDuLieu.geometry.map((diem) => ({ x: Number(diem[0]), y: Number(diem[1]) }))
         : null;

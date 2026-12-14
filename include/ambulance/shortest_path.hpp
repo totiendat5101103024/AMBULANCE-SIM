@@ -18,8 +18,7 @@ struct CayDuongDiNganNhat {
 
 struct KetQuaDuongDi {
     bool coDuongDi = false;
-    // Neu coDuongDi = false thi thoiGianGio va thoiGianPhut khong duoc su dung.
-    double thoiGianGio = THOI_GIAN_VO_CUNG;
+    // Neu coDuongDi = false thi thoiGianPhut khong duoc su dung.
     double thoiGianPhut = THOI_GIAN_VO_CUNG;
     double lengthKm = 0.0;
     std::vector<int> danhSachDinh;
@@ -31,7 +30,7 @@ struct MaTranKhoangCach {
     std::vector<std::vector<double>> thoiGian;
 
     int soLuongDinh() const {
-        const int result = static_cast<int>(danhSachMaDinh.size());
+        const int result = danhSachMaDinh.size();
         return result;
     }
 };

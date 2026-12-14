@@ -1,11 +1,12 @@
 # Makefile dự phòng (khi máy chưa cài CMake). Dùng: make test | make demo | make clean
 CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude
+# Can cai goi nlohmann-json3-dev tren Ubuntu truoc khi build.
 BUILD    := build-make
 
 SRCS  := $(wildcard src/*.cpp)
 OBJS  := $(patsubst src/%.cpp,$(BUILD)/%.o,$(SRCS))
-TESTS := test_phase1_graph test_phase2_intersection test_phase3_paths_stations test_phase4_dispatch test_core_api
+TESTS := test_phase1_graph test_phase3_paths_stations test_phase4_dispatch test_core_api
 TEST_BINS := $(addprefix $(BUILD)/,$(TESTS))
 
 .PHONY: all test demo clean

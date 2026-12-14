@@ -66,22 +66,12 @@ struct LoTrinhXe {
     int soThuTuTram = 0;
     int chiSoXe = 0;  // 1-based trong biên chế trạm
     int maDinhTaiNan = -1;
-    int chiSoTaiNan = -1;  // index trong std::vector danhSachKetQuaTaiNan đầu vào
+    int chiSoTaiNan = -1;  // index trong std::vector TaiNan đầu vào
     KetQuaDuongDi duongDi;         // station -> accident, thoiGianPhut theo phút
-};
-
-struct KetQuaTaiNan {
-    int maDinh = -1;
-    int tongSoBenhNhan = 0;
-    int soBenhNhanDaCuuTruocDo = 0;
-    int soBenhNhanDuocPhanCong = 0;
-    int soBenhNhanChuaPhucVu = 0;
-    TrangThaiTaiNan trangThai = TrangThaiTaiNan::DangHoatDong;
 };
 
 struct KeHoachDieuPhoi {
     std::vector<LoTrinhXe> danhSachLoTrinh;
-    std::vector<KetQuaTaiNan> danhSachKetQuaTaiNan;
     bool thieuXe = false;
     int tongSoBenhNhan = 0;
     int tongSoXeDuocDieuPhoi = 0;
@@ -93,7 +83,7 @@ struct KeHoachDieuPhoi {
 // Kiểm tra các tai nạn trước khi lập kế hoạch.
 bool kiemTraDanhSachTaiNan(const DoThi& doThi, const std::vector<TaiNan>& danhSachTaiNan);
 
-// Lập kế hoạch phân công, KHÔNG thay đổi danhSachTram/danhSachKetQuaTaiNan.
+// Lập kế hoạch phân công, KHÔNG thay đổi danhSachTram/danhSachTaiNan.
 bool keHoachDieuPhoi(const DoThi& doThi, const quanLyTram& danhSachTram,
                   const std::vector<TaiNan>& danhSachTaiNan, KeHoachDieuPhoi& ketQua);
 
