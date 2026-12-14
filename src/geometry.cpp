@@ -108,17 +108,14 @@ bool diemNamTrongLongDoan(Diem a, Diem b, Diem p, double* lambdaRa, double saiSo
     return true;
 }
 
-bool diemNamTrenDoan(Diem a, Diem b, Diem p, double saiSoChoPhep) {
-    bool ganDauA = cungMotDiem(a, p, saiSoChoPhep);
-    bool ganDauB = cungMotDiem(b, p, saiSoChoPhep);
+bool diemNamTrenDoan(Diem a, Diem b, Diem p, double saiSoChoPhep)
+{
+    bool ganDauA = cungMotDiem(a,p,saiSoChoPhep);
+    bool ganDauB = cungMotDiem(b,p,saiSoChoPhep);
 
-    if (ganDauA || ganDauB) {
-        return true;
-    }
+    if (ganDauA || ganDauB) return true;
 
-    bool namTrongLongDoan = diemNamTrongLongDoan(
-        a, b, p, nullptr, saiSoChoPhep
-    );
+    bool namTrongLongDoan = diemNamTrongLongDoan(a,b,p,nullptr,saiSoChoPhep);
     return namTrongLongDoan;
 }
 
