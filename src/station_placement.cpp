@@ -8,91 +8,112 @@ using namespace std;
 
 const double SAI_SO_SO_SANH = 1e-12;
 
-// Thu cac to hop k dinh lam tram bang de quy.
-void timToHopTram(const MaTranKhoangCach& maTranThoiGian, int soTramCanDat,
-                    int viTriBatDau, vector<int>& cacViTriTramDangChon,
-                    vector<vector<double>>& thoiGianDenTramGanNhat,
-                    vector<int>& phuongAnTotNhat, double& thoiGianXaNhatTotNhat) {
+void timToHopTram(const MaTranKhoangCach& maTranThoiGian,
+                  int soTramCanDat, int viTriBatDau,
+                  vector<int>& cacViTriTramDangChon,
+                  vector<vector<double>>& thoiGianDenTramGanNhat,
+                  vector<int>& phuongAnTotNhat,
+                  double& thoiGianXaNhatTotNhat) {
     const int soLuongDinh = maTranThoiGian.soLuongDinh();
     const int soTramDaChon = cacViTriTramDangChon.size();
 
-    // Da chon du k tram: tinh thoi gian xa nhat den tram gan nhat.
     if (soTramDaChon == soTramCanDat) {
         double thoiGianXaNhatHienTai = 0.0;
 
-        for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
+        for (int i = 0; i < soLuongDinh; ++i) {
+            const double thoiGian =
+                thoiGianDenTramGanNhat[soTramDaChon][i];
             thoiGianXaNhatHienTai = max(
-                thoiGianXaNhatHienTai,
-                thoiGianDenTramGanNhat[soTramDaChon][chiSoDinh]
-            );
+                thoiGianXaNhatHienTai, thoiGian);
         }
 
         if (phuongAnTotNhat.empty() ||
-            thoiGianXaNhatHienTai < thoiGianXaNhatTotNhat - SAI_SO_SO_SANH) {
+            thoiGianXaNhatHienTai <
+                thoiGianXaNhatTotNhat - SAI_SO_SO_SANH) {
             thoiGianXaNhatTotNhat = thoiGianXaNhatHienTai;
             phuongAnTotNhat = cacViTriTramDangChon;
         }
+
         return;
     }
 
-    // Thu tung dinh lam tram tiep theo. Chi chon index lon hon tram truoc.
-    for (int chiSoTram = viTriBatDau;
-         chiSoTram <= soLuongDinh - (soTramCanDat - soTramDaChon);
-         chiSoTram++) {
+    const int soTramConThieu = soTramCanDat - soTramDaChon;
+    const int viTriTramCuoi = soLuongDinh - soTramConThieu;
 
-        for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
-            thoiGianDenTramGanNhat[soTramDaChon + 1][chiSoDinh] = min(
-                thoiGianDenTramGanNhat[soTramDaChon][chiSoDinh],
-                maTranThoiGian.thoiGian[chiSoTram][chiSoDinh]
-            );
+    for (int chiSoTram = viTriBatDau;
+         chiSoTram <= viTriTramCuoi;
+         ++chiSoTram) {
+        for (int chiSoDinh = 0;
+             chiSoDinh < soLuongDinh;
+             ++chiSoDinh) {
+            const double thoiGianCu =
+                thoiGianDenTramGanNhat[soTramDaChon][chiSoDinh];
+            const double thoiGianMoi =
+                maTranThoiGian.thoiGian[chiSoTram][chiSoDinh];
+
+            thoiGianDenTramGanNhat[soTramDaChon + 1][chiSoDinh] =
+                min(thoiGianCu, thoiGianMoi);
         }
 
         cacViTriTramDangChon.push_back(chiSoTram);
 
         timToHopTram(
-            maTranThoiGian, soTramCanDat, chiSoTram + 1,
-            cacViTriTramDangChon, thoiGianDenTramGanNhat,
-            phuongAnTotNhat, thoiGianXaNhatTotNhat
+            maTranThoiGian,
+            soTramCanDat,
+            chiSoTram + 1,
+            cacViTriTramDangChon,
+            thoiGianDenTramGanNhat,
+            phuongAnTotNhat,
+            thoiGianXaNhatTotNhat
         );
 
         cacViTriTramDangChon.pop_back();
     }
 }
 
-
 bool tinhViTriDatTramChinhXac(const DoThi& doThi, int soTramCanDat,
-                               KetQuaDatTramChinhXac& ketQua) {
+                              KetQuaDatTramChinhXac& ketQua) {
     ketQua = KetQuaDatTramChinhXac();
 
     const int soLuongDinh = doThi.soLuongDinh();
     if (soLuongDinh == 0) {
         return false;
     }
+
     if (soTramCanDat < 1 || soTramCanDat > soLuongDinh) {
         return false;
     }
 
     MaTranKhoangCach maTranThoiGian;
-    if (!dijkstraTatCaCapDinh(doThi, maTranThoiGian)) {
+    const bool taoMaTranThanhCong =
+        dijkstraTatCaCapDinh(doThi, maTranThoiGian);
+    if (!taoMaTranThanhCong) {
         return false;
     }
 
     vector<int> cacViTriTramDangChon;
     vector<int> phuongAnTotNhat;
+
+    const int soLuongDinhTrongMaTran = maTranThoiGian.soLuongDinh();
     vector<vector<double>> thoiGianDenTramGanNhat(
         soTramCanDat + 1,
-        vector<double>(maTranThoiGian.soLuongDinh(), THOI_GIAN_VO_CUNG)
+        vector<double>(soLuongDinhTrongMaTran, THOI_GIAN_VO_CUNG)
     );
+
     double thoiGianXaNhatTotNhat = THOI_GIAN_VO_CUNG;
 
     timToHopTram(
-        maTranThoiGian, soTramCanDat, 0, cacViTriTramDangChon,
-        thoiGianDenTramGanNhat, phuongAnTotNhat, thoiGianXaNhatTotNhat
+        maTranThoiGian,
+        soTramCanDat,
+        0,
+        cacViTriTramDangChon,
+        thoiGianDenTramGanNhat,
+        phuongAnTotNhat,
+        thoiGianXaNhatTotNhat
     );
 
-    if (phuongAnTotNhat.empty() || thoiGianXaNhatTotNhat >= THOI_GIAN_VO_CUNG) {
-        // Tu choi neu khong co nghiem huu han phu moi node.
-        // Khong bo qua node bi co lap va khong coi THOI_GIAN_VO_CUNG la nghiem hop le.
+    if (phuongAnTotNhat.empty() ||
+        thoiGianXaNhatTotNhat >= THOI_GIAN_VO_CUNG) {
         return false;
     }
 
@@ -100,20 +121,24 @@ bool tinhViTriDatTramChinhXac(const DoThi& doThi, int soTramCanDat,
     ketQua.thoiGianLonNhatPhut = thoiGianXaNhatTotNhat;
 
     for (int chiSoTram : phuongAnTotNhat) {
-        ketQua.danhSachMaTram.push_back(maTranThoiGian.danhSachMaDinh[chiSoTram]);
+        const int maTram = maTranThoiGian.danhSachMaDinh[chiSoTram];
+        ketQua.danhSachMaTram.push_back(maTram);
     }
 
-    for (int chiSoDinh = 0; chiSoDinh < maTranThoiGian.soLuongDinh(); chiSoDinh++) {
+    for (int chiSoDinh = 0;
+         chiSoDinh < soLuongDinhTrongMaTran;
+         ++chiSoDinh) {
         int maTramGanNhat = -1;
         double thoiGianGanNhat = THOI_GIAN_VO_CUNG;
 
-        // Cac tram da theo thu tu tang dan; dung '<' de uu tien node ID nho hon.
         for (int chiSoTram : phuongAnTotNhat) {
-            double thoiGian = maTranThoiGian.thoiGian[chiSoTram][chiSoDinh];
+            const double thoiGian =
+                maTranThoiGian.thoiGian[chiSoTram][chiSoDinh];
 
             if (thoiGian < thoiGianGanNhat) {
                 thoiGianGanNhat = thoiGian;
-                maTramGanNhat = maTranThoiGian.danhSachMaDinh[chiSoTram];
+                maTramGanNhat =
+                    maTranThoiGian.danhSachMaDinh[chiSoTram];
             }
         }
 

@@ -1,79 +1,66 @@
 #include "ambulance/shortest_path.hpp"
 
 #include <algorithm>
-#include <vector>
-
 
 using namespace std;
 
-// Dijkstra: tim thoi gian ngan nhat tu mot dinh den cac dinh con lai.
-// Vi do thi cua do an nho, ta tim dinh co khoang cach nho nhat bang vong lap for.
-// Cach viet nay khong can priority_queue, pair hay greater.
-// Do phuc tap: O(V * V + E).
-bool dijkstra(const DoThi& doThi, int dinhNguon, CayDuongDiNganNhat& ketQua) {
+bool dijkstra(const DoThi& doThi, int dinhNguon,
+              CayDuongDiNganNhat& ketQua) {
     ketQua = CayDuongDiNganNhat();
 
     if (!doThi.coDinh(dinhNguon)) {
         return false;
     }
 
-    // Lay danh sach ID cac dinh trong do thi.
-    vector<int> danhSachMaDinh = doThi.danhSachMaDinh();
-    int soLuongDinh = doThi.soLuongDinh();
-
-    // Danh dau cac dinh da duoc chon va xu ly.
-    vector<bool> daXet(soLuongDinh, false);
-
-    // Buoc 1: Khoi tao khoang cach va dinh cha cho moi dinh.
-    for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
-        int maDinh = danhSachMaDinh[chiSoDinh];
-        ketQua.dist[maDinh] = THOI_GIAN_VO_CUNG;
-        ketQua.dinhCha[maDinh] = -1;
-    }
+    const int soChiSoDinh = doThi.soChiSoDinh();
+    const int soLuongDinh = doThi.soLuongDinh();
 
     ketQua.maDinhNguon = dinhNguon;
+    ketQua.dist.assign(soChiSoDinh, THOI_GIAN_VO_CUNG);
+    ketQua.dinhCha.assign(soChiSoDinh, -1);
+
+    vector<bool> daXet(soChiSoDinh, false);
     ketQua.dist[dinhNguon] = 0.0;
 
-    // Buoc 2: Lap toi da V lan de chon dinh chua xet co khoang cach nho nhat.
-    for (int buoc = 0; buoc < soLuongDinh; buoc++) {
-        int viTriDinhNhoNhat = -1;
+    for (int lap = 0; lap < soLuongDinh; ++lap) {
+        int dinhNhoNhat = -1;
         double thoiGianNhoNhat = THOI_GIAN_VO_CUNG;
 
-        // Tim vi tri cua dinh co thoi gian den nho nhat.
-        for (int chiSoDinh = 0; chiSoDinh < soLuongDinh; chiSoDinh++) {
-            int maDinh = danhSachMaDinh[chiSoDinh];
+        for (int i = 0; i < soChiSoDinh; ++i) {
+            if (!doThi.coDinh(i)) {
+                continue;
+            }
 
-            if (daXet[chiSoDinh] == false &&
-                ketQua.dist[maDinh] < thoiGianNhoNhat) {
-                thoiGianNhoNhat = ketQua.dist[maDinh];
-                viTriDinhNhoNhat = chiSoDinh;
+            if (daXet[i]) {
+                continue;
+            }
+
+            if (ketQua.dist[i] < thoiGianNhoNhat) {
+                dinhNhoNhat = i;
+                thoiGianNhoNhat = ketQua.dist[i];
             }
         }
 
-        // Khong con dinh nao co the di toi tu dinh nguon.
-        if (viTriDinhNhoNhat == -1) {
+        if (dinhNhoNhat == -1) {
             break;
         }
 
-        // Danh dau dinh vua chon la da xet.
-        daXet[viTriDinhNhoNhat] = true;
-        int dinhHienTai = danhSachMaDinh[viTriDinhNhoNhat];
+        daXet[dinhNhoNhat] = true;
 
-        // Buoc 3: Duyet cac canh noi truc tiep voi dinh hien tai.
-        vector<Canh> danhSachCanhKe = doThi.layDanhSachCanhLienKe(dinhHienTai);
-        int soLuongCanhKe = danhSachCanhKe.size();
+        for (int dinhKe = 0; dinhKe < soChiSoDinh; ++dinhKe) {
+            if (!doThi.coDinh(dinhKe) || daXet[dinhKe]) {
+                continue;
+            }
 
-        for (int chiSoCanh = 0; chiSoCanh < soLuongCanhKe; chiSoCanh++) {
-            Canh canh = danhSachCanhKe[chiSoCanh];
-            int dinhKeTiep = canh.layDinhConLai(dinhHienTai);
+            const double trongSo = doThi.layTrongSo(dinhNhoNhat, dinhKe);
+            if (trongSo >= THOI_GIAN_VO_CUNG) {
+                continue;
+            }
 
-            // Thu di tu nguon den dinh hien tai, sau do di them mot canh.
-            double thoiGianMoi = ketQua.dist[dinhHienTai] + canh.thoiGianPhut;
-
-            // Neu tim duoc duong ngan hon thi cap nhat ket qua.
-            if (thoiGianMoi < ketQua.dist[dinhKeTiep]) {
-                ketQua.dist[dinhKeTiep] = thoiGianMoi;
-                ketQua.dinhCha[dinhKeTiep] = dinhHienTai;
+            const double thoiGianMoi = ketQua.dist[dinhNhoNhat] + trongSo;
+            if (thoiGianMoi < ketQua.dist[dinhKe]) {
+                ketQua.dist[dinhKe] = thoiGianMoi;
+                ketQua.dinhCha[dinhKe] = dinhNhoNhat;
             }
         }
     }
@@ -81,34 +68,53 @@ bool dijkstra(const DoThi& doThi, int dinhNguon, CayDuongDiNganNhat& ketQua) {
     return true;
 }
 
-
-// Truy nguoc tu dich ve nguon de lay danh sach dinh va canh tren duong di.
-bool truyVetDuongDi(const DoThi& doThi, const CayDuongDiNganNhat& cayDuongDi,
-                  int dinhDich, KetQuaDuongDi& ketQua) {
+bool truyVetDuongDi(const DoThi& doThi,
+                    const CayDuongDiNganNhat& cayDuongDi,
+                    int dinhDich, KetQuaDuongDi& ketQua) {
     ketQua = KetQuaDuongDi();
 
     if (!doThi.coDinh(dinhDich)) {
         return false;
     }
 
-    // Dinh ton tai nhung Dijkstra khong tim thay duong tu nguon den dich.
-    if (cayDuongDi.dist.at(dinhDich) >= THOI_GIAN_VO_CUNG) {
+    const int soGiaTriDist = cayDuongDi.dist.size();
+    const int soGiaTriCha = cayDuongDi.dinhCha.size();
+    if (dinhDich >= soGiaTriDist || dinhDich >= soGiaTriCha) {
+        return false;
+    }
+
+    if (cayDuongDi.maDinhNguon < 0 ||
+        !doThi.coDinh(cayDuongDi.maDinhNguon)) {
+        return false;
+    }
+
+    if (cayDuongDi.dist[dinhDich] >= THOI_GIAN_VO_CUNG) {
         return true;
     }
 
     ketQua.coDuongDi = true;
-    ketQua.thoiGianPhut = cayDuongDi.dist.at(dinhDich);
+    ketQua.thoiGianPhut = cayDuongDi.dist[dinhDich];
 
-    // Bat dau tu dich va lan nguoc theo dinh cha ve nguon.
     int dinhHienTai = dinhDich;
     ketQua.danhSachDinh.push_back(dinhHienTai);
 
+    int soBuoc = 0;
     while (dinhHienTai != cayDuongDi.maDinhNguon) {
-        int dinhCha = cayDuongDi.dinhCha.at(dinhHienTai);
-        int maCanh = doThi.timCanh(dinhHienTai, dinhCha);
+        if (soBuoc >= doThi.soLuongDinh()) {
+            ketQua = KetQuaDuongDi();
+            return false;
+        }
 
+        const int dinhCha = cayDuongDi.dinhCha[dinhHienTai];
+        if (!doThi.coDinh(dinhCha)) {
+            ketQua = KetQuaDuongDi();
+            return false;
+        }
+
+        const int maCanh = doThi.timCanh(dinhHienTai, dinhCha);
         Canh canh;
         if (!doThi.layCanh(maCanh, canh)) {
+            ketQua = KetQuaDuongDi();
             return false;
         }
 
@@ -116,57 +122,58 @@ bool truyVetDuongDi(const DoThi& doThi, const CayDuongDiNganNhat& cayDuongDi,
         ketQua.lengthKm += canh.lengthKm;
         dinhHienTai = dinhCha;
         ketQua.danhSachDinh.push_back(dinhHienTai);
+        ++soBuoc;
     }
 
-    // Dao nguoc danh sach de co thu tu nguon -> dich.
     reverse(ketQua.danhSachDinh.begin(), ketQua.danhSachDinh.end());
     reverse(ketQua.danhSachCanh.begin(), ketQua.danhSachCanh.end());
     return true;
 }
 
-
 KetQuaDuongDi daoNguocDuongDi(const KetQuaDuongDi& duongDi) {
     KetQuaDuongDi ketQua = duongDi;
+
     reverse(ketQua.danhSachDinh.begin(), ketQua.danhSachDinh.end());
     reverse(ketQua.danhSachCanh.begin(), ketQua.danhSachCanh.end());
     return ketQua;
 }
 
-
-bool timDuongDiNganNhatTrenDoThi(const DoThi& doThi, int dinhNguon, int dinhDich,
-                      KetQuaDuongDi& ketQua) {
+bool timDuongDiNganNhatTrenDoThi(const DoThi& doThi, int dinhNguon,
+                                  int dinhDich, KetQuaDuongDi& ketQua) {
     ketQua = KetQuaDuongDi();
 
     CayDuongDiNganNhat cayDuongDi;
-    if (!dijkstra(doThi, dinhNguon, cayDuongDi)) {
+    const bool daChayDijkstra = dijkstra(doThi, dinhNguon, cayDuongDi);
+    if (!daChayDijkstra) {
         return false;
     }
 
     return truyVetDuongDi(doThi, cayDuongDi, dinhDich, ketQua);
 }
 
-
-// Tao ma tran thoi gian bang cach chay Dijkstra tu tung dinh.
-bool dijkstraTatCaCapDinh(const DoThi& doThi, MaTranKhoangCach& maTranKetQua) {
+bool dijkstraTatCaCapDinh(const DoThi& doThi,
+                          MaTranKhoangCach& maTranKetQua) {
     maTranKetQua = MaTranKhoangCach();
     maTranKetQua.danhSachMaDinh = doThi.danhSachMaDinh();
 
     const int soLuongDinh = maTranKetQua.soLuongDinh();
     maTranKetQua.thoiGian.assign(
-        soLuongDinh, vector<double>(soLuongDinh, THOI_GIAN_VO_CUNG));
+        soLuongDinh,
+        vector<double>(soLuongDinh, THOI_GIAN_VO_CUNG)
+    );
 
-    for (int chiSoNguon = 0; chiSoNguon < soLuongDinh; chiSoNguon++) {
+    for (int i = 0; i < soLuongDinh; ++i) {
+        const int maDinhNguon = maTranKetQua.danhSachMaDinh[i];
+
         CayDuongDiNganNhat cayDuongDi;
-        int maDinhNguon = maTranKetQua.danhSachMaDinh[chiSoNguon];
-
-        if (!dijkstra(doThi, maDinhNguon, cayDuongDi)) {
+        const bool daChayDijkstra = dijkstra(doThi, maDinhNguon, cayDuongDi);
+        if (!daChayDijkstra) {
             return false;
         }
 
-        for (int chiSoDich = 0; chiSoDich < soLuongDinh; chiSoDich++) {
-            int maDinhDich = maTranKetQua.danhSachMaDinh[chiSoDich];
-            maTranKetQua.thoiGian[chiSoNguon][chiSoDich] =
-                cayDuongDi.dist[maDinhDich];
+        for (int j = 0; j < soLuongDinh; ++j) {
+            const int maDinhDich = maTranKetQua.danhSachMaDinh[j];
+            maTranKetQua.thoiGian[i][j] = cayDuongDi.dist[maDinhDich];
         }
     }
 

@@ -1,19 +1,21 @@
-// graph.hpp - Bieu dien do thi vo huong G = (V, E) bang danh sach ke.
+// graph.hpp - Bieu dien do thi vo huong bang ma tran trong so.
 #pragma once
 
-#include <map>
-#include <set>
 #include <string>
 #include <vector>
 
 #include "ambulance/geometry.hpp"
 #include "ambulance/road_type.hpp"
+
+const double THOI_GIAN_VO_CUNG = 1e15;
+
 struct Dinh {
     int id = -1;
     std::string nhan;
     double x = 0.0;
     double y = 0.0;
     bool laGiaoLo = false;
+    bool dangHoatDong = true;
 
     Diem layToaDo() const {
         Diem result;
@@ -23,8 +25,7 @@ struct Dinh {
     }
 };
 
-struct Canh
-{
+struct Canh {
     int id = -1;
     int u = -1;
     int v = -1;
@@ -32,59 +33,62 @@ struct Canh
     double speedKmh = 30.0;
     double lengthKm = 0.0;
     double thoiGianPhut = 0.0;
+    bool dangHoatDong = true;
 
-    int layDinhConLai(int maDinh) const
-    {
-        if (maDinh == u) return v;
-        return u;
-    }
 };
-
 
 class DoThi {
 private:
     std::string nhanTuDongTiepTheo();
 
-    std::map<int, Dinh> danhSachDinh_;
-    std::map<int, Canh> danhSachCanh_;
-    std::map<int, std::set<int>> danhSachKe_;
+    std::vector<Dinh> danhSachDinh_;
+    std::vector<Canh> danhSachCanh_;
+    std::vector<std::vector<double>> maTranTrongSo_;
+
+    int soLuongDinh_ = 0;
+    int soLuongCanh_ = 0;
     int maDinhTiepTheo_ = 0;
     int maCanhTiepTheo_ = 0;
     int demNhanTuDong_ = 0;
+
 public:
-    // Cac ham thay doi do thi tra ve true neu thanh cong, false neu that bai.
     bool themDinh(double toaDoX, double toaDoY, int& maDinhMoi);
-    bool themDinh(double toaDoX, double toaDoY, const std::string& nhan, bool laGiaoLo,
-                 int& maDinhMoi);
-    bool diChuyenDinh(int maDinh, double toaDoX, double toaDoY, bool tinhLaiCanh);
+    bool themDinh(double toaDoX, double toaDoY, const std::string& nhan,
+                  bool laGiaoLo, int& maDinhMoi);
+    bool diChuyenDinh(int maDinh, double toaDoX, double toaDoY,
+                      bool tinhLaiCanh);
     bool xoaDinh(int maDinh);
 
     bool themCanh(int dinhDau, int dinhCuoi, LoaiDuong loaiDuong,
-                 double chieuDaiKm, double tocDoKmH, int& maCanhMoi);
-
-    // Dùng cho dữ liệu đã có thoiGianPhut (ví dụ HCMUE). Không kiểm tra dải vận tốc
-    // của loại đường; speedKmh được suy ra từ length/thoiGianPhut để giữ invariant
-    // t = s/v và trọng số thuật toán đúng bằng thoiGianPhut được cung cấp.
+                  double chieuDaiKm, double tocDoKmH, int& maCanhMoi);
     bool themCanhCoThoiGian(int dinhDau, int dinhCuoi, LoaiDuong loaiDuong,
-                         double chieuDaiKm, double thoiGianPhut, int& maCanhMoi);
+                            double chieuDaiKm, double thoiGianPhut,
+                            int& maCanhMoi);
     bool xoaCanh(int maCanh);
 
-
-    // Cac ham doc du lieu cung tra ve bool de tranh truy cap phan tu khong ton tai.
     bool layDinh(int maDinh, Dinh& ketQua) const;
     bool layCanh(int maCanh, Canh& ketQua) const;
-    // Lay danh sach cac canh noi truc tiep voi mot node (dung trong Dijkstra).
-    std::vector<Canh> layDanhSachCanhLienKe(int maDinh) const;
 
     bool coDinh(int maDinh) const;
     bool coCanh(int maCanh) const;
     int timCanh(int dinhDau, int dinhCuoi) const;
+    double layTrongSo(int dinhDau, int dinhCuoi) const;
 
     std::vector<int> danhSachMaDinh() const;
     std::vector<int> layDanhSachMaCanh() const;
-    int soLuongDinh() const { return danhSachDinh_.size(); }
-    int soLuongCanh() const { return danhSachCanh_.size(); }
 
+    int soLuongDinh() const {
+        return soLuongDinh_;
+    }
+
+    int soLuongCanh() const {
+        return soLuongCanh_;
+    }
+
+    // So chi so da cap phat, co the lon hon so dinh dang hoat dong khi da xoa dinh.
+    int soChiSoDinh() const {
+        return maDinhTiepTheo_;
+    }
 
     bool kiemTraBatBien() const;
     void xoaDuLieu();

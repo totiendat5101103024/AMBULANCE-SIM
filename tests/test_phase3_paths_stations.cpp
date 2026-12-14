@@ -180,4 +180,31 @@ TEST_CASE(stress_all_pairs_dijkstra_matrix_is_symmetric) {
     }
 }
 
+TEST_CASE(dijkstra_works_with_deleted_node_id_holes) {
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int b = taoDinhKiemThu(doThi, 60.0, 0.0);
+    const int c = taoDinhKiemThu(doThi, 120.0, 0.0);
+
+    int maCanhAB = -1;
+    int maCanhBC = -1;
+    CHECK(doThi.themCanh(a, b, LoaiDuong::DuongChinh, 1.0, 0.0, maCanhAB));
+    CHECK(doThi.themCanh(b, c, LoaiDuong::DuongChinh, 1.0, 0.0, maCanhBC));
+    CHECK(doThi.xoaDinh(b));
+
+    const int d = taoDinhKiemThu(doThi, 60.0, 60.0);
+    int maCanhAD = -1;
+    int maCanhDC = -1;
+    CHECK(doThi.themCanh(a, d, LoaiDuong::DuongChinh, 1.0, 0.0, maCanhAD));
+    CHECK(doThi.themCanh(d, c, LoaiDuong::DuongChinh, 1.0, 0.0, maCanhDC));
+
+    KetQuaDuongDi duongDi;
+    CHECK(timDuongDiNganNhatTrenDoThi(doThi, a, c, duongDi));
+    CHECK(duongDi.coDuongDi);
+    CHECK(duongDi.danhSachDinh == vector<int>({a, d, c}));
+    CHECK(duongDi.danhSachCanh == vector<int>({maCanhAD, maCanhDC}));
+    CHECK(duongDi.danhSachDinh[1] != b);
+    CHECK(doThi.kiemTraBatBien());
+}
+
 TEST_MAIN("Phase 3 - Dijkstra & Station Placement")

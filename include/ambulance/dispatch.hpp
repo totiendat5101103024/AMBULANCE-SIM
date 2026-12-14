@@ -1,10 +1,4 @@
-// dieuPhoi.hpp — Greedy Dispatch một lượt (single-shot) cho xe cứu thương.
-//
-// Bản rút gọn: mỗi xe khả dụng được phân công tối đa một bệnh nhân trong một lượt.
-// C++ lập tuyến từ trạm tới hiện trường; phần Web hoạt ảnh đưa xe về đúng trạm gốc
-// sau khi tiếp nhận bệnh nhân. Không tự tạo đợt điều phối thứ hai, không Min-Cost Max-Flow.
-// Đây là heuristic theo tiêu chí "cặp (trạm, tai nạn) gần nhất trước",
-// không tuyên bố tối ưu toàn cục.
+// dispatch.hpp - Greedy Dispatch mot luot cho xe cuu thuong.
 #pragma once
 
 #include <algorithm>
@@ -14,6 +8,7 @@
 #include "ambulance/graph.hpp"
 #include "ambulance/shortest_path.hpp"
 #include "ambulance/stations.hpp"
+
 enum class TrangThaiTaiNan {
     DangHoatDong = 0,
     DaGiaiQuyet = 1
@@ -26,12 +21,10 @@ struct TaiNan {
     int soBenhNhanDaPhanCong = 0;
 
     TaiNan() = default;
-    TaiNan(
-        int maDinhMoi,
-        int tongSoBenhNhanMoi,
-        int soBenhNhanDaCuuMoi = 0,
-        int soBenhNhanDuocPhanCongMoi = 0
-    ) {
+
+    TaiNan(int maDinhMoi, int tongSoBenhNhanMoi,
+           int soBenhNhanDaCuuMoi = 0,
+           int soBenhNhanDuocPhanCongMoi = 0) {
         maDinh = maDinhMoi;
         tongSoBenhNhan = tongSoBenhNhanMoi;
         soBenhNhanDaCuu = soBenhNhanDaCuuMoi;
@@ -44,9 +37,13 @@ struct TaiNan {
     }
 
     int soBenhNhanDangCho() const {
-        const int result = std::max(0, tongSoBenhNhan - soBenhNhanDaCuu - soBenhNhanDaPhanCong);
+        const int result = std::max(
+            0,
+            tongSoBenhNhan - soBenhNhanDaCuu - soBenhNhanDaPhanCong
+        );
         return result;
     }
+
     TrangThaiTaiNan trangThai() const {
         TrangThaiTaiNan result;
 
@@ -64,10 +61,10 @@ struct LoTrinhXe {
     std::string maXe;
     int maDinhTram = -1;
     int soThuTuTram = 0;
-    int chiSoXe = 0;  // 1-based trong biên chế trạm
+    int chiSoXe = 0;
     int maDinhTaiNan = -1;
-    int chiSoTaiNan = -1;  // index trong std::vector TaiNan đầu vào
-    KetQuaDuongDi duongDi;         // station -> accident, thoiGianPhut theo phút
+    int chiSoTaiNan = -1;
+    KetQuaDuongDi duongDi;
 };
 
 struct KeHoachDieuPhoi {
@@ -80,19 +77,16 @@ struct KeHoachDieuPhoi {
     std::vector<std::string> canhBao;
 };
 
-// Kiểm tra các tai nạn trước khi lập kế hoạch.
-bool kiemTraDanhSachTaiNan(const DoThi& doThi, const std::vector<TaiNan>& danhSachTaiNan);
-
-// Lập kế hoạch phân công, KHÔNG thay đổi danhSachTram/danhSachTaiNan.
-bool keHoachDieuPhoi(const DoThi& doThi, const quanLyTram& danhSachTram,
-                  const std::vector<TaiNan>& danhSachTaiNan, KeHoachDieuPhoi& ketQua);
-
-// Cập nhật số xe và số bệnh nhân theo kế hoạch đã lập.
-bool xacNhanDieuPhoi(quanLyTram& danhSachTram, std::vector<TaiNan>& danhSachTaiNan,
-                    const KeHoachDieuPhoi& keHoach);
-
-// Lập kế hoạch + commit.
+bool kiemTraDanhSachTaiNan(const DoThi& doThi,
+                           const std::vector<TaiNan>& danhSachTaiNan);
+bool keHoachDieuPhoi(const DoThi& doThi, const quanLyTram& quanLyTram,
+                     const std::vector<TaiNan>& danhSachTaiNan,
+                     KeHoachDieuPhoi& ketQua);
+bool xacNhanDieuPhoi(quanLyTram& danhSachTram,
+                     std::vector<TaiNan>& danhSachTaiNan,
+                     const KeHoachDieuPhoi& keHoach);
 bool dieuPhoi(const DoThi& doThi, quanLyTram& quanLyTram,
-              std::vector<TaiNan>& danhSachTaiNan, KeHoachDieuPhoi& ketQua);
+              std::vector<TaiNan>& danhSachTaiNan,
+              KeHoachDieuPhoi& ketQua);
 
 std::string layTenTrangThaiTaiNan(TrangThaiTaiNan trangThai);

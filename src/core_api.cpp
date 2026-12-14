@@ -62,21 +62,24 @@ bool docSo(const Json& giaTri, double& result) {
 }
 
 string moTaChiSo(const char* moTa, int chiSo) {
-    return string(moTa) + "[" + to_string(chiSo) + "]";
+    const string result = string(moTa) + "[" + to_string(chiSo) + "]";
+    return result;
 }
 
 string CoreApi::layNenTang() {
     Json ketQua;
     ketQua["ok"] = true;
     ketQua["backend"] = "wasm-cpp";
-    return ketQua.dump();
+    const string result = ketQua.dump();
+    return result;
 }
 
 string CoreApi::loiTaiViTri(const string& viTri) const {
     Json ketQua;
     ketQua["ok"] = false;
     ketQua["error"] = viTri;
-    return ketQua.dump();
+    const string result = ketQua.dump();
+    return result;
 }
 
 bool CoreApi::yeuCauDoThiDaNap() const {
@@ -84,7 +87,8 @@ bool CoreApi::yeuCauDoThiDaNap() const {
 }
 
 bool CoreApi::doiSangMaDinhNoiBo(int maDinhDuLieu, int& maDinhNoiBo) const {
-    const auto viTri = maDinhDuLieuSangNoiBo_.find(maDinhDuLieu);
+    const map<int, int>::const_iterator viTri =
+        maDinhDuLieuSangNoiBo_.find(maDinhDuLieu);
     if (viTri == maDinhDuLieuSangNoiBo_.end()) {
         return false;
     }
@@ -99,7 +103,8 @@ int CoreApi::doiSangMaDinhDuLieu(int maDinhNoiBo) const {
         return maDinhNoiBo;
     }
 
-    return maDinhNoiBoSangDuLieu_[maDinhNoiBo];
+    const int result = maDinhNoiBoSangDuLieu_[maDinhNoiBo];
+    return result;
 }
 
 int CoreApi::doiSangMaCanhDuLieu(int maCanhNoiBo) const {
@@ -108,7 +113,8 @@ int CoreApi::doiSangMaCanhDuLieu(int maCanhNoiBo) const {
         return maCanhNoiBo;
     }
 
-    return maCanhNoiBoSangDuLieu_[maCanhNoiBo];
+    const int result = maCanhNoiBoSangDuLieu_[maCanhNoiBo];
+    return result;
 }
 
 string CoreApi::napDoThi(const string& duLieuJson) {
@@ -276,7 +282,8 @@ string CoreApi::napDoThi(const string& duLieuJson) {
     ketQua["edgeCount"] = doThi_.soLuongCanh();
     ketQua["nodeIds"] = maDinhNoiBoSangDuLieu_;
     ketQua["edgeIds"] = maCanhNoiBoSangDuLieu_;
-    return ketQua.dump();
+    const string result = ketQua.dump();
+    return result;
 }
 
 string CoreApi::thongTinDoThi() const {
@@ -288,7 +295,8 @@ string CoreApi::thongTinDoThi() const {
     ketQua["edgeCount"] = doThi_.soLuongCanh();
     ketQua["nodeIds"] = maDinhNoiBoSangDuLieu_;
     ketQua["edgeIds"] = maCanhNoiBoSangDuLieu_;
-    return ketQua.dump();
+    const string result = ketQua.dump();
+    return result;
 }
 
 string CoreApi::timDuongDiNganNhat(int maDinhNguonDuLieu, int maDinhDichDuLieu) const {
@@ -334,7 +342,8 @@ string CoreApi::timDuongDiNganNhat(int maDinhNguonDuLieu, int maDinhDichDuLieu) 
         ketQua["edges"] = danhSachCanh;
     }
 
-    return ketQua.dump();
+    const string result = ketQua.dump();
+    return result;
 }
 
 string CoreApi::maTranKhoangCach() const {
@@ -370,7 +379,8 @@ string CoreApi::maTranKhoangCach() const {
         maTranThoiGian.push_back(dong);
     }
     ketQua["timeMin"] = maTranThoiGian;
-    return ketQua.dump();
+    const string result = ketQua.dump();
+    return result;
 }
 
 string CoreApi::datTramChinhXac(int k) const {
@@ -404,7 +414,8 @@ string CoreApi::datTramChinhXac(int k) const {
         danhSachPhanCong.push_back(phanCong);
     }
     ketQua["assignments"] = danhSachPhanCong;
-    return ketQua.dump();
+    const string result = ketQua.dump();
+    return result;
 }
 
 string CoreApi::chayDieuPhoiThamLam(const string& duLieuJson) const {
@@ -603,7 +614,8 @@ string CoreApi::chayDieuPhoiThamLam(const string& duLieuJson) const {
         doiSangMaDinhNoiBo(dauVao.maDinhDuLieu, maDinhNoiBo);
 
         int soXeDaSuDung = 0;
-        const auto viTriTram = soXeDaSuDungTheoTram.find(maDinhNoiBo);
+        const map<int, int>::const_iterator viTriTram =
+            soXeDaSuDungTheoTram.find(maDinhNoiBo);
         if (viTriTram != soXeDaSuDungTheoTram.end()) {
             soXeDaSuDung = viTriTram->second;
         }
@@ -620,7 +632,8 @@ string CoreApi::chayDieuPhoiThamLam(const string& duLieuJson) const {
         danhSachCanhBao.push_back(canhBao);
     }
     ketQua["warnings"] = danhSachCanhBao;
-    return ketQua.dump();
+    const string result = ketQua.dump();
+    return result;
 }
 
 string CoreApi::datLai() {
@@ -633,5 +646,6 @@ string CoreApi::datLai() {
     Json ketQua;
     ketQua["ok"] = true;
     ketQua["reset"] = true;
-    return ketQua.dump();
+    const string result = ketQua.dump();
+    return result;
 }

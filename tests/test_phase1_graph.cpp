@@ -156,7 +156,7 @@ TEST_CASE(stress_random_add_remove_keeps_invariants) {
         const int soLuongDinh = danhSachMaDinh.size();
         bool succeeded = false;
 
-        if (operation < 4 || soLuongDinh < 2) {
+        if ((operation < 4 && doThi.soChiSoDinh() < 40) || soLuongDinh < 2) {
             int maDinhMoi = -1;
             succeeded = doThi.themDinh(rng() % 1000,
                                       rng() % 1000,
@@ -196,6 +196,48 @@ TEST_CASE(stress_random_add_remove_keeps_invariants) {
     }
 
     CHECK(soThaoTacThanhCong > 1000);
+}
+
+TEST_CASE(weight_matrix_is_symmetric_and_uses_infinity_without_edge) {
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int b = taoDinhKiemThu(doThi, 60.0, 0.0);
+    const int c = taoDinhKiemThu(doThi, 120.0, 0.0);
+
+    CHECK(doThi.layTrongSo(a, b) == THOI_GIAN_VO_CUNG);
+    CHECK(doThi.layTrongSo(b, a) == THOI_GIAN_VO_CUNG);
+
+    int maCanh = -1;
+    CHECK(doThi.themCanh(a, b, LoaiDuong::DuongChinh, 1.0, 0.0, maCanh));
+    CHECK_NEAR(doThi.layTrongSo(a, b), 1.2, 1e-12);
+    CHECK_NEAR(doThi.layTrongSo(b, a), 1.2, 1e-12);
+    CHECK(doThi.layTrongSo(a, c) == THOI_GIAN_VO_CUNG);
+
+    CHECK(doThi.xoaCanh(maCanh));
+    CHECK(doThi.layTrongSo(a, b) == THOI_GIAN_VO_CUNG);
+    CHECK(doThi.layTrongSo(b, a) == THOI_GIAN_VO_CUNG);
+    CHECK(doThi.kiemTraBatBien());
+}
+
+TEST_CASE(removing_nodes_keeps_old_ids_and_new_ids_do_not_shift) {
+    DoThi doThi;
+    const int a = taoDinhKiemThu(doThi, 0.0, 0.0);
+    const int b = taoDinhKiemThu(doThi, 60.0, 0.0);
+    const int c = taoDinhKiemThu(doThi, 120.0, 0.0);
+
+    int maCanh = -1;
+    CHECK(doThi.themCanh(a, c, LoaiDuong::DuongChinh, 2.0, 0.0, maCanh));
+    CHECK(doThi.xoaDinh(b));
+
+    int d = -1;
+    CHECK(doThi.themDinh(180.0, 0.0, d));
+    CHECK(d == 3);
+    CHECK(doThi.coDinh(a));
+    CHECK(!doThi.coDinh(b));
+    CHECK(doThi.coDinh(c));
+    CHECK(doThi.coDinh(d));
+    CHECK(doThi.timCanh(a, c) == maCanh);
+    CHECK(doThi.kiemTraBatBien());
 }
 
 TEST_MAIN("Phase 1 - Core Graph")

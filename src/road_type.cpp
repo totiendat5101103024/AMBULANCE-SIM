@@ -2,17 +2,22 @@
 
 using namespace std;
 
-
 double tocDoMacDinhKmH(LoaiDuong loai) {
+    double result = 0.0;
+
     switch (loai) {
         case LoaiDuong::DuongNoiBo:
-            return 30.0;
+            result = 30.0;
+            break;
         case LoaiDuong::DuongChinh:
-            return 50.0;
+            result = 50.0;
+            break;
         case LoaiDuong::CaoToc:
-            return 80.0;
+            result = 80.0;
+            break;
     }
-    return 0.0;
+
+    return result;
 }
 
 bool docLoaiDuongTuChuoi(const string& layTen, LoaiDuong& loaiDuongKetQua) {
@@ -35,10 +40,11 @@ bool docLoaiDuongTuChuoi(const string& layTen, LoaiDuong& loaiDuongKetQua) {
 }
 
 double doiPixelSangKm(double khoangCachPixel) {
-    return khoangCachPixel * SO_KM_MOI_PIXEL;
+    const double result = khoangCachPixel * SO_KM_MOI_PIXEL;
+    return result;
 }
 
-
 double tinhThoiGianDiPhut(double lengthKm, double speedKmh) {
-    return (lengthKm / speedKmh) * SO_PHUT_MOI_GIO;
+    const double result = (lengthKm / speedKmh) * SO_PHUT_MOI_GIO;
+    return result;
 }

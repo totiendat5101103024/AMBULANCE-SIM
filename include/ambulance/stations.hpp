@@ -1,11 +1,11 @@
-// danhSachTram.hpp - Quan ly tram va so xe cuu thuong.
+// stations.hpp - Quan ly tram va so xe cuu thuong.
 #pragma once
 
-#include <map>
 #include <string>
 #include <vector>
 
 #include "ambulance/graph.hpp"
+
 struct Tram {
     int maDinh = -1;
     int soThuTu = 0;
@@ -16,6 +16,7 @@ struct Tram {
         const std::string result = "S" + std::to_string(soThuTu);
         return result;
     }
+
     std::string layTen() const {
         const std::string result = "Trạm " + std::to_string(soThuTu);
         return result;
@@ -31,12 +32,10 @@ public:
     bool themTram(const DoThi& doThi, int maDinh, int soLuongXe);
     bool xoaTram(int maDinh);
     bool datSoXe(int maDinh, int soLuongXe);
+    bool coTram(int maDinh) const;
 
-    bool coTram(int maDinh) const {
-        const bool result = danhSachTram_.count(maDinh) > 0;
-        return result;
-    }
     std::vector<Tram> layDanhSachTram() const;
+
     int soLuongTram() const {
         const int result = danhSachTram_.size();
         return result;
@@ -52,6 +51,6 @@ public:
 private:
     bool kiemTraSoXe(int soLuongXe) const;
 
-    std::map<int, Tram> danhSachTram_;
+    std::vector<Tram> danhSachTram_;
     int soThuTuTiepTheo_ = 1;
 };
