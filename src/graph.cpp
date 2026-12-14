@@ -6,7 +6,7 @@
 using namespace std;
 
 
-string taoNhanKieuExcel(int chiSo) {
+string taoNhan(int chiSo) {
     string nhan;
     int soDuong = chiSo + 1;
 
@@ -22,7 +22,7 @@ string taoNhanKieuExcel(int chiSo) {
 
 string DoThi::nhanTuDongTiepTheo() {
     while (true) {
-        const string nhan = taoNhanKieuExcel(demNhanTuDong_++);
+        const string nhan = taoNhan(demNhanTuDong_++);
         if (nhan == "I") {
             continue;
         }

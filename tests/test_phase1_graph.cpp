@@ -12,9 +12,9 @@ using namespace std;
 
 
 TEST_CASE(auto_label_A_to_Z_then_AA) {
-    CHECK(taoNhanKieuExcel(0) == "A");
-    CHECK(taoNhanKieuExcel(25) == "Z");
-    CHECK(taoNhanKieuExcel(26) == "AA");
+    CHECK(taoNhan(0) == "A");
+    CHECK(taoNhan(25) == "Z");
+    CHECK(taoNhan(26) == "AA");
 
     DoThi doThi;
     const int a = taoDinhKiemThu(doThi, 0, 0);

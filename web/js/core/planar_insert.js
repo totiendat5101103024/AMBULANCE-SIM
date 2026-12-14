@@ -50,7 +50,7 @@ function tachDuongGhepTheoTiLe(danhSachDiem, tiLe) {
   throw new Error('Không tìm được vị trí chia cạnh.');
 }
 
-export function taoNhanKieuExcel(index) {
+export function taoNhan(index) {
   let s = '';
   let n = index + 1;
   while (n > 0) {
@@ -74,7 +74,7 @@ export class DoThiPhang {
 
   nhanTuDongTiepTheo() {
     while (true) {
-      const label = taoNhanKieuExcel(this.soThuTuNhanTuDong++);
+      const label = taoNhan(this.soThuTuNhanTuDong++);
       if (label === 'I') continue; // Tránh trùng ký hiệu giao lộ I1, I2...
       let used = false;
       for (const n of this.cacDinh.values()) {

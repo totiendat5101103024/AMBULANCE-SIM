@@ -24,7 +24,8 @@ struct Dinh {
     }
 };
 
-struct Canh {
+struct Canh
+{
     int id = -1;
     int u = -1;
     int v = -1;
@@ -34,10 +35,9 @@ struct Canh {
     double thoiGianGio = 0.0;
     double thoiGianPhut = 0.0;
 
-    int layDinhConLai(int maDinh) const {
-        if (maDinh == u) {
-            return v;
-        }
+    int layDinhConLai(int maDinh) const
+    {
+        if (maDinh == u) return v;
         return u;
     }
 };
@@ -50,6 +50,16 @@ struct KetQuaThemDuong {
 };
 
 class DoThi {
+private:
+    std::string nhanTuDongTiepTheo();
+
+    std::map<int, Dinh> danhSachDinh_;
+    std::map<int, Canh> danhSachCanh_;
+    std::map<int, std::set<int>> danhSachKe_;
+    int maDinhTiepTheo_ = 0;
+    int maCanhTiepTheo_ = 0;
+    int demNhanTuDong_ = 0;
+    int demGiaoLo_ = 0;
 public:
     // Cac ham thay doi do thi tra ve true neu thanh cong, false neu that bai.
     bool themDinh(double toaDoX, double toaDoY, int& maDinhMoi);
@@ -84,14 +94,8 @@ public:
 
     std::vector<int> danhSachMaDinh() const;
     std::vector<int> layDanhSachMaCanh() const;
-    int soLuongDinh() const {
-        const int result = static_cast<int>(danhSachDinh_.size());
-        return result;
-    }
-    int soLuongCanh() const {
-        const int result = static_cast<int>(danhSachCanh_.size());
-        return result;
-    }
+    int soLuongDinh() const { return danhSachDinh_.size(); }
+    int soLuongCanh() const { return danhSachCanh_.size(); }
 
     int timDinhGan(Diem diem, double banKinh) const;
     bool tachCanhTaiDinh(int maCanh, int maDinh, std::pair<int, int>& cacCanhMoi,
@@ -100,17 +104,6 @@ public:
 
     bool kiemTraBatBien() const;
     void xoaDuLieu();
-
-private:
-    std::string nhanTuDongTiepTheo();
-
-    std::map<int, Dinh> danhSachDinh_;
-    std::map<int, Canh> danhSachCanh_;
-    std::map<int, std::set<int>> danhSachKe_;
-    int maDinhTiepTheo_ = 0;
-    int maCanhTiepTheo_ = 0;
-    int demNhanTuDong_ = 0;
-    int demGiaoLo_ = 0;
 };
 
-std::string taoNhanKieuExcel(int chiSo);
+std::string taoNhan(int chiSo);
