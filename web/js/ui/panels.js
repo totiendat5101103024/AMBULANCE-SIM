@@ -206,7 +206,7 @@ export class BangDieuKhien {
 
     document.querySelectorAll('.speed-pill[data-speed]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        st.heSoTocDo = parseFloat(btn.dataset.tocDo) || 1;
+        st.heSoTocDo = parseFloat(btn.dataset.speed) || 1;
         document.querySelectorAll('.speed-pill').forEach((b) => {
           b.classList.toggle('active', b === btn);
         });

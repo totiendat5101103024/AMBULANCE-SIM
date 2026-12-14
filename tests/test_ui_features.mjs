@@ -37,6 +37,9 @@ assert.equal(nestedHostedDataUrl.pathname, '/web/data/hcmue_schematic_connected_
 assert.match(main, /napKichBanMoPhong\(false\)/, 'khởi động web không nạp tai nạn mẫu');
 assert.doesNotMatch(main, /datTaiNan\(candidates\[0\]\.id/, 'nạp HCMUE không tự tạo tai nạn ban đầu');
 assert.match(trangThai, /layGioiHanBenhNhan\(\)\s*\{\s*return this\.doiXe\.length;\s*\}/, 'giới hạn bệnh nhân phải lấy từ tổng số xe hiện có');
+assert.match(html, /class="speed-pill active" data-speed="1"/, 'nút tốc độ mặc định phải có data-speed=1');
+assert.match(bangDieuKhien, /st\.heSoTocDo\s*=\s*parseFloat\(btn\.dataset\.speed\)\s*\|\|\s*1/, 'hệ số tốc độ phải đọc đúng thuộc tính data-speed từ HTML');
+assert.doesNotMatch(bangDieuKhien, /btn\.dataset\.tocDo/, 'không đọc dataset.tocDo vì HTML sử dụng data-speed');
 assert.match(bangDieuKhien, /station-entity-item/, 'dòng danh sách trạm phải dùng bố cục chống tràn');
 assert.match(bangDieuKhien, /st\.layGioiHanBenhNhan\(\)/, 'UI random phải lấy giới hạn theo số xe');
 console.log('UI FEATURES TESTS: PASS');
